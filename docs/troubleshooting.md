@@ -15,7 +15,7 @@ Every refusal and warning the app shows, and what to do about it.
 - **"Finish creating your account":** your email is verified, but this phone didn't keep the display name you chose at sign-up (you signed up on another phone, or reset your password). Choose a display name, accept the terms, and choose **Finish**.
 - **"That email and password don't match an account":** check both, or choose **Forgot your password?**.
 - **"Choose a longer password: at least 12 characters":** a password needs at least 12 characters. Spaces count, so a few words together make a good one.
-- **"Passwords now need at least 12 characters, and yours is shorter":** your password was set before the 12-character minimum. Choose **Forgot your password?** and follow the email to set a longer one. Signing in with Google isn't affected.
+- **"Passwords now need at least 12 characters":** your password was probably set before the 12-character minimum. Choose **Forgot your password?** and follow the email to set a longer one. Signing in with Google isn't affected.
 
 ## Characters
 

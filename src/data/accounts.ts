@@ -212,12 +212,13 @@ export function createAccounts(context: AccountsContext): Accounts {
     },
 
     // AC-1: the server refuses a password set before the minimum; the user is told how to set a new one.
+    // The message doesn't say whether the password typed is the short one.
     signInWithEmail: (email, password) =>
       auth.signInWithPassword(email, password).catch((error: unknown) => {
         if (errorCode(error) !== "auth/password-does-not-meet-requirements") throw error;
         throw new ValidationError(
           "password",
-          `Passwords now need at least ${check.PASSWORD_MIN} characters, and yours is shorter. Choose Forgot your password? to set a new one.`,
+          `Passwords now need at least ${check.PASSWORD_MIN} characters. If yours is shorter, choose Forgot your password? to set a new one.`,
         );
       }),
     // A Google account that never signed up has no profile: it's signed out again, with the reason.
