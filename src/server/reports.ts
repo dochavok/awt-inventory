@@ -180,12 +180,13 @@ export async function deliverQueued(ref: ReportRef, server: ServerDelivery): Pro
       const day = now.toISOString().slice(0, 10);
       const counter = await store.updateCounter(ref.uid, (c) => counted(c, ref.id, day));
       if (!counter.ids.includes(ref.id)) {
-        await store.saveDelivery(ref, { delivery: "not-sent" });
         // SP-1: only the number and ID, so a run of these can be seen without anything the user typed.
-        // Logged once the report is marked, so a failed save (retried later) never logs it twice.
+        // Logged before the report is marked, so it's never lost: if marking fails, the retry logs it
+        // again, which the alert (at most once a day) makes harmless.
         server.log?.(
           `Report ${report.number} (ID ${report.id}) not sent: its sender reached the day's limit of ${REPORTS_PER_DAY}.`,
         );
+        await store.saveDelivery(ref, { delivery: "not-sent" });
         await store.updateQueue(ref, () => undefined);
         return;
       }
