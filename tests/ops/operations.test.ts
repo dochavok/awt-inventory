@@ -146,12 +146,13 @@ rule(
   "the maintainer guide sets up an emailed alert, at most once a day, on every server function's warnings and errors",
   () => {
     const guide = read("docs/maintainer.md");
-    const filter = /`(resource\.type="cloud_run_revision"[^`]*)`/.exec(guide)?.[1];
+    const filter = /`(\(?resource\.type="cloud_run_revision"[^`]*)`/.exec(guide)?.[1];
     expect(filter, "the alert's log filter in the maintainer guide").toBeDefined();
     // The functions are the project's only Cloud Run services: one filter for all of them covers a new one too.
-    // Request-log warnings stay in: a schedule or a new report refused by its function shows only there.
+    // Request-log warnings stay in: a new report or a schedule refused by its function shows only there.
+    // Cloud Scheduler's own errors catch a scheduled run that never reaches its function.
     expect(filter, "the alert's log filter, for every server function").toBe(
-      'resource.type="cloud_run_revision" AND severity>=WARNING',
+      '(resource.type="cloud_run_revision" AND severity>=WARNING) OR (resource.type="cloud_scheduler_job" AND severity>=ERROR)',
     );
     expect(read("firebase.json"), "Hosting sending requests to another Cloud Run service").not.toMatch(/"run"\s*:/);
     expect(guide, "the alert's notifications").toMatch(/between notifications[^\n]*1 day/i);
