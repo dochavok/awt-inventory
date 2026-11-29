@@ -74,6 +74,43 @@ function skillsFromData(): {
 }
 
 /**
+ * The names, sorted, of the skills a new character of `className` at `level` with no skills yet
+ * can take now (SK-1a), from the real list in data/ with plain rules rather than the app's: not
+ * retired, and in one of the class's own trees (not retired) as a starting skill, or in one the
+ * class's level allows with no prerequisites. The list's prerequisites all name other skills
+ * (TF-13), so none is met yet.
+ */
+function availableToNew(className: string, level: number): string[] {
+  type Placement = { tree: string; starting?: boolean; prerequisites?: unknown };
+  const list = parse(readFileSync(new URL("../../data/skills.yaml", import.meta.url), "utf8")) as {
+    trees: { id: string; classes: string[]; entryLevel?: number; retired?: boolean }[];
+    skills: (Omit<ListedSkill, "trees"> & { prerequisites?: unknown; trees?: Placement[] })[];
+  };
+  const own = list.trees.filter((t) => !t.retired && t.classes.includes(className));
+  // SK-1a: starting skills of the class's own trees count as available, whatever the tree's entry level.
+  const ownTrees = new Set(own.map((t) => t.id));
+  const allowed = new Set(own.filter((t) => (t.entryLevel ?? 1) <= level).map((t) => t.id));
+  const placements = (s: (typeof list.skills)[number]): Placement[] =>
+    s.trees ?? (s.tree === undefined ? [] : [{ tree: s.tree, starting: s.starting, prerequisites: s.prerequisites }]);
+  const names = list.skills
+    .filter(
+      (s) =>
+        !s.retired &&
+        placements(s).some(
+          (p) =>
+            (ownTrees.has(p.tree) && p.starting === true) || (allowed.has(p.tree) && p.prerequisites === undefined),
+        ),
+    )
+    .map((s) => s.name);
+  if (names.length < 2) {
+    throw new Error(
+      `data/skills.yaml needs at least two skills a new level-${level} ${className} can take, for this test`,
+    );
+  }
+  return names.sort();
+}
+
+/**
  * A skill from the real list in data/ printed in several trees (RD-1), none of them retired,
  * whose name is in no other skill's name, so searching for it finds only it; with its trees'
  * names in the list's order (TF-13).
@@ -312,6 +349,11 @@ browserRule(
     const available = page.getByRole("list", { name: "Available now" });
     const exactly = (name: string) => ({ name, exact: true });
     await expect(available.getByRole("button", exactly(rogue.name)), `${rogue.name}, available to Wren`).toBeVisible();
+    // SK-1a: exactly the skills a new level-3 Rogue can take, so one missing or one too many fails.
+    expect(
+      (await available.getByRole("button").allTextContents()).map((name) => name.trim()).sort(),
+      "the skills available to Wren, a new level-3 Rogue",
+    ).toEqual(availableToNew("Rogue", 3));
     await expect(available.getByRole("button", exactly(mage)), `${mage}, not available to Wren`).toHaveCount(0);
     await available.getByRole("button", exactly(rogue.name)).click();
     let add = page.getByRole("form", { name: `Add ${rogue.name}` });
