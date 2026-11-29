@@ -177,6 +177,10 @@ export async function deliverQueued(ref: ReportRef, server: ServerDelivery): Pro
       const day = now.toISOString().slice(0, 10);
       const counter = await store.updateCounter(ref.uid, (c) => counted(c, ref.id, day));
       if (!counter.ids.includes(ref.id)) {
+        // SP-1: only the number and ID, so a run of these can be seen without anything the user typed.
+        server.log?.(
+          `Report ${report.number} (ID ${report.id}) not sent: its sender reached the day's limit of ${REPORTS_PER_DAY}.`,
+        );
         await store.saveDelivery(ref, { delivery: "not-sent" });
         await store.updateQueue(ref, () => undefined);
         return;
