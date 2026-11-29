@@ -1,6 +1,6 @@
 # Privacy
 
-reviewed: 2026-11-28
+reviewed: 2026-11-29
 
 ## What the app stores
 
@@ -26,6 +26,8 @@ If the app hits an error, it tells the maintainer automatically through Sentry, 
 ## On your phone
 
 So the app works without signal, it keeps a copy of your account on each phone or computer you use it on: your game records, your display name and your email address. Signing out doesn't remove that copy. Nothing else is kept there: no passwords and no payment details.
+
+The app can't use your phone's camera, microphone or location, and it talks only to its own sign-in, its database and the error-tracking service.
 
 ## Deleting it
 
