@@ -1,4 +1,5 @@
-// Operations (NF-5, NF-10, NF-11, NF-15, NF-16): what delivers them is configuration and
+// Operations (NF-5, NF-10, NF-11, NF-15, NF-16), with the maintainer guide's
+// server alert (SP-1, SP-2) and its steps for removing a player (NF-13): what delivers them is configuration and
 // documents, so these tests check those. Files that don't exist yet fail as
 // expected (an assertion), never with a crash.
 
@@ -128,6 +129,49 @@ rule(
     const guide = read("docs/maintainer.md");
     expect(guide, "the maintainer guide on costs").toMatch(/services\.md/);
     expect(guide, "the maintainer guide on the budget alert").toMatch(/budget alert[^\n]*\$5/i);
+  },
+);
+
+/** A section of the maintainer guide, from its `## ` heading to the next. */
+function guideSection(heading: string): string {
+  const guide = read("docs/maintainer.md");
+  const start = guide.indexOf(`\n## ${heading}\n`);
+  expect(start, `the maintainer guide's "${heading}" section`).toBeGreaterThanOrEqual(0);
+  const end = guide.indexOf("\n## ", start + 1);
+  return guide.slice(start, end === -1 ? undefined : end);
+}
+
+rule(
+  { req: ["SP-2", "SP-1"], m: "M3" },
+  "the maintainer guide sets up an emailed alert, at most once a day, on every server function's warnings and errors",
+  () => {
+    const guide = read("docs/maintainer.md");
+    const filter = /`(resource\.type="cloud_run_revision"[^`]*)`/.exec(guide)?.[1];
+    expect(filter, "the alert's log filter in the maintainer guide").toBeDefined();
+    expect(filter, "the alert's log filter").toContain("severity>=WARNING");
+    const functions = [...read("functions/src/index.ts").matchAll(/^export const (\w+) =/gm)].map((m) => m[1]!);
+    expect(functions, "the server functions").toEqual(
+      expect.arrayContaining(["onReportCreated", "retryReports", "nightlyBackup"]),
+    );
+    // Cloud Functions name each function's Cloud Run service in lower case.
+    for (const name of functions) {
+      expect(filter, `the alert's log filter, for ${name}`).toContain(`"${name.toLowerCase()}"`);
+    }
+    expect(guide, "the alert's notifications").toMatch(/between notifications[^\n]*1 day/i);
+    expect(guide, "where the alert emails").toMatch(/log alert[^\n]*email/i);
+  },
+);
+
+rule(
+  { req: ["NF-13", "AC-5"], m: "M2" },
+  "the maintainer guide says how to remove a player: their sign-in turned off and their invite taken away",
+  () => {
+    const section = guideSection("Removing a player");
+    expect(section, "removing a player: the sign-in").toMatch(/Disable account/);
+    expect(section, "removing a player: the invite list").toMatch(/`invites`/);
+    expect(section, "removing a player: their records").toMatch(/AC-5/);
+    expect(section, "removing a player: deleting the records").toMatch(/firestore:delete users\/<uid> --recursive/);
+    expect(guideSection("Managing the invite list"), "the invite list's removal step").toMatch(/Removing a player/);
   },
 );
 

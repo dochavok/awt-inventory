@@ -19,7 +19,7 @@ import { createAccounts, type Accounts } from "../../src/data/accounts";
 import { createFirestoreStore } from "../../src/data/firestore-store";
 import { AccessDeniedError, ConfirmationError } from "../../src/errors";
 import { createFirebaseAuth } from "../../src/platform/firebase-auth";
-import { PROJECT_ID, seed, useEmulator } from "../support/emulator";
+import { PROJECT_ID, expectRefused, seed, signedIn, useEmulator } from "../support/emulator";
 import { FakeClock } from "../support/fake-clock";
 import { testReferenceData } from "../support/fixtures";
 import { rule } from "../support/rule";
@@ -301,5 +301,44 @@ rule(
     }
     expect(auth.currentUser, "signed in after deleting").toBeNull();
     expect(await canSignIn(auth, wren.email, wren.password), "Wrenna's sign-in").toBe(false);
+  },
+);
+
+rule(
+  { req: ["NF-13"], m: "M2" },
+  "an email taken off the invite list after its profile exists still signs in and keeps its records; others still can't read them",
+  async () => {
+    await invite(wren.email);
+    const { auth, store, accounts } = phone();
+    await accounts.signUpWithEmail(wren);
+    await verified(accounts);
+    const wrenUid = auth.currentUser!.uid;
+    const rook = await store.createCharacter({ name: "Rook", className: "Warrior", level: 1 });
+
+    // The maintainer takes the email off the list in the console.
+    const removed = await fetch(
+      `http://${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/invites/${wren.email}`,
+      { method: "DELETE", headers: { Authorization: "Bearer owner" } },
+    );
+    expect(removed.ok, "taking Wrenna's email off the invite list").toBe(true);
+    expect(await stored(`invites/${wren.email}`), "Wrenna's invite").toBeNull();
+
+    await accounts.signOut();
+    expect(await accounts.signInWithEmail(wren.email, wren.password), "Wrenna, signing in again").toMatchObject({
+      uid: wrenUid,
+    });
+    expect(
+      (await store.listCharacters("main")).map((c) => c.name),
+      "Wrenna's characters once the invite is gone",
+    ).toEqual(["Rook"]);
+    await store.updateCharacter(rook.id, { level: 2 });
+    expect(
+      (await store.listCharacters("main")).map((c) => c.level),
+      "Rook's level, changed after",
+    ).toEqual([2]);
+
+    const other = signedIn("cass").firestore();
+    await expectRefused(other.doc(`users/${wrenUid}/characters/${rook.id}`).get(), "Cass reading Rook");
+    await expectRefused(other.doc(`users/${wrenUid}`).get(), "Cass reading Wrenna's profile");
   },
 );
