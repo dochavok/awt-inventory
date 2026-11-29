@@ -18,7 +18,10 @@ export interface ReportDelivery {
   issues: IssueTracker;
   mailer: Mailer;
   maintainerEmail: string;
-  /** Where a failed delivery is recorded for the maintainer: the report number and the error, never the report's text. */
+  /**
+   * Where the maintainer is told of a failed delivery (the report number and the error) or a report
+   * kept back by the day's limit (its number and ID): never the report's text.
+   */
   log?: (line: string) => void;
 }
 
@@ -177,6 +180,12 @@ export async function deliverQueued(ref: ReportRef, server: ServerDelivery): Pro
       const day = now.toISOString().slice(0, 10);
       const counter = await store.updateCounter(ref.uid, (c) => counted(c, ref.id, day));
       if (!counter.ids.includes(ref.id)) {
+        // SP-1: only the number and ID, so a run of these can be seen without anything the user typed.
+        // Logged before the report is marked, so it's never lost: if marking fails, the retry logs it
+        // again, which the alert (at most once a day) makes harmless.
+        server.log?.(
+          `Report ${report.number} (ID ${report.id}) not sent: its sender reached the day's limit of ${REPORTS_PER_DAY}.`,
+        );
         await store.saveDelivery(ref, { delivery: "not-sent" });
         await store.updateQueue(ref, () => undefined);
         return;

@@ -320,6 +320,40 @@ rule(
 );
 
 rule(
+  { req: ["SP-1", "PV-2"], m: "M3" },
+  "a report kept back by the day's limit is logged with only its number and ID, never its text or sender",
+  async () => {
+    const { store, deps } = server();
+    const logged: string[] = [];
+    const withLog: ServerDelivery = { ...deps, log: (line) => logged.push(line) };
+    const bram = Array.from({ length: 16 }, (_, i) =>
+      store.add(
+        report({
+          id: `r${i + 1}`,
+          number: 10_000_001 + i,
+          subject: `Made-up subject ${i + 1}`,
+          message: `Made-up private message ${i + 1}`,
+        }),
+      ),
+    );
+    const cass = store.add(report({ id: "c1", number: 20_000_001, uid: "uid-cass", message: "Cass's made-up bug" }));
+    for (const ref of bram.slice(0, 15)) await receiveReport(ref, withLog);
+    await receiveReport(cass, withLog);
+    expect(logged, "lines logged for Bram's first 15 reports and Cass's").toEqual([]);
+
+    await receiveReport(bram[15]!, withLog);
+    expect(store.delivery(bram[15]!), "Bram's 16th report").toBe("not-sent");
+    expect(logged.length, "lines logged for Bram's 16th report").toBe(1);
+    expect(logged[0], "the line for Bram's 16th report").toContain("10000016");
+    expect(logged[0], "the line for Bram's 16th report").toContain("r16");
+    expect(logged[0], "the line for Bram's 16th report").toMatch(/limit/i);
+    for (const text of ["Made-up subject 16", "Made-up private message 16", "uid-bram"]) {
+      expect(logged[0], `the line including ${text}`).not.toContain(text);
+    }
+  },
+);
+
+rule(
   { req: ["SP-1", "SP-2"], m: "M3" },
   "a report the server is told about twice is counted once and delivered once",
   async () => {

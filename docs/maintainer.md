@@ -89,9 +89,40 @@ email address in lower case (fields don't matter; add `added` with the date).
 - **Remove:** delete that document. It stops new sign-ups with that address,
   and a sign-up still waiting for its email to be verified never gets its
   account: the app tells them sign-up isn't open. An account already made
-  stays.
+  stays: to remove a player, see "Removing a player" below.
 - A player can read only their own address's document, so sign-up can say
   "not open yet" straight away; nobody can list or change the collection.
+
+## Removing a player
+
+The invite list decides who can sign up, not who can sign in (NF-13), so
+taking an email off it doesn't remove a player who already has an account.
+
+1. **Turn off their sign-in:** Firebase console → Authentication → Users →
+   search by email → ⋮ → **Disable account**. They can't sign in again. A
+   phone already signed in keeps working until its sign-in runs out, within
+   an hour; after that the server refuses it. A phone keeps its own copy of
+   their records (NF-3), which can't be wiped from here.
+2. **Take away their invite:** delete their document in `invites`, so the
+   email can't sign up again.
+3. **Take down their trade listings:** these live outside their records, in
+   `listings`, and show their display name to every player. Firestore
+   Database → Query Builder, collection `listings`, **WHERE** `ownerUid` ==
+   their uid; delete each one found. Run it even before trading arrives: the
+   database already accepts listings. Run it again an hour after step 1,
+   since a phone still signed in can add listings until then.
+4. **Their records** (characters, entries, history, titles, reports) stay
+   until the account is deleted (AC-5). Re-enabling the account brings their
+   records back, but not the listings deleted in step 3.
+5. **If their records must go too** (the player asks, or it's decided), run
+   from the repository, after checking the uid in Authentication:
+   `npx firebase firestore:delete users/<uid> --recursive --project awt-inventory`,
+   then delete the user in Authentication. With step 3, that removes what
+   deleting the account in the app removes (AC-5). This changes production
+   data and can't be undone, except from a backup: copies stay in the nightly
+   backups for 30 days (NF-10) and in Firestore's own daily backups for 7.
+6. **Their reports' issues** in `awt-inventory-reports` stay; they hold only
+   the kind, version, number and ID. Close them as usual.
 
 ## Applying a DM's answer
 
@@ -190,11 +221,19 @@ limit too, and marks reports over it `not-sent` without passing them on.
   for, check with the player who sent it. If two reports have both the same
   number and the same ID, check with both players before acting on either.
 - **A report that wasn't delivered** (GitHub or Resend down) waits in
-  `reportQueue` and is retried every hour. One that stays there for a day
-  points to a broken secret or account: read `retryReports`' logs. "GitHub
-  refused POST /repos/…/issues: 404" means the App isn't installed on
+  `reportQueue` and is retried every hour. Each failed try logs "Report …
+  not delivered yet", and the server alert (setup step 10) emails you. One
+  that keeps failing for a day points to a broken secret or account: read
+  `retryReports`' logs. "GitHub refused POST /repos/…/issues: 404" means the
+  App isn't installed on
   `awt-inventory-reports` (GitHub → Settings → Applications → AWT Inventory
   Reports → Configure → Repository access: only that repository).
+- **A report kept back by the limit** logs "Report … (ID …) not sent: its
+  sender reached the day's limit of 15", which the alert emails you about
+  too. One now and then is a busy player; a run of them from one sender each
+  day is worth a look. The same ID logged again is the same report, retried
+  because marking it failed, not another one. Find the sender from the
+  report's number and ID as above.
 
 ## Updating the guide
 
@@ -360,3 +399,30 @@ password set earlier is refused at sign-in; minimum length 12, the same as
 Identity Platform upgrade. Change the minimum only together with the app:
 the sign-up form checks the same number first, and an app that doesn't know
 the policy shows its refusals as "Something went wrong".
+
+**10. The server alert** (SP-2): an email, at most once a day, when a report
+can't be delivered, a report is kept back by the day's limit (SP-1), or a
+server function fails or is refused when it's called (by the schedule or by
+a new report). For the nightly backup, that covers a run that's refused or
+an export that can't start; one that starts and fails later logs nothing
+here, so checking the backups now and then (Backups and restoring) still
+matters.
+
+1. Google Cloud console → Monitoring → Alerting → **Edit notification
+   channels** → Email → Add new, with the maintainer's address (the same as
+   `MAINTAINER_EMAIL`).
+2. Logging → Logs Explorer, project `awt-inventory`, with this query:
+   `(resource.type="cloud_run_revision" AND severity>=WARNING) OR (resource.type="cloud_scheduler_job" AND severity>=ERROR)`
+   The functions are the project's only Cloud Run services, so the first
+   part covers each of them (`onreportcreated`, `retryreports`,
+   `nightlybackup`), and any function added later. It includes Cloud Run's
+   own warnings for refused requests (4xx): that's how a new report or a
+   schedule refused by its function shows. The second part catches a
+   scheduled run that fails before it reaches its function. A stranger's
+   request to a function's address is refused the same way, so an email can
+   also mean only that; the logs say which. Run it over the last 30 days and
+   check the services under **Resource**. If strangers' refused requests show
+   up often, the filter needs narrowing: say so in an issue.
+3. Actions → **Create log alert**, sending to the email channel from step 1.
+   Name it "AWT Inventory server problems"; minimum time between notifications **1 day**;
+   incident autoclose 7 days. Save, then send the channel a test notification.

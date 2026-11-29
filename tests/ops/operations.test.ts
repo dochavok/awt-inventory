@@ -1,4 +1,5 @@
-// Operations (NF-5, NF-10, NF-11, NF-15, NF-16): what delivers them is configuration and
+// Operations (NF-5, NF-10, NF-11, NF-15, NF-16), with the maintainer guide's
+// server alert (SP-1, SP-2) and its steps for removing a player (NF-13): what delivers them is configuration and
 // documents, so these tests check those. Files that don't exist yet fail as
 // expected (an assertion), never with a crash.
 
@@ -128,6 +129,49 @@ rule(
     const guide = read("docs/maintainer.md");
     expect(guide, "the maintainer guide on costs").toMatch(/services\.md/);
     expect(guide, "the maintainer guide on the budget alert").toMatch(/budget alert[^\n]*\$5/i);
+  },
+);
+
+/** A section of the maintainer guide, from its `## ` heading to the next. */
+function guideSection(heading: string): string {
+  const guide = read("docs/maintainer.md");
+  const start = guide.indexOf(`\n## ${heading}\n`);
+  expect(start, `the maintainer guide's "${heading}" section`).toBeGreaterThanOrEqual(0);
+  const end = guide.indexOf("\n## ", start + 1);
+  return guide.slice(start, end === -1 ? undefined : end);
+}
+
+rule(
+  { req: ["SP-2", "SP-1"], m: "M3" },
+  "the maintainer guide sets up an emailed alert, at most once a day, on every server function's warnings and errors",
+  () => {
+    const guide = read("docs/maintainer.md");
+    const filter = /`(\(?resource\.type="cloud_run_revision"[^`]*)`/.exec(guide)?.[1];
+    expect(filter, "the alert's log filter in the maintainer guide").toBeDefined();
+    // The functions are the project's only Cloud Run services: one filter for all of them covers a new one too.
+    // Request-log warnings stay in: a new report or a schedule refused by its function shows only there.
+    // Cloud Scheduler's own errors catch a scheduled run that never reaches its function.
+    expect(filter, "the alert's log filter, for every server function").toBe(
+      '(resource.type="cloud_run_revision" AND severity>=WARNING) OR (resource.type="cloud_scheduler_job" AND severity>=ERROR)',
+    );
+    expect(read("firebase.json"), "Hosting sending requests to another Cloud Run service").not.toMatch(/"run"\s*:/);
+    expect(guide, "the alert's notifications").toMatch(/between notifications[^\n]*1 day/i);
+    expect(guide, "where the alert emails").toMatch(/log alert[^\n]*email/i);
+  },
+);
+
+rule(
+  { req: ["NF-13", "AC-5"], m: "M2" },
+  "the maintainer guide says how to remove a player: their sign-in turned off and their invite taken away",
+  () => {
+    const section = guideSection("Removing a player");
+    expect(section, "removing a player: the sign-in").toMatch(/Disable account/);
+    expect(section, "removing a player: the invite list").toMatch(/`invites`/);
+    // Listings show the display name to every player, and live outside the player's records (AC-5).
+    expect(section, "removing a player: their listings").toMatch(/`listings`[\s\S]*`ownerUid`/);
+    expect(section, "removing a player: their records").toMatch(/AC-5/);
+    expect(section, "removing a player: deleting the records").toMatch(/firestore:delete users\/<uid> --recursive/);
+    expect(guideSection("Managing the invite list"), "the invite list's removal step").toMatch(/Removing a player/);
   },
 );
 
