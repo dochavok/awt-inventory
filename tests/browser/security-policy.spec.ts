@@ -1,0 +1,121 @@
+// Phone-sized browser tests (TF-13) for the app's security headers (NF-15,
+// NF-16): the production build is served with the headers firebase.json gives
+// the live site, with only the emulators' addresses added, and the main flows
+// run under them without the browser blocking anything. Each test signs up its
+// own made-up player.
+
+import { readFileSync } from "node:fs";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { browserRule } from "../support/browser-rule";
+import { addCharacter, signUp } from "../support/browser-account";
+
+/** The emulators the test build talks to instead of Firebase (TF-13). */
+const EMULATORS = ["http://127.0.0.1:9099", "http://127.0.0.1:8080"];
+
+/** A policy's directives, each with its sources, sorted. */
+function directives(policy: string): Record<string, string[]> {
+  const found: Record<string, string[]> = {};
+  for (const part of policy.split(";")) {
+    const [name, ...sources] = part.trim().split(/\s+/);
+    if (name && !(name in found)) found[name.toLowerCase()] = sources.sort();
+  }
+  return found;
+}
+
+/** The headers firebase.json gives every page of the live site. */
+function liveHeaders(): Record<string, string> {
+  const firebase = JSON.parse(readFileSync(new URL("../../firebase.json", import.meta.url), "utf8")) as {
+    hosting: { headers: { source?: string; headers: { key: string; value: string }[] }[] };
+  };
+  const all = firebase.hosting.headers.find((r) => r.source === "**");
+  expect(all, "firebase.json's headers for every page").toBeDefined();
+  return Object.fromEntries(all!.headers.map((h) => [h.key.toLowerCase(), h.value]));
+}
+
+/** Taps a link or button once it's there, so a missing one fails as an assertion, never a timeout (TF-5). */
+async function tap(target: Locator, what: string): Promise<void> {
+  await expect(target, what).toBeVisible();
+  await target.click();
+}
+
+/** Records what the browser blocks under the policy: its reports in the page, and its console messages. */
+async function watchForBlocks(page: Page): Promise<string[]> {
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (/content security policy|refused to/i.test(message.text())) blocked.push(`console: ${message.text()}`);
+  });
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { blocked: string[] }).blocked = seen;
+    document.addEventListener("securitypolicyviolation", (e) =>
+      seen.push(`${e.effectiveDirective}: ${e.blockedURI || "inline"}`),
+    );
+  });
+  return blocked;
+}
+
+/** What the page itself reported as blocked, as well as what was logged. */
+async function allBlocked(page: Page, logged: string[]): Promise<string[]> {
+  const reported = await page.evaluate(() => (window as unknown as { blocked?: string[] }).blocked ?? []);
+  return [...logged, ...reported];
+}
+
+browserRule(
+  { req: ["NF-15", "NF-16", "TF-13"], m: "M4" },
+  "the test build is served with the live site's security headers, adding only the emulators",
+  async ({ page }) => {
+    const response = await page.goto("/");
+    expect(response, "the app's page").not.toBeNull();
+    const sent = response!.headers();
+    const live = liveHeaders();
+    const policy = directives(sent["content-security-policy"] ?? "");
+    const livePolicy = directives(live["content-security-policy"] ?? "");
+    expect(Object.keys(livePolicy).length, "the live site's policy directives").toBeGreaterThan(1);
+    expect(Object.keys(policy).sort(), "the test build's policy directives").toEqual(Object.keys(livePolicy).sort());
+    for (const [name, sources] of Object.entries(livePolicy)) {
+      const added = name === "connect-src" ? EMULATORS : name === "frame-src" ? [EMULATORS[0]!] : [];
+      expect(policy[name], `the test build's ${name}`).toEqual([...sources, ...added].sort());
+    }
+    for (const header of ["permissions-policy", "x-frame-options", "x-content-type-options", "referrer-policy"]) {
+      expect(sent[header], `the test build's ${header}`).toBe(live[header]);
+    }
+  },
+);
+
+browserRule(
+  { req: ["NF-16", "TF-13"], m: "M4" },
+  "signing up, adding a character, help and the printable sheet work without the browser blocking anything",
+  async ({ page }) => {
+    const logged = await watchForBlocks(page);
+    await signUp(page);
+    // On phones, Firebase Auth loads Google sign-in's script from Google as the app starts. (Its
+    // hidden page needs the live sign-in domain, so against the emulators it isn't opened.)
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => typeof (window as { gapi?: { iframes?: { getContext?: unknown } } }).gapi?.iframes?.getContext,
+          ),
+        { message: "Google sign-in's script, loaded from Google", timeout: 15_000 },
+      )
+      .toBe("function");
+    expect(
+      await page.evaluate(() => navigator.serviceWorker.ready.then((r) => r.active !== null)),
+      "the service worker, running",
+    ).toBe(true);
+
+    const id = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await page.goto("/#/help/characters-and-titles");
+    await expect(page.getByRole("heading", { level: 1 }), "the help page").toHaveText(/characters and titles/i);
+
+    await page.goto(`/#/characters/${id}`);
+    await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on Wren's page");
+    const form = page.getByRole("form", { name: "Printable sheet" });
+    await tap(form.getByRole("button", { name: "Create PDF" }), "the button to create the PDF");
+    await expect(form.getByRole("link", { name: /^Save .*\.pdf$/ }), "the link to save the PDF").toBeVisible({
+      timeout: 15_000,
+    });
+
+    expect(await allBlocked(page, logged), "what the browser blocked").toEqual([]);
+  },
+);
