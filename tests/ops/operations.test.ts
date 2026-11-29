@@ -366,18 +366,16 @@ rule(
       const policy = policyDirectives(sent.get("content-security-policy") ?? "");
       const sources = (name: string) => [...(policy.get(name) ?? ["(missing)"])].sort();
       // Any other directive (style-src, img-src, script-src-attr…) could loosen what default-src allows.
-      expect([...policy.keys()].sort(), `${path}'s policy directives`).toEqual(
-        [
-          "base-uri",
-          "connect-src",
-          "default-src",
-          "form-action",
-          "frame-ancestors",
-          "frame-src",
-          "object-src",
-          "script-src",
-        ].sort(),
-      );
+      expect([...policy.keys()].sort(), `${path}'s policy directives`).toEqual([
+        "base-uri",
+        "connect-src",
+        "default-src",
+        "form-action",
+        "frame-ancestors",
+        "frame-src",
+        "object-src",
+        "script-src",
+      ]);
       expect(sources("default-src"), `${path}'s default-src: styles, images and other files`).toEqual(["'self'"]);
       expect(sources("script-src"), `${path}'s script-src`).toEqual(["'self'", "https://apis.google.com"]);
       expect(sources("connect-src"), `${path}'s connect-src`).toEqual(

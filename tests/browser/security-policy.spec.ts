@@ -9,27 +9,33 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { browserRule } from "../support/browser-rule";
 import { addCharacter, signUp } from "../support/browser-account";
 
-/** The emulators the test build talks to instead of Firebase (TF-13). */
-const EMULATORS = ["http://127.0.0.1:9099", "http://127.0.0.1:8080"];
-
 /** A policy's directives, each with its sources, sorted. */
 function directives(policy: string): Record<string, string[]> {
   const found: Record<string, string[]> = {};
   for (const part of policy.split(";")) {
     const [name, ...sources] = part.trim().split(/\s+/);
-    if (name && !(name in found)) found[name.toLowerCase()] = sources.sort();
+    const key = name?.toLowerCase();
+    if (key && !(key in found)) found[key] = sources.sort();
   }
   return found;
 }
 
-/** The headers firebase.json gives every page of the live site. */
-function liveHeaders(): Record<string, string> {
+type Emulator = { host: string; port: number };
+
+/** The headers firebase.json gives every page of the live site, and the emulators the test build uses instead. */
+function liveSite(): { headers: Record<string, string>; auth: string; firestore: string } {
   const firebase = JSON.parse(readFileSync(new URL("../../firebase.json", import.meta.url), "utf8")) as {
     hosting: { headers: { source?: string; headers: { key: string; value: string }[] }[] };
+    emulators: { auth: Emulator; firestore: Emulator };
   };
   const all = firebase.hosting.headers.find((r) => r.source === "**");
   expect(all, "firebase.json's headers for every page").toBeDefined();
-  return Object.fromEntries(all!.headers.map((h) => [h.key.toLowerCase(), h.value]));
+  const address = ({ host, port }: Emulator) => `http://${host}:${port}`;
+  return {
+    headers: Object.fromEntries(all!.headers.map((h) => [h.key.toLowerCase(), h.value])),
+    auth: address(firebase.emulators.auth),
+    firestore: address(firebase.emulators.firestore),
+  };
 }
 
 /** Taps a link or button once it's there, so a missing one fails as an assertion, never a timeout (TF-5). */
@@ -38,11 +44,14 @@ async function tap(target: Locator, what: string): Promise<void> {
   await target.click();
 }
 
-/** Records what the browser blocks under the policy: its reports in the page, and its console messages. */
-async function watchForBlocks(page: Page): Promise<string[]> {
-  const blocked: string[] = [];
+/**
+ * Starts recording what the browser blocks under the policy, from its reports in the
+ * page and its console messages; the function returned gives everything recorded.
+ */
+async function watchForBlocks(page: Page): Promise<() => Promise<string[]>> {
+  const logged: string[] = [];
   page.on("console", (message) => {
-    if (/content security policy|refused to/i.test(message.text())) blocked.push(`console: ${message.text()}`);
+    if (/content security policy|refused to/i.test(message.text())) logged.push(`console: ${message.text()}`);
   });
   await page.addInitScript(() => {
     const seen: string[] = [];
@@ -51,33 +60,30 @@ async function watchForBlocks(page: Page): Promise<string[]> {
       seen.push(`${e.effectiveDirective}: ${e.blockedURI || "inline"}`),
     );
   });
-  return blocked;
-}
-
-/** What the page itself reported as blocked, as well as what was logged. */
-async function allBlocked(page: Page, logged: string[]): Promise<string[]> {
-  const reported = await page.evaluate(() => (window as unknown as { blocked?: string[] }).blocked ?? []);
-  return [...logged, ...reported];
+  return async () => [
+    ...logged,
+    ...(await page.evaluate(() => (window as unknown as { blocked?: string[] }).blocked ?? [])),
+  ];
 }
 
 browserRule(
   { req: ["NF-15", "NF-16", "TF-13"], m: "M4" },
   "the test build is served with the live site's security headers, adding only the emulators",
   async ({ page }) => {
-    const response = await page.goto("/");
-    expect(response, "the app's page").not.toBeNull();
-    const sent = response!.headers();
-    const live = liveHeaders();
+    const response = await page.request.get("/");
+    expect(response.ok(), "the app's page").toBe(true);
+    const sent = response.headers();
+    const live = liveSite();
     const policy = directives(sent["content-security-policy"] ?? "");
-    const livePolicy = directives(live["content-security-policy"] ?? "");
+    const livePolicy = directives(live.headers["content-security-policy"] ?? "");
     expect(Object.keys(livePolicy).length, "the live site's policy directives").toBeGreaterThan(1);
     expect(Object.keys(policy).sort(), "the test build's policy directives").toEqual(Object.keys(livePolicy).sort());
+    const added: Record<string, string[]> = { "connect-src": [live.auth, live.firestore], "frame-src": [live.auth] };
     for (const [name, sources] of Object.entries(livePolicy)) {
-      const added = name === "connect-src" ? EMULATORS : name === "frame-src" ? [EMULATORS[0]!] : [];
-      expect(policy[name], `the test build's ${name}`).toEqual([...sources, ...added].sort());
+      expect(policy[name], `the test build's ${name}`).toEqual([...sources, ...(added[name] ?? [])].sort());
     }
     for (const header of ["permissions-policy", "x-frame-options", "x-content-type-options", "referrer-policy"]) {
-      expect(sent[header], `the test build's ${header}`).toBe(live[header]);
+      expect(sent[header], `the test build's ${header}`).toBe(live.headers[header]);
     }
   },
 );
@@ -86,7 +92,7 @@ browserRule(
   { req: ["NF-16", "TF-13"], m: "M4" },
   "signing up, adding a character, help and the printable sheet work without the browser blocking anything",
   async ({ page }) => {
-    const logged = await watchForBlocks(page);
+    const blocked = await watchForBlocks(page);
     await signUp(page);
     // On phones, Firebase Auth loads Google sign-in's script from Google as the app starts. (Its
     // hidden page needs the live sign-in domain, so against the emulators it isn't opened.)
@@ -116,6 +122,6 @@ browserRule(
       timeout: 15_000,
     });
 
-    expect(await allBlocked(page, logged), "what the browser blocked").toEqual([]);
+    expect(await blocked(), "what the browser blocked").toEqual([]);
   },
 );

@@ -15,24 +15,26 @@ const { version } = JSON.parse(readFileSync(new URL("./package.json", import.met
  * doesn't: Vite's development page needs a script written into it.
  */
 function liveSiteHeaders(): Record<string, string> {
+  type Emulator = { host: string; port: number };
   const firebase = JSON.parse(readFileSync(new URL("./firebase.json", import.meta.url), "utf8")) as {
     hosting: { headers: { source?: string; headers: { key: string; value: string }[] }[] };
+    emulators: { auth: Emulator; firestore: Emulator };
   };
   const all = firebase.hosting.headers.find((r) => r.source === "**")?.headers ?? [];
-  const emulators = {
-    "connect-src": "http://127.0.0.1:9099 http://127.0.0.1:8080",
-    "frame-src": "http://127.0.0.1:9099",
+  const address = ({ host, port }: Emulator) => `http://${host}:${port}`;
+  const { auth, firestore } = firebase.emulators;
+  const added: Record<string, string> = {
+    "connect-src": `${address(auth)} ${address(firestore)}`,
+    "frame-src": address(auth),
   };
   return Object.fromEntries(
     all.map(({ key, value }) => {
       if (key.toLowerCase() !== "content-security-policy") return [key, value];
-      const policy = value
-        .split(";")
-        .map((part) => part.trim())
-        .map((part) => {
-          const name = part.split(/\s+/)[0] as keyof typeof emulators;
-          return name in emulators ? `${part} ${emulators[name]}` : part;
-        });
+      const policy = value.split(";").map((part) => {
+        const directive = part.trim();
+        const more = added[directive.split(/\s+/)[0] ?? ""];
+        return more ? `${directive} ${more}` : directive;
+      });
       return [key, policy.join("; ")];
     }),
   );
