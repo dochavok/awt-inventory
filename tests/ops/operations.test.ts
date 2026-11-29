@@ -148,15 +148,11 @@ rule(
     const guide = read("docs/maintainer.md");
     const filter = /`(resource\.type="cloud_run_revision"[^`]*)`/.exec(guide)?.[1];
     expect(filter, "the alert's log filter in the maintainer guide").toBeDefined();
-    expect(filter, "the alert's log filter").toContain("severity>=WARNING");
-    const functions = [...read("functions/src/index.ts").matchAll(/^export const (\w+) =/gm)].map((m) => m[1]!);
-    expect(functions, "the server functions").toEqual(
-      expect.arrayContaining(["onReportCreated", "retryReports", "nightlyBackup"]),
+    // The functions are the project's only Cloud Run services: one filter for all of them covers a new one too.
+    expect(filter, "the alert's log filter, for every server function").toBe(
+      'resource.type="cloud_run_revision" AND severity>=WARNING',
     );
-    // Cloud Functions name each function's Cloud Run service in lower case.
-    for (const name of functions) {
-      expect(filter, `the alert's log filter, for ${name}`).toContain(`"${name.toLowerCase()}"`);
-    }
+    expect(read("firebase.json"), "Hosting sending requests to another Cloud Run service").not.toMatch(/"run"\s*:/);
     expect(guide, "the alert's notifications").toMatch(/between notifications[^\n]*1 day/i);
     expect(guide, "where the alert emails").toMatch(/log alert[^\n]*email/i);
   },

@@ -217,8 +217,8 @@ limit too, and marks reports over it `not-sent` without passing them on.
   `reportQueue` and is retried every hour. Each failed try logs "Report …
   not delivered yet", and the server alert (setup step 10) emails you. One
   that keeps failing for a day points to a broken secret or account: read
-  `retryReports`' logs. "GitHub
-  refused POST /repos/…/issues: 404" means the App isn't installed on
+  `retryReports`' logs. "GitHub refused POST /repos/…/issues: 404" means the
+  App isn't installed on
   `awt-inventory-reports` (GitHub → Settings → Applications → AWT Inventory
   Reports → Configure → Repository access: only that repository).
 - **A report kept back by the limit** logs "Report … (ID …) not sent: its
@@ -400,11 +400,10 @@ server function fails, the nightly backup included.
    channels** → Email → Add new, with the maintainer's address (the same as
    `MAINTAINER_EMAIL`).
 2. Logging → Logs Explorer, project `awt-inventory`, with this query:
-   `resource.type="cloud_run_revision" AND resource.labels.service_name=("onreportcreated" OR "retryreports" OR "nightlybackup") AND severity>=WARNING`
-   Run it, and check that the services under **Resource** are those three.
+   `resource.type="cloud_run_revision" AND severity>=WARNING`
+   The functions are the project's only Cloud Run services, so this covers
+   each of them (`onreportcreated`, `retryreports`, `nightlybackup`), and any
+   function added later. Run it, and check the services under **Resource**.
 3. Actions → **Create log alert**, sending to the email channel from step 1.
    Name it "AWT Inventory server problems"; minimum time between notifications **1 day**;
    incident autoclose 7 days. Save, then send the channel a test notification.
-
-A function added later goes into the query too (lower case, as Cloud Run names
-it), or its failures send nothing.

@@ -18,7 +18,10 @@ export interface ReportDelivery {
   issues: IssueTracker;
   mailer: Mailer;
   maintainerEmail: string;
-  /** Where a failed delivery is recorded for the maintainer: the report number and the error, never the report's text. */
+  /**
+   * Where the maintainer is told of a failed delivery (the report number and the error) or a report
+   * kept back by the day's limit (its number and ID): never the report's text.
+   */
   log?: (line: string) => void;
 }
 
