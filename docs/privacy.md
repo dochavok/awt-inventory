@@ -27,7 +27,7 @@ If the app hits an error, it tells the maintainer automatically through Sentry, 
 
 So the app works without signal, it keeps a copy of your account on each phone or computer you use it on: your game records, your display name and your email address. Signing out doesn't remove that copy. Nothing else is kept there: no passwords and no payment details.
 
-The app can't use your phone's camera, microphone or location, and it talks only to its own sign-in, its database and the error-tracking service.
+The app can't use your phone's camera, microphone or location, and it talks only to its own sign-in (including the part of Google sign-in it loads from Google, even if you sign in with an email address), its database and the error-tracking service.
 
 ## Deleting it
 

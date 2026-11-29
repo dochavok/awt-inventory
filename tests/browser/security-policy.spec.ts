@@ -48,22 +48,21 @@ async function tap(target: Locator, what: string): Promise<void> {
  * Starts recording what the browser blocks under the policy, from its reports in the
  * page and its console messages; the function returned gives everything recorded.
  */
-async function watchForBlocks(page: Page): Promise<() => Promise<string[]>> {
-  const logged: string[] = [];
+async function watchForBlocks(page: Page): Promise<() => string[]> {
+  const blocked: string[] = [];
   page.on("console", (message) => {
-    if (/content security policy|refused to/i.test(message.text())) logged.push(`console: ${message.text()}`);
+    if (/content security policy|refused to/i.test(message.text())) blocked.push(`console: ${message.text()}`);
   });
+  // Each report goes straight to the test, so one made before a page reloads isn't lost.
+  await page.exposeFunction("reportBlocked", (what: string) => blocked.push(what));
   await page.addInitScript(() => {
-    const seen: string[] = [];
-    (window as unknown as { blocked: string[] }).blocked = seen;
     document.addEventListener("securitypolicyviolation", (e) =>
-      seen.push(`${e.effectiveDirective}: ${e.blockedURI || "inline"}`),
+      (window as unknown as { reportBlocked: (what: string) => void }).reportBlocked(
+        `${e.effectiveDirective}: ${e.blockedURI || "inline"}`,
+      ),
     );
   });
-  return async () => [
-    ...logged,
-    ...(await page.evaluate(() => (window as unknown as { blocked?: string[] }).blocked ?? [])),
-  ];
+  return () => blocked;
 }
 
 browserRule(
@@ -94,8 +93,9 @@ browserRule(
   async ({ page }) => {
     const blocked = await watchForBlocks(page);
     await signUp(page);
-    // On phones, Firebase Auth loads Google sign-in's script from Google as the app starts. (Its
-    // hidden page needs the live sign-in domain, so against the emulators it isn't opened.)
+    // On phones, Firebase Auth loads Google sign-in's script from Google as the app starts (so this
+    // needs the internet, as every browser test already does). Its hidden page needs the live
+    // sign-in domain, so against the emulators it isn't opened.
     await expect
       .poll(
         () =>
@@ -122,6 +122,6 @@ browserRule(
       timeout: 15_000,
     });
 
-    expect(await blocked(), "what the browser blocked").toEqual([]);
+    expect(blocked(), "what the browser blocked").toEqual([]);
   },
 );
