@@ -24,6 +24,12 @@ export class NotImplementedError extends Error {
   }
 }
 
+/** The code a provider's error carries (e.g. Firebase's "auth/…" or "unavailable"), if it has one. */
+export function errorCode(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : undefined;
+}
+
 /** Base class for refusals the user sees. */
 export abstract class AppError extends Error {
   abstract readonly code: string;

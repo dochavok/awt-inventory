@@ -466,3 +466,49 @@ rule(
     await expect(store.profile(), "Wrenna's profile").rejects.toThrow(NotFoundError);
   },
 );
+
+rule(
+  { req: ["AC-1"], m: "M2" },
+  "signing up with a password under 12 characters is refused before any account is made, naming the minimum",
+  async () => {
+    const { auth, accounts } = await accountsWorld();
+    const short = accounts.signUpWithEmail({ ...signUp, password: "elevenchars" });
+    await expect(short, "signing up with an 11-character password").rejects.toBeInstanceOf(ValidationError);
+    await expect(short, "the refusal of an 11-character password").rejects.toMatchObject({
+      field: "password",
+      message: expect.stringMatching(/at least 12 characters/),
+    });
+    expect(auth.account(signUp.email), "an account made with an 11-character password").toBeUndefined();
+    expect(auth.sentEmails, "emails sent for an 11-character password").toEqual([]);
+
+    await accounts.signUpWithEmail({ ...signUp, password: "twelve chars" });
+    expect(auth.account(signUp.email)?.email, "the account made with a 12-character password").toBe(signUp.email);
+  },
+);
+
+/** A sign-in service whose password policy refuses a password set before the 12-character minimum. */
+class OldShortPasswordAuth extends FakeAuth {
+  override async signInWithPassword(): Promise<never> {
+    throw Object.assign(new Error("Firebase: The password does not meet the requirements."), {
+      code: "auth/password-does-not-meet-requirements",
+    });
+  }
+}
+
+rule(
+  { req: ["AC-1"], m: "M2" },
+  "signing in with a password shorter than 12 characters, set before that minimum, is refused with a message offering a reset",
+  async () => {
+    const w = world();
+    const auth = new OldShortPasswordAuth();
+    const store = w.forAuth(auth);
+    const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null });
+    const signIn = accounts.signInWithEmail(signUp.email, "short pass");
+    await expect(signIn, "the refused sign-in").rejects.toBeInstanceOf(ValidationError);
+    await expect(signIn, "the refusal of the old short password").rejects.toMatchObject({
+      field: "password",
+      message: expect.stringMatching(/12 characters.*Forgot your password\?/s),
+    });
+    expect(auth.currentUser(), "who is signed in after the refusal").toBeNull();
+  },
+);

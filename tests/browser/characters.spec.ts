@@ -234,6 +234,32 @@ async function uninvite(email: string): Promise<void> {
 }
 
 browserRule(
+  { req: ["TF-13", "AC-1"], m: "M3" },
+  "the sign-up form says a password needs 12 characters, and refuses a shorter one",
+  async ({ page }) => {
+    const player = madeUpPlayer();
+    await invite(player);
+    await page.goto("/#/sign-up");
+    const heading = page.getByRole("heading", { name: /create an account/i });
+    await expect(heading, "the sign-up screen").toBeVisible({ timeout: 15_000 });
+    const password = page.getByLabel("Password");
+    await expect(password, "the password field's description").toHaveAccessibleDescription(/at least 12 characters/i);
+    await page.getByLabel("Display name").fill(player.displayName);
+    await page.getByLabel("Email").fill(player.email);
+    await password.fill("elevenchars");
+    await page.getByRole("checkbox", { name: /accept the terms/i }).check();
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByRole("alert"), "the refusal of an 11-character password").toContainText(
+      /at least 12 characters/i,
+    );
+    await expect(heading, "the sign-up screen after the refusal").toBeVisible();
+    await password.fill("twelve chars");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expectSignedIn(page);
+  },
+);
+
+browserRule(
   { req: ["TF-13", "AC-1", "NF-13"], m: "M3" },
   "a sign-up whose invite is removed before it's verified is told sign-up isn't open, and finishes once it's back",
   async ({ page }) => {

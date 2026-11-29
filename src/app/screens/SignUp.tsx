@@ -3,8 +3,10 @@
 
 import { useState, type FormEvent } from "react";
 import type { Accounts } from "../../data/accounts";
+import { PASSWORD_MIN } from "../../data/validate";
 import { go, href } from "../router";
 import { Feedback, useAction } from "../useAction";
+import { Hinted } from "./common";
 import { AcceptTerms, DisplayNameField } from "./SignUpFields";
 
 export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy: boolean) => void }) {
@@ -39,17 +41,19 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
           Email
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+        {/* AC-1: the minimum is said here and checked before sending (accounts.signUpWithEmail). */}
+        <Hinted label="Password" hint={`At least ${PASSWORD_MIN} characters.`}>
+          {(hint) => (
+            <input
+              type="password"
+              autoComplete="new-password"
+              required
+              value={password}
+              aria-describedby={hint}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+        </Hinted>
         <AcceptTerms accepted={accepted} onChange={setAccepted} />
         <p className="hint">
           What the app stores and who can see it: <a href={href("privacy")}>Privacy note</a>
