@@ -116,8 +116,9 @@ dismiss it as "vulnerable code not used" and record why in the brain.
 
 - **The app:** open `https://awt-inventory.web.app` and sign in.
 - **Error reports (NF-12):** Sentry → Issues, project `awt-inventory`. Each
-  issue is an error from players' phones, scrubbed of game records, names and
-  email addresses. Refusals players are shown (a full slot, a name in use) are
+  issue is an error from players' phones, scrubbed of game records, the
+  player's display name and email, and other email addresses in the usual
+  form. Refusals players are shown (a full slot, a name in use) are
   never reported; a change the server refused while syncing is.
 - **Server errors:** Firebase console → Functions → a function → Logs, or
   Google Cloud console → Error Reporting. The functions never log report text.
