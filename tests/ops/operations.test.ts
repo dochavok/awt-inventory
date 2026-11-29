@@ -1,4 +1,4 @@
-// Operations (NF-5, NF-10, NF-11, NF-15): what delivers them is configuration and
+// Operations (NF-5, NF-10, NF-11, NF-15, NF-16): what delivers them is configuration and
 // documents, so these tests check those. Files that don't exist yet fail as
 // expected (an assertion), never with a crash.
 
@@ -305,8 +305,138 @@ rule(
       for (const r of rules.filter((r) => configMatcher(path, r))) {
         for (const h of r.headers) sent.set(h.key.toLowerCase(), h.value);
       }
-      expect(sent.get("content-security-policy"), `${path}'s Content-Security-Policy`).toBe("frame-ancestors 'none'");
+      expect(
+        policyDirectives(sent.get("content-security-policy") ?? "").get("frame-ancestors"),
+        `${path}'s Content-Security-Policy frame-ancestors`,
+      ).toEqual(["'none'"]);
       expect(sent.get("x-frame-options"), `${path}'s X-Frame-Options`).toBe("DENY");
     }
   },
 );
+
+/**
+ * A Content-Security-Policy's directives, each with its sources. A browser uses
+ * the first of two directives with the same name, so this does too.
+ */
+function policyDirectives(policy: string): Map<string, string[]> {
+  const directives = new Map<string, string[]>();
+  for (const part of policy.split(";")) {
+    const [name, ...sources] = part.trim().split(/\s+/);
+    if (name && !directives.has(name.toLowerCase())) directives.set(name.toLowerCase(), sources);
+  }
+  return directives;
+}
+
+/** The headers Firebase Hosting sends for each of these paths, as firebase.json sets them. */
+function hostingHeaders(paths: string[]): [string, Map<string, string>][] {
+  const firebase = JSON.parse(read("firebase.json")) as {
+    hosting?: { headers?: { source?: string; regex?: string; headers: { key: string; value: string }[] }[] };
+  };
+  // Firebase Hosting's own matcher, with forward-slash paths (the emulator sends no custom headers on Windows).
+  const { configMatcher } = createRequire(import.meta.url)("superstatic/lib/utils/patterns.js") as {
+    configMatcher: (path: string, config: { source?: string; regex?: string }) => boolean;
+  };
+  const rules = firebase.hosting?.headers ?? [];
+  return paths.map((path) => {
+    const sent = new Map<string, string>();
+    for (const r of rules.filter((r) => configMatcher(path, r))) {
+      for (const h of r.headers) sent.set(h.key.toLowerCase(), h.value);
+    }
+    return [path, sent];
+  });
+}
+
+/** Pages and files the app serves: the app's pages, its help, its code, its service worker and manifest. */
+const SERVED = [
+  "/",
+  "/index.html",
+  "/characters/aldric",
+  "/help/",
+  "/help/equipping.html",
+  "/assets/index-3f9a1c.js",
+  "/sw.js",
+  "/manifest.webmanifest",
+];
+
+rule(
+  { req: ["NF-16"], m: "M4" },
+  "every page the app serves runs only the app's own scripts and Google sign-in's, and connects only to the services it uses",
+  () => {
+    for (const [path, sent] of hostingHeaders(SERVED)) {
+      const policy = policyDirectives(sent.get("content-security-policy") ?? "");
+      const sources = (name: string) => [...(policy.get(name) ?? ["(missing)"])].sort();
+      // Any other directive (style-src, img-src, script-src-attr…) could loosen what default-src allows.
+      expect([...policy.keys()].sort(), `${path}'s policy directives`).toEqual([
+        "base-uri",
+        "connect-src",
+        "default-src",
+        "form-action",
+        "frame-ancestors",
+        "frame-src",
+        "object-src",
+        "script-src",
+      ]);
+      expect(sources("default-src"), `${path}'s default-src: styles, images and other files`).toEqual(["'self'"]);
+      expect(sources("script-src"), `${path}'s script-src`).toEqual(["'self'", "https://apis.google.com"]);
+      expect(sources("connect-src"), `${path}'s connect-src`).toEqual(
+        [
+          "'self'",
+          "https://identitytoolkit.googleapis.com",
+          "https://securetoken.googleapis.com",
+          "https://firestore.googleapis.com",
+          "https://*.ingest.us.sentry.io",
+        ].sort(),
+      );
+      expect(sources("frame-src"), `${path}'s frame-src: Google sign-in's page`).toEqual([
+        "https://awt-inventory.firebaseapp.com",
+      ]);
+      expect(sources("object-src"), `${path}'s object-src: plugins`).toEqual(["'none'"]);
+      expect(sources("base-uri"), `${path}'s base-uri`).toEqual(["'none'"]);
+      expect(sources("form-action"), `${path}'s form-action`).toEqual(["'self'"]);
+    }
+  },
+);
+
+rule(
+  { req: ["NF-16"], m: "M4" },
+  "every page the app serves turns off the browser features the app doesn't use",
+  () => {
+    for (const [path, sent] of hostingHeaders(SERVED)) {
+      const features = new Map(
+        (sent.get("permissions-policy") ?? "")
+          .split(",")
+          .map((part) => part.trim().split("=") as [string, string | undefined])
+          .map(([name, allow]) => [name.trim(), allow?.trim()]),
+      );
+      for (const feature of [
+        "accelerometer",
+        "camera",
+        "display-capture",
+        "geolocation",
+        "gyroscope",
+        "hid",
+        "magnetometer",
+        "microphone",
+        "midi",
+        "payment",
+        "screen-wake-lock",
+        "serial",
+        "usb",
+        "xr-spatial-tracking",
+      ]) {
+        expect(features.get(feature), `${path}'s Permissions-Policy for ${feature}`).toBe("()");
+      }
+    }
+  },
+);
+
+rule({ req: ["NF-16"], m: "M4" }, "the app's page has no code or styles written into it", () => {
+  const page = read("index.html");
+  const scripts = page.match(/<script\b[^>]*>/gi) ?? [];
+  expect(scripts.length, "index.html's scripts").toBeGreaterThan(0);
+  for (const tag of scripts) expect(tag, "each script in index.html loads from a file").toMatch(/\ssrc=/i);
+  expect(page, "index.html's <style> elements").not.toMatch(/<style\b/i);
+  expect(page, "index.html's style attributes").not.toMatch(/\sstyle\s*=/i);
+  expect(page, "index.html's event handler attributes").not.toMatch(/\son[a-z]+\s*=/i);
+  expect(page, "index.html's javascript: links").not.toMatch(/javascript:/i);
+});

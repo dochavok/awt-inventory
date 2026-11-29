@@ -49,6 +49,8 @@ The `production` environment holds:
 | Secret | `GCP_WORKLOAD_IDENTITY_PROVIDER` | The Workload Identity provider's full name (one-time setup, below) |
 | Secret | `GCP_DEPLOY_SERVICE_ACCOUNT` | `github-deploy@awt-inventory.iam.gserviceaccount.com` |
 
+`firebase.json`'s `Content-Security-Policy` (NF-16) names where the app may connect and frame: `VITE_FIREBASE_AUTH_DOMAIN` (in `frame-src`, Google sign-in's page) and the Sentry DSN's region (`*.ingest.us.sentry.io` in `connect-src`). Changing either variable, or adding a service the app talks to, needs the policy changed in the same PR, or Google sign-in or error reports stop working. After a deploy that changes the policy, check the live headers with `curl -I https://awt-inventory.web.app/` and sign in with Google once.
+
 ## Changing reference data, and rebuilding the skill list
 
 The reference data is the YAML in `data/`: level chart, slot kinds, rarities,
