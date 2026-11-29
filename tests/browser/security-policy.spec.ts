@@ -44,8 +44,8 @@ async function tap(target: Locator, what: string): Promise<void> {
   await target.click();
 }
 
-/** Where the page sends what was blocked: to the test, or kept in the page until the test can be reached. */
-type Reporting = { reportBlocked?: (what: string) => void; blockedEarly?: string[] };
+/** How the page sends what was blocked to the test, and the reports still on their way. */
+type Reporting = { reportBlocked: (what: string) => Promise<void>; reportsSent?: Promise<void>[] };
 
 /**
  * Starts recording what the browser blocks under the policy, from its reports in the
@@ -59,21 +59,17 @@ async function watchForBlocks(page: Page): Promise<() => Promise<string[]>> {
     if (/content security policy|refused to/i.test(message.text())) blocked.push(`console: ${message.text()}`);
   });
   // Each report goes straight to the test, so one made before a page reloads isn't lost.
-  await page.exposeFunction("reportBlocked", (what: string) => blocked.push(what));
+  await page.exposeFunction("reportBlocked", (what: string) => void blocked.push(what));
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (e) => {
-      const w = window as Reporting;
-      const what = `${e.effectiveDirective}: ${e.blockedURI || "inline"}`;
-      if (w.reportBlocked) w.reportBlocked(what);
-      else (w.blockedEarly ??= []).push(what);
+      const w = window as unknown as Reporting;
+      (w.reportsSent ??= []).push(w.reportBlocked(`${e.effectiveDirective}: ${e.blockedURI || "inline"}`));
     });
   });
   return async () => {
-    // A round trip to the page first, so reports already on their way arrive before the list is read.
-    const early = await page.evaluate(
-      () => new Promise<string[]>((done) => setTimeout(() => done((window as Reporting).blockedEarly ?? []), 0)),
-    );
-    return [...blocked, ...early];
+    // Every report this page sent has reached the test before the list is read.
+    await page.evaluate(() => Promise.all((window as unknown as Reporting).reportsSent ?? []));
+    return blocked;
   };
 }
 
