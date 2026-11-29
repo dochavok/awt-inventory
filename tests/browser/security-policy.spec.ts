@@ -44,11 +44,16 @@ async function tap(target: Locator, what: string): Promise<void> {
   await target.click();
 }
 
+/** Where the page sends what was blocked: to the test, or kept in the page until the test can be reached. */
+type Reporting = { reportBlocked?: (what: string) => void; blockedEarly?: string[] };
+
 /**
  * Starts recording what the browser blocks under the policy, from its reports in the
  * page and its console messages; the function returned gives everything recorded.
+ * The service worker's own blocks aren't seen here: the offline tests (NF-3) fail if
+ * it can't store the app.
  */
-async function watchForBlocks(page: Page): Promise<() => string[]> {
+async function watchForBlocks(page: Page): Promise<() => Promise<string[]>> {
   const blocked: string[] = [];
   page.on("console", (message) => {
     if (/content security policy|refused to/i.test(message.text())) blocked.push(`console: ${message.text()}`);
@@ -56,13 +61,20 @@ async function watchForBlocks(page: Page): Promise<() => string[]> {
   // Each report goes straight to the test, so one made before a page reloads isn't lost.
   await page.exposeFunction("reportBlocked", (what: string) => blocked.push(what));
   await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (e) =>
-      (window as unknown as { reportBlocked: (what: string) => void }).reportBlocked(
-        `${e.effectiveDirective}: ${e.blockedURI || "inline"}`,
-      ),
-    );
+    document.addEventListener("securitypolicyviolation", (e) => {
+      const w = window as Reporting;
+      const what = `${e.effectiveDirective}: ${e.blockedURI || "inline"}`;
+      if (w.reportBlocked) w.reportBlocked(what);
+      else (w.blockedEarly ??= []).push(what);
+    });
   });
-  return () => blocked;
+  return async () => {
+    // A round trip to the page first, so reports already on their way arrive before the list is read.
+    const early = await page.evaluate(
+      () => new Promise<string[]>((done) => setTimeout(() => done((window as Reporting).blockedEarly ?? []), 0)),
+    );
+    return [...blocked, ...early];
+  };
 }
 
 browserRule(
@@ -93,9 +105,9 @@ browserRule(
   async ({ page }) => {
     const blocked = await watchForBlocks(page);
     await signUp(page);
-    // On phones, Firebase Auth loads Google sign-in's script from Google as the app starts (so this
-    // needs the internet, as every browser test already does). Its hidden page needs the live
-    // sign-in domain, so against the emulators it isn't opened.
+    // On phones, Firebase Auth loads Google sign-in's script from Google as the app starts, so this
+    // test needs the internet to reach apis.google.com. Its hidden page needs the live sign-in
+    // domain, so against the emulators it isn't opened.
     await expect
       .poll(
         () =>
@@ -122,6 +134,6 @@ browserRule(
       timeout: 15_000,
     });
 
-    expect(blocked(), "what the browser blocked").toEqual([]);
+    expect(await blocked(), "what the browser blocked").toEqual([]);
   },
 );
