@@ -149,8 +149,9 @@ rule(
     const filter = /`(resource\.type="cloud_run_revision"[^`]*)`/.exec(guide)?.[1];
     expect(filter, "the alert's log filter in the maintainer guide").toBeDefined();
     // The functions are the project's only Cloud Run services: one filter for all of them covers a new one too.
+    // Cloud Run's request log has a warning for each refused request (4xx), which anyone can cause.
     expect(filter, "the alert's log filter, for every server function").toBe(
-      'resource.type="cloud_run_revision" AND severity>=WARNING',
+      'resource.type="cloud_run_revision" AND severity>=WARNING AND NOT (logName:"run.googleapis.com%2Frequests" AND severity=WARNING)',
     );
     expect(read("firebase.json"), "Hosting sending requests to another Cloud Run service").not.toMatch(/"run"\s*:/);
     expect(guide, "the alert's notifications").toMatch(/between notifications[^\n]*1 day/i);
@@ -165,6 +166,8 @@ rule(
     const section = guideSection("Removing a player");
     expect(section, "removing a player: the sign-in").toMatch(/Disable account/);
     expect(section, "removing a player: the invite list").toMatch(/`invites`/);
+    // Listings show the display name to every player, and live outside the player's records (AC-5).
+    expect(section, "removing a player: their listings").toMatch(/`listings`[\s\S]*`ownerUid`/);
     expect(section, "removing a player: their records").toMatch(/AC-5/);
     expect(section, "removing a player: deleting the records").toMatch(/firestore:delete users\/<uid> --recursive/);
     expect(guideSection("Managing the invite list"), "the invite list's removal step").toMatch(/Removing a player/);

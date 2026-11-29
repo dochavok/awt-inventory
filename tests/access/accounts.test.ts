@@ -13,7 +13,7 @@ import {
   signInWithEmailAndPassword,
   type Auth,
 } from "firebase/auth";
-import { connectFirestoreEmulator, doc, getFirestore, setDoc } from "firebase/firestore";
+import { connectFirestoreEmulator, doc, getFirestore, setDoc, waitForPendingWrites } from "firebase/firestore";
 import { afterEach, beforeEach, expect } from "vitest";
 import { createAccounts, type Accounts } from "../../src/data/accounts";
 import { createFirestoreStore } from "../../src/data/firestore-store";
@@ -314,6 +314,11 @@ rule(
     await verified(accounts);
     const wrenUid = auth.currentUser!.uid;
     const rook = await store.createCharacter({ name: "Rook", className: "Warrior", level: 1 });
+    // The store doesn't wait for the server, so wait here: each check below is of what the server kept.
+    const firestore = getFirestore(auth.app);
+    await waitForPendingWrites(firestore);
+    const rookPath = `users/${wrenUid}/characters/${rook.id}`;
+    expect((await stored(rookPath))?.level, "Rook's level, as stored before").toEqual({ integerValue: "1" });
 
     // The maintainer takes the email off the list in the console.
     const removed = await fetch(
@@ -332,13 +337,11 @@ rule(
       "Wrenna's characters once the invite is gone",
     ).toEqual(["Rook"]);
     await store.updateCharacter(rook.id, { level: 2 });
-    expect(
-      (await store.listCharacters("main")).map((c) => c.level),
-      "Rook's level, changed after",
-    ).toEqual([2]);
+    await waitForPendingWrites(firestore);
+    expect((await stored(rookPath))?.level, "Rook's level, as stored after the change").toEqual({ integerValue: "2" });
 
     const other = signedIn("cass").firestore();
-    await expectRefused(other.doc(`users/${wrenUid}/characters/${rook.id}`).get(), "Cass reading Rook");
+    await expectRefused(other.doc(rookPath).get(), "Cass reading Rook");
     await expectRefused(other.doc(`users/${wrenUid}`).get(), "Cass reading Wrenna's profile");
   },
 );

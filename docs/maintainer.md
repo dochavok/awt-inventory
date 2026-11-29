@@ -105,16 +105,21 @@ taking an email off it doesn't remove a player who already has an account.
    their records (NF-3), which can't be wiped from here.
 2. **Take away their invite:** delete their document in `invites`, so the
    email can't sign up again.
-3. **Their records** (characters, entries, history, titles, reports) stay
+3. **Take down their trade listings:** these live outside their records, in
+   `listings`, and show their display name to every player. Firestore
+   Database → Query Builder, collection `listings`, **WHERE** `ownerUid` ==
+   their uid; delete each one found. (None exist until trading arrives.)
+4. **Their records** (characters, entries, history, titles, reports) stay
    until the account is deleted (AC-5). Re-enabling the account brings
    everything back.
-4. **If their records must go too** (the player asks, or it's decided), run
+5. **If their records must go too** (the player asks, or it's decided), run
    from the repository, after checking the uid in Authentication:
    `npx firebase firestore:delete users/<uid> --recursive --project awt-inventory`,
-   then delete the user in Authentication. This changes production data and
-   can't be undone, except from a backup: copies stay in the nightly backups
-   for 30 days (NF-10) and in Firestore's own daily backups for 7.
-5. **Their reports' issues** in `awt-inventory-reports` stay; they hold only
+   then delete the user in Authentication. With step 3, that removes what
+   deleting the account in the app removes (AC-5). This changes production
+   data and can't be undone, except from a backup: copies stay in the nightly
+   backups for 30 days (NF-10) and in Firestore's own daily backups for 7.
+6. **Their reports' issues** in `awt-inventory-reports` stay; they hold only
    the kind, version, number and ID. Close them as usual.
 
 ## Applying a DM's answer
@@ -394,16 +399,20 @@ the policy shows its refusals as "Something went wrong".
 
 **10. The server alert** (SP-2): an email, at most once a day, when a report
 can't be delivered, a report is kept back by the day's limit (SP-1), or a
-server function fails, the nightly backup included.
+server function fails. For the nightly backup, that's an export that can't
+start: one that starts and fails later logs nothing here, so checking the
+backups now and then (Backups and restoring) still matters.
 
 1. Google Cloud console → Monitoring → Alerting → **Edit notification
    channels** → Email → Add new, with the maintainer's address (the same as
    `MAINTAINER_EMAIL`).
 2. Logging → Logs Explorer, project `awt-inventory`, with this query:
-   `resource.type="cloud_run_revision" AND severity>=WARNING`
+   `resource.type="cloud_run_revision" AND severity>=WARNING AND NOT (logName:"run.googleapis.com%2Frequests" AND severity=WARNING)`
    The functions are the project's only Cloud Run services, so this covers
    each of them (`onreportcreated`, `retryreports`, `nightlybackup`), and any
-   function added later. Run it, and check the services under **Resource**.
+   function added later. It leaves out Cloud Run's own warnings for refused
+   requests (4xx), which strangers' requests cause, but keeps its errors (5xx).
+   Run it, and check the services under **Resource**.
 3. Actions → **Create log alert**, sending to the email channel from step 1.
    Name it "AWT Inventory server problems"; minimum time between notifications **1 day**;
    incident autoclose 7 days. Save, then send the channel a test notification.
