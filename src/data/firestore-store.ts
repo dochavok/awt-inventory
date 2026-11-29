@@ -40,7 +40,7 @@ import {
   type Firestore,
   type WriteBatch,
 } from "firebase/firestore";
-import { AccessDeniedError } from "../errors";
+import { AccessDeniedError, errorCode } from "../errors";
 import type { Character, Entry, Id, Title } from "../rules/types";
 import type { Backend, Change, RecordKind, StoredRecord } from "./backend";
 import { createRecordsStore } from "./records";
@@ -83,7 +83,7 @@ export interface FirestoreStoreOptions {
 }
 
 function isPermissionDenied(error: unknown): boolean {
-  const code = (error as { code?: unknown }).code;
+  const code = errorCode(error);
   return code === "permission-denied" || code === "PERMISSION_DENIED";
 }
 

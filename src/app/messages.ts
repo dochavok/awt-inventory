@@ -2,7 +2,7 @@
 // refusals say what was wrong; Firebase's sign-in errors are put in plain words.
 
 import { PASSWORD_TOO_SHORT } from "../data/validate";
-import { AppError } from "../errors";
+import { AppError, errorCode } from "../errors";
 
 const AUTH_MESSAGES: Record<string, string> = {
   "auth/invalid-credential": "That email and password don't match an account.",
@@ -32,8 +32,8 @@ export function isReportable(error: unknown): boolean {
 }
 
 function authMessage(error: unknown): string | undefined {
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === "string" && Object.hasOwn(AUTH_MESSAGES, code) ? AUTH_MESSAGES[code] : undefined;
+  const code = errorCode(error);
+  return code !== undefined && Object.hasOwn(AUTH_MESSAGES, code) ? AUTH_MESSAGES[code] : undefined;
 }
 
 export function messageFor(error: unknown): string {

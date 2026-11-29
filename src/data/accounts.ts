@@ -2,7 +2,7 @@
 // provider's sign-in (AuthProvider) and the data layer. The app never handles
 // passwords itself (NF-7).
 
-import { AccessDeniedError, NotFoundError, ValidationError } from "../errors";
+import { AccessDeniedError, errorCode, NotFoundError, ValidationError } from "../errors";
 import type { AuthProvider, AuthUser } from "../platform/auth";
 import type { InventoryStore } from "./store";
 import type { Profile } from "./types";
@@ -214,7 +214,7 @@ export function createAccounts(context: AccountsContext): Accounts {
     // AC-1: the server refuses a password set before the minimum; the user is told how to set a new one.
     signInWithEmail: (email, password) =>
       auth.signInWithPassword(email, password).catch((error: unknown) => {
-        if ((error as { code?: unknown } | null)?.code !== "auth/password-does-not-meet-requirements") throw error;
+        if (errorCode(error) !== "auth/password-does-not-meet-requirements") throw error;
         throw new ValidationError(
           "password",
           `Passwords now need at least ${check.PASSWORD_MIN} characters, and yours is shorter. Choose Forgot your password? to set a new one.`,

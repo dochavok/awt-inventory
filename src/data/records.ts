@@ -4,7 +4,14 @@
 //
 // Methods for later milestones throw NotImplementedError naming the milestone.
 
-import { AccessDeniedError, ConfirmationError, NotFoundError, RateLimitError, ValidationError } from "../errors";
+import {
+  AccessDeniedError,
+  ConfirmationError,
+  errorCode,
+  NotFoundError,
+  RateLimitError,
+  ValidationError,
+} from "../errors";
 import { localZone, sendMoreFrom, toStoredTime } from "../platform/time";
 import { checkEquip, computeTotals, fitsSlot, overLimitAlerts, slotState } from "../rules";
 import { addsSlots, entryName as nameOf, titleApplies } from "../rules/grants";
@@ -811,7 +818,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       // backend's offline error, which only this read treats as "not here", as the sheet would.
       const missing = (error: unknown) => {
         if (error instanceof NotFoundError || error instanceof AccessDeniedError) return undefined;
-        if ((error as { code?: unknown } | null)?.code === "unavailable") return undefined;
+        if (errorCode(error) === "unavailable") return undefined;
         throw error;
       };
       const [character, entry] = await Promise.all([ownCharacter(characterId), storedEntry(entryId).catch(missing)]);
