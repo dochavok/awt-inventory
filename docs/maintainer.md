@@ -350,3 +350,11 @@ done
 
 **8. GitHub:** the `production` environment's variables and secrets (table in
 "Deploying"), deployable from `main` only.
+
+**9. The password policy** (AC-1): Firebase console → Authentication →
+Settings → Password policy. Enforcement mode **Require**, so a shorter
+password set earlier is refused at sign-in; minimum length 12, the same as
+`PASSWORD_MIN` in `src/data/validate.ts`; no other requirements. It needs no
+Identity Platform upgrade. Change the minimum only together with the app:
+the sign-up form checks the same number first, and an app that doesn't know
+the policy shows its refusals as "Something went wrong".

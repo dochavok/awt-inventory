@@ -49,3 +49,16 @@ rule(
     }
   },
 );
+
+rule(
+  { req: ["AC-1", "NF-12"], m: "M3" },
+  "a password the server finds too short is explained with the 12-character minimum, and isn't reported",
+  () => {
+    for (const code of ["auth/weak-password", "auth/password-does-not-meet-requirements"]) {
+      const refusal = firebaseError(code);
+      expect(messageFor(refusal), `the message for ${code}`).toMatch(/at least 12 characters/);
+      expect(messageFor(refusal), `the message for ${code}`).not.toMatch(/\b6\b/);
+      expect(isReportable(refusal), `${code} reported`).toBe(false);
+    }
+  },
+);

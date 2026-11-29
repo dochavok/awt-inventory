@@ -1,6 +1,7 @@
 // What to tell the user when something is refused or fails: the app's own
 // refusals say what was wrong; Firebase's sign-in errors are put in plain words.
 
+import { PASSWORD_TOO_SHORT } from "../data/validate";
 import { AppError } from "../errors";
 
 const AUTH_MESSAGES: Record<string, string> = {
@@ -9,7 +10,9 @@ const AUTH_MESSAGES: Record<string, string> = {
   "auth/user-not-found": "That email and password don't match an account.",
   "auth/wrong-password": "That email and password don't match an account.",
   "auth/email-already-in-use": "There's already an account with that email. Sign in instead.",
-  "auth/weak-password": "Choose a longer password: at least 6 characters.",
+  // AC-1: the server's password policy; the sign-up form checks the same minimum first.
+  "auth/weak-password": PASSWORD_TOO_SHORT,
+  "auth/password-does-not-meet-requirements": PASSWORD_TOO_SHORT,
   "auth/missing-password": "Enter your password.",
   "auth/too-many-requests": "Too many tries. Wait a few minutes, then try again.",
   "auth/network-request-failed": "No signal. Try again when you're connected.",

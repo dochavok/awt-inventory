@@ -128,6 +128,7 @@ export function createAccounts(context: AccountsContext): Accounts {
 
     async signUpWithEmail(input) {
       const displayName = checkSignUp(input);
+      check.newPassword(input.password);
       if (!(await invited(input.email))) throw notOpen();
       const user = await auth.createUserWithPassword(input.email, input.password);
       // NF-13: the server says straight away whether this email is invited, so an
@@ -210,7 +211,15 @@ export function createAccounts(context: AccountsContext): Accounts {
       }
     },
 
-    signInWithEmail: (email, password) => auth.signInWithPassword(email, password),
+    // AC-1: the server refuses a password set before the minimum; the user is told how to set a new one.
+    signInWithEmail: (email, password) =>
+      auth.signInWithPassword(email, password).catch((error: unknown) => {
+        if ((error as { code?: unknown } | null)?.code !== "auth/password-does-not-meet-requirements") throw error;
+        throw new ValidationError(
+          "password",
+          `Passwords now need at least ${check.PASSWORD_MIN} characters, and yours is shorter. Choose Forgot your password? to set a new one.`,
+        );
+      }),
     // A Google account that never signed up has no profile: it's signed out again, with the reason.
     async signInWithGoogle() {
       const user = await auth.signInWithGoogle();

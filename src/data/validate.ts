@@ -128,6 +128,18 @@ export function displayName(value: unknown): string {
   return requiredText("displayName", value, LIMITS.displayName, "display name");
 }
 
+/** AC-1: a password's minimum length. The server's password policy holds the same (docs/maintainer.md). */
+export const PASSWORD_MIN = 12;
+
+/** AC-1: what the app says when a new password is too short. */
+export const PASSWORD_TOO_SHORT = `Choose a longer password: at least ${PASSWORD_MIN} characters.`;
+
+/** AC-1: a new password is refused before it's sent if it's shorter than the minimum. */
+export function newPassword(value: string): string {
+  if (Array.from(value).length < PASSWORD_MIN) throw new ValidationError("password", PASSWORD_TOO_SHORT);
+  return value;
+}
+
 export function email(value: unknown): string {
   return requiredText("email", value, LIMITS.email, "email address");
 }
