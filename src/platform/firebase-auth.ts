@@ -25,7 +25,7 @@ import {
   type UserCredential,
 } from "firebase/auth";
 // Not public API: Firebase's own warm-up for Google sign-in, run in the background (NF-4).
-import { _getInstance, type PopupRedirectResolverInternal } from "@firebase/auth/internal";
+import { _castAuth, _getInstance, type PopupRedirectResolverInternal } from "@firebase/auth/internal";
 import type { AuthProvider, AuthUser, Persistence } from "./auth";
 
 /**
@@ -42,7 +42,7 @@ export function startFirebaseAuth(app: FirebaseApp): Auth {
   void auth.authStateReady().then(() => {
     const resolver = _getInstance<PopupRedirectResolverInternal>(browserPopupRedirectResolver);
     if (resolver._shouldInitProactively) {
-      resolver._initialize(auth as Parameters<typeof resolver._initialize>[0]).catch(() => {
+      resolver._initialize(_castAuth(auth)).catch(() => {
         // As getAuth() does: Google sign-in loads it again when tapped.
       });
     }

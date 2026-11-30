@@ -287,7 +287,7 @@ browserRule(
     await expect(
       page.getByRole("heading", { name: /create an account/i }),
       "the sign-up screen, with Google not answering",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible();
     expect(Date.now() - opened, "milliseconds for the sign-up screen to open").toBeLessThanOrEqual(5_000);
     await signUp(page);
     const reloaded = Date.now();
@@ -295,7 +295,7 @@ browserRule(
     await expect(
       page.getByRole("heading", { level: 1, name: "Your characters" }),
       "the characters screen after a reload, with Google not answering",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible();
     expect(Date.now() - reloaded, "milliseconds for the characters screen to open").toBeLessThanOrEqual(5_000);
   },
 );
