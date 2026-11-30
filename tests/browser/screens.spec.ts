@@ -2,7 +2,8 @@
 // (NF-1), each has a help link to its page (DOC-1) with its dates (DOC-6), the
 // privacy note opens from the account page (PV-4), working offline across a
 // reload and the offline bar (NF-3), how fast a character's page opens on
-// slow signal (NF-4), and that every select is named by its label alone for
+// slow signal and that the app opens while Google's sign-in service doesn't
+// answer (NF-4), and that every select is named by its label alone for
 // the screen reader (NF-9). Each test signs up its own made-up player.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -273,6 +274,30 @@ browserRule(
     expect(took, "milliseconds for Aldric's page to open").toBeLessThanOrEqual(2_000);
   },
   { project: "android" },
+);
+
+browserRule(
+  { req: ["NF-4"], m: "M4" },
+  "the app opens to sign-up, and after a reload to the player's characters, while Google's sign-in service doesn't answer",
+  async ({ page }) => {
+    // Every request to Google's sign-in service is held with no answer, as on a phone whose connection to it stalls.
+    await page.route("https://apis.google.com/**", () => {});
+    const opened = Date.now();
+    await page.goto("/#/sign-up");
+    await expect(
+      page.getByRole("heading", { name: /create an account/i }),
+      "the sign-up screen, with Google not answering",
+    ).toBeVisible({ timeout: 5_000 });
+    expect(Date.now() - opened, "milliseconds for the sign-up screen to open").toBeLessThanOrEqual(5_000);
+    await signUp(page);
+    const reloaded = Date.now();
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Your characters" }),
+      "the characters screen after a reload, with Google not answering",
+    ).toBeVisible({ timeout: 5_000 });
+    expect(Date.now() - reloaded, "milliseconds for the characters screen to open").toBeLessThanOrEqual(5_000);
+  },
 );
 
 browserRule(
