@@ -2,8 +2,8 @@
 // (NF-1), each has a help link to its page (DOC-1) with its dates (DOC-6), the
 // privacy note opens from the account page (PV-4), working offline across a
 // reload and the offline bar (NF-3), how fast a character's page opens on
-// slow signal and that the app opens while Google's sign-in service doesn't
-// answer (NF-4), and that every select is named by its label alone for
+// slow signal and that the app opens, and email sign-in works, while Google's
+// sign-in service doesn't answer (NF-4), and that every select is named by its label alone for
 // the screen reader (NF-9). Each test signs up its own made-up player.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -304,6 +304,43 @@ browserRule(
       "the characters screen after a reload, with Google not answering",
     ).toBeVisible();
     expect(Date.now() - reloaded, "milliseconds for the characters screen to open").toBeLessThanOrEqual(5_000);
+  },
+);
+
+browserRule(
+  { req: ["NF-4", "AC-1"], m: "M4" },
+  "while Google's sign-in service doesn't answer, Sign in with Google says so within 10 seconds and email sign-in still works",
+  async ({ page, context }) => {
+    const player = await signUp(page);
+    const other = await secondPhone(context.browser()!, page);
+    try {
+      // Every request to Google's sign-in service is held with no answer, on a phone no one is signed in on.
+      await other.page.route("https://apis.google.com/**", () => {});
+      await other.page.goto("/", { waitUntil: "commit" });
+      await expect(other.page.getByRole("heading", { name: /sign in/i }), "the sign-in screen").toBeVisible();
+      const google = other.page.getByRole("button", { name: "Sign in with Google" });
+      await expect(google, "the Google sign-in button").toBeEnabled();
+      const tapped = Date.now();
+      await google.click();
+      await expect(other.page.getByRole("alert"), "what the app says when Google doesn't answer").toHaveText(
+        /couldn't reach Google/i,
+        { timeout: 12_000 },
+      );
+      expect(Date.now() - tapped, "milliseconds until the app says it couldn't reach Google").toBeLessThanOrEqual(
+        11_000,
+      );
+      await other.page.getByLabel("Email").fill(player.email);
+      await other.page.getByLabel("Password").fill(player.password);
+      const signInButton = other.page.getByRole("button", { name: "Sign in", exact: true });
+      await expect(signInButton, "the email Sign in button, after Google didn't answer").toBeEnabled();
+      await signInButton.click();
+      await expect(
+        other.page.getByRole("heading", { level: 1, name: "Your characters" }),
+        "the characters screen, signed in with email while Google doesn't answer",
+      ).toBeVisible();
+    } finally {
+      await other.context.close();
+    }
   },
 );
 
