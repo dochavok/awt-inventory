@@ -141,6 +141,16 @@ pull request so `main` deploys once, and let CI run every check on it. Read a
 major update's release notes before merging; close it if it isn't wanted yet
 (for example TypeScript 7 waits for a typescript-eslint that supports it).
 
+**An update to `firebase`** needs one extra check. On phones the app warms up
+Google sign-in in the background through Firebase's internal entry point
+(`@firebase/auth/internal`, in `src/platform/firebase-auth.ts`, NF-4), so that
+Google sign-in's window opens straight from the tap. That entry point isn't
+covered by Firebase's version promises. CI's NF-16 browser test fails if the
+warm-up stops, but not if the update installs a second copy of
+`@firebase/auth`: the warm-up would then prepare a copy sign-in doesn't use,
+and phones could block Google's window. After `npm ci` on the update's branch,
+`npm ls @firebase/auth` must list one version only.
+
 Security alerts arrive on their own. If the flaw is in code the app doesn't run
 (a test tool, or a server-side flaw in a package used only as a client),
 dismiss it as "vulnerable code not used" and record why in the brain.
