@@ -333,7 +333,7 @@ Nothing more can be equipped in that slot kind until the user unequips enough to
 - it's armor or a shield without *Armor Use*;
 - it's a one-handed weapon in each hand without *Dual Wielding*.
 
-A two-handed weapon gives no Dual Wielding warning until Q1 is answered.
+A two-handed weapon gives no Dual Wielding warning until Q1 is answered. The warning is shown when the entry is equipped, and the equipped entry stays marked with it (e.g. "Needs Weapon Use") while the character lacks that permission, so a permission lost later shows too. Nothing is unequipped because of it.
 
 **EQ-10 · Should · M5: Rarity allowances.** Each rarity in the reference data can have a limit on how many items of it a character may have equipped at once (today: Legendary 1, the others unlimited until Q7 is answered). Allowance grants raise the limit. Equipping beyond it is **blocked**, and losing an allowance raises an over-limit alert (EQ-8). Arcane items count if they have a rarity.
 
