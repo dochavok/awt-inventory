@@ -2,7 +2,7 @@
 // refusals say what was wrong; Firebase's sign-in errors are put in plain words.
 
 import { PASSWORD_TOO_SHORT } from "../data/validate";
-import { AppError, errorCode } from "../errors";
+import { AppError, GOOGLE_NOT_ANSWERING, errorCode } from "../errors";
 
 const AUTH_MESSAGES: Record<string, string> = {
   "auth/invalid-credential": "That email and password don't match an account.",
@@ -19,6 +19,9 @@ const AUTH_MESSAGES: Record<string, string> = {
   "auth/popup-closed-by-user": "Google sign-in was closed before it finished.",
   "auth/popup-blocked": "The browser blocked the Google sign-in window. Allow pop-ups and try again.",
   "auth/requires-recent-login": "For your safety, sign out and sign in again, then try once more.",
+  // NF-4: Google's script didn't load in time; the email form still works.
+  [GOOGLE_NOT_ANSWERING]:
+    "Couldn't reach Google. Close and reopen the app to try again, or use your email address instead.",
 };
 
 /** NF-12: a refusal the app explains to the user (its own, or a sign-in one); not an error to report. */

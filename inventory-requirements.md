@@ -469,6 +469,7 @@ These describe *how well* the app must work, not what it does. **M2+** means the
 **NF-4 · Must · M2+: Speed.**
 
 - On a phone with ordinary mobile signal (tested as 1.6 Mbps with a 150 ms delay), a character's page opens within 2 seconds, once the app has been opened on that phone before.
+- The app opens to its sign-in screen, or to the user's characters, within 5 seconds even when Google's sign-in service doesn't answer; only Google sign-in itself waits for it. If Google's sign-in hasn't started within 10 seconds of tapping *Sign in with Google*, the app says it couldn't reach Google, and signing in with an email address still works.
 - After a change, totals and slot counts update in under 0.2 seconds.
 - The app carries no YAML parser or schema checker: the reference data is read and checked when the app is built (RD-4), and a check of the built app fails if either is in it.
 

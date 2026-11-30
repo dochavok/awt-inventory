@@ -2,7 +2,8 @@
 // (NF-1), each has a help link to its page (DOC-1) with its dates (DOC-6), the
 // privacy note opens from the account page (PV-4), working offline across a
 // reload and the offline bar (NF-3), how fast a character's page opens on
-// slow signal (NF-4), and that every select is named by its label alone for
+// slow signal and that the app opens, and email sign-in works, while Google's
+// sign-in service doesn't answer (NF-4), and that every select is named by its label alone for
 // the screen reader (NF-9). Each test signs up its own made-up player.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -273,6 +274,93 @@ browserRule(
     expect(took, "milliseconds for Aldric's page to open").toBeLessThanOrEqual(2_000);
   },
   { project: "android" },
+);
+
+browserRule(
+  { req: ["NF-4"], m: "M4" },
+  "the app opens to sign-up, and after a reload to the player's characters, while Google's sign-in service doesn't answer",
+  async ({ page }) => {
+    // Every request to Google's sign-in service is held with no answer, as on a phone whose connection to it stalls.
+    await page.route("https://apis.google.com/**", () => {});
+    // A held request can hold back the page's load event, so the time runs from the first answer.
+    const opened = Date.now();
+    await page.goto("/#/sign-up", { waitUntil: "commit" });
+    await expect(
+      page.getByRole("heading", { name: /create an account/i }),
+      "the sign-up screen, with Google not answering",
+    ).toBeVisible();
+    expect(Date.now() - opened, "milliseconds for the sign-up screen to open").toBeLessThanOrEqual(5_000);
+    // The app still stores itself on the phone (NF-3): its service worker registers once the page has loaded.
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r !== undefined)), {
+        message: "the service worker, registered with Google not answering",
+      })
+      .toBe(true);
+    await signUp(page);
+    const reloaded = Date.now();
+    await page.reload({ waitUntil: "commit" });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Your characters" }),
+      "the characters screen after a reload, with Google not answering",
+    ).toBeVisible();
+    expect(Date.now() - reloaded, "milliseconds for the characters screen to open").toBeLessThanOrEqual(5_000);
+  },
+);
+
+browserRule(
+  { req: ["NF-4", "AC-1"], m: "M4" },
+  "while Google's sign-in service doesn't answer, Sign in with Google says so within 10 seconds and email sign-in still works",
+  async ({ page, context }) => {
+    const player = await signUp(page);
+    const other = await secondPhone(context.browser()!, page);
+    try {
+      // Every request to Google's sign-in service is held with no answer, on a phone no one is signed in on.
+      await other.page.route("https://apis.google.com/**", () => {});
+      await other.page.goto("/", { waitUntil: "commit" });
+      await expect(other.page.getByRole("heading", { name: /sign in/i }), "the sign-in screen").toBeVisible();
+      const google = other.page.getByRole("button", { name: "Sign in with Google" });
+      await expect(google, "the Google sign-in button").toBeEnabled();
+      const tapped = Date.now();
+      await google.click();
+      await expect(other.page.getByRole("alert"), "what the app says when Google doesn't answer").toHaveText(
+        /couldn't reach Google/i,
+        { timeout: 12_000 },
+      );
+      const waited = Date.now() - tapped;
+      expect(waited, "milliseconds until the app says it couldn't reach Google").toBeLessThanOrEqual(11_000);
+      expect(waited, "milliseconds Google sign-in waited for Google first").toBeGreaterThanOrEqual(9_000);
+      await other.page.getByLabel("Email").fill(player.email);
+      await other.page.getByLabel("Password").fill(player.password);
+      const signInButton = other.page.getByRole("button", { name: "Sign in", exact: true });
+      await expect(signInButton, "the email Sign in button, after Google didn't answer").toBeEnabled();
+      await signInButton.click();
+      await expect(
+        other.page.getByRole("heading", { level: 1, name: "Your characters" }),
+        "the characters screen, signed in with email while Google doesn't answer",
+      ).toBeVisible();
+    } finally {
+      await other.context.close();
+    }
+  },
+);
+
+browserRule(
+  { req: ["NF-4", "AC-1"], m: "M4" },
+  "when Google's sign-in service refuses at once, Sign in with Google says it couldn't reach Google",
+  async ({ page }) => {
+    // Every request to Google's sign-in service fails straight away, as with no route to it or a blocker.
+    await page.route("https://apis.google.com/**", (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /sign in/i }), "the sign-in screen").toBeVisible();
+    const google = page.getByRole("button", { name: "Sign in with Google" });
+    await expect(google, "the Google sign-in button").toBeEnabled();
+    await google.click();
+    await expect(page.getByRole("alert"), "what the app says when Google refuses").toHaveText(/couldn't reach Google/i);
+    await expect(
+      page.getByRole("button", { name: "Sign in", exact: true }),
+      "the email Sign in button, after Google refused",
+    ).toBeEnabled();
+  },
 );
 
 browserRule(

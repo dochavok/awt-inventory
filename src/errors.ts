@@ -30,6 +30,9 @@ export function errorCode(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
+/** NF-4: the code a Google sign-in carries when Google's script didn't load in time. */
+export const GOOGLE_NOT_ANSWERING = "google-not-answering";
+
 /** Base class for refusals the user sees. */
 export abstract class AppError extends Error {
   abstract readonly code: string;

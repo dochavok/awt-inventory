@@ -16,6 +16,7 @@ Every refusal and warning the app shows, and what to do about it.
 - **"That email and password don't match an account":** check both, or choose **Forgot your password?**.
 - **"Choose a longer password: at least 12 characters":** a password needs at least 12 characters. Spaces count, so a few words together make a good one.
 - **"Passwords now need at least 12 characters":** first check you typed the whole password. If you did, it was set before the 12-character minimum. Choose **Forgot your password?** and follow the email to set a longer one. Signing in with Google isn't affected.
+- **"Couldn't reach Google":** the app couldn't load Google sign-in, so your phone may have no route to Google just now. Close the app fully and open it again to retry. If your account has an email address and password, signing in with those still works.
 
 ## Characters
 
