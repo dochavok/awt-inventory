@@ -2,13 +2,17 @@
 // port. Firebase handles passwords, verification and reset emails; the app
 // never sees a password beyond passing it on.
 
+import type { FirebaseApp } from "firebase/app";
 import {
   GoogleAuthProvider,
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
   deleteUser,
   inMemoryPersistence,
+  indexedDBLocalPersistence,
+  initializeAuth,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -20,7 +24,31 @@ import {
   type User,
   type UserCredential,
 } from "firebase/auth";
+// Not public API: Firebase's own warm-up for Google sign-in, run in the background (NF-4).
+import { _getInstance, type PopupRedirectResolverInternal } from "@firebase/auth/internal";
 import type { AuthProvider, AuthUser, Persistence } from "./auth";
+
+/**
+ * NF-4: Firebase Authentication as getAuth() makes it, except that it doesn't wait for
+ * Google sign-in's script before restoring a sign-in. On phones getAuth() does, so a
+ * phone whose connection to Google stalls never opens the app. Once the sign-in is
+ * restored, the script is loaded in the background as getAuth() would, so Google
+ * sign-in's popup still opens straight from a tap (phones block a late one).
+ */
+export function startFirebaseAuth(app: FirebaseApp): Auth {
+  const auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+  });
+  void auth.authStateReady().then(() => {
+    const resolver = _getInstance<PopupRedirectResolverInternal>(browserPopupRedirectResolver);
+    if (resolver._shouldInitProactively) {
+      resolver._initialize(auth as Parameters<typeof resolver._initialize>[0]).catch(() => {
+        // As getAuth() does: Google sign-in loads it again when tapped.
+      });
+    }
+  });
+  return auth;
+}
 
 /** Firebase asks for a sign-in within about 5 minutes before deleting one; a margin is left. */
 const RECENT_SIGN_IN_MS = 4 * 60 * 1000;
@@ -46,7 +74,8 @@ export interface FirebaseAuthOptions {
 }
 
 export function createFirebaseAuth(auth: Auth, options: FirebaseAuthOptions = {}): AuthProvider {
-  const googleSignIn = options.googleSignIn ?? ((a: Auth) => signInWithPopup(a, new GoogleAuthProvider()));
+  const googleSignIn =
+    options.googleSignIn ?? ((a: Auth) => signInWithPopup(a, new GoogleAuthProvider(), browserPopupRedirectResolver));
 
   function signedIn(): User {
     if (!auth.currentUser) throw new Error("No one is signed in.");

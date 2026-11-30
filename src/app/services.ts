@@ -6,7 +6,7 @@
 // them. The real project comes with M3's first release.
 
 import { initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectAuthEmulator } from "firebase/auth";
 import {
   connectFirestoreEmulator,
   initializeFirestore,
@@ -20,7 +20,7 @@ import ref from "virtual:reference-data";
 import { SHOW_SKILL_TEXT } from "./settings";
 import type { AppSettings, InventoryStore } from "../data/store";
 import { systemClock } from "../platform/clock";
-import { createFirebaseAuth } from "../platform/firebase-auth";
+import { createFirebaseAuth, startFirebaseAuth } from "../platform/firebase-auth";
 import { NotFoundError } from "../errors";
 import { reportError, startErrorReports } from "./error-service";
 import type { AuthProvider } from "../platform/auth";
@@ -94,7 +94,7 @@ export function createServices(): Services {
   let loading: { uid: string; done: Promise<void> } | undefined;
   const { config, emulators } = firebaseConfig();
   const app = initializeApp(config);
-  const firebaseAuth = getAuth(app);
+  const firebaseAuth = startFirebaseAuth(app);
   // NF-3: what the phone has read stays in its own storage, so it's still there
   // when the app is reopened without signal. Several open tabs share it.
   const firestore = initializeFirestore(app, {
