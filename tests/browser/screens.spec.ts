@@ -326,9 +326,9 @@ browserRule(
         /couldn't reach Google/i,
         { timeout: 12_000 },
       );
-      expect(Date.now() - tapped, "milliseconds until the app says it couldn't reach Google").toBeLessThanOrEqual(
-        11_000,
-      );
+      const waited = Date.now() - tapped;
+      expect(waited, "milliseconds until the app says it couldn't reach Google").toBeLessThanOrEqual(11_000);
+      expect(waited, "milliseconds Google sign-in waited for Google first").toBeGreaterThanOrEqual(9_000);
       await other.page.getByLabel("Email").fill(player.email);
       await other.page.getByLabel("Password").fill(player.password);
       const signInButton = other.page.getByRole("button", { name: "Sign in", exact: true });
@@ -341,6 +341,25 @@ browserRule(
     } finally {
       await other.context.close();
     }
+  },
+);
+
+browserRule(
+  { req: ["NF-4", "AC-1"], m: "M4" },
+  "when Google's sign-in service refuses at once, Sign in with Google says it couldn't reach Google",
+  async ({ page }) => {
+    // Every request to Google's sign-in service fails straight away, as with no route to it or a blocker.
+    await page.route("https://apis.google.com/**", (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /sign in/i }), "the sign-in screen").toBeVisible();
+    const google = page.getByRole("button", { name: "Sign in with Google" });
+    await expect(google, "the Google sign-in button").toBeEnabled();
+    await google.click();
+    await expect(page.getByRole("alert"), "what the app says when Google refuses").toHaveText(/couldn't reach Google/i);
+    await expect(
+      page.getByRole("button", { name: "Sign in", exact: true }),
+      "the email Sign in button, after Google refused",
+    ).toBeEnabled();
   },
 );
 

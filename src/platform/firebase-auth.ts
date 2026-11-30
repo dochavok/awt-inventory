@@ -26,7 +26,7 @@ import {
 } from "firebase/auth";
 // Not public API: Firebase's own warm-up for Google sign-in, run in the background (NF-4).
 import { _castAuth, _getInstance, type PopupRedirectResolverInternal } from "@firebase/auth/internal";
-import { GOOGLE_NOT_ANSWERING } from "../errors";
+import { GOOGLE_NOT_ANSWERING, errorCode } from "../errors";
 import type { AuthProvider, AuthUser, Persistence } from "./auth";
 
 /** NF-4: how long a tap on Google sign-in waits for Google's script before saying it couldn't reach Google. */
@@ -34,11 +34,14 @@ const GOOGLE_START_MS = 10_000;
 
 const googleResolver = () => _getInstance<PopupRedirectResolverInternal>(browserPopupRedirectResolver);
 
+/** How Firebase reports Google's script failing to load: the script refused, or gapi timing out. */
+const GOOGLE_LOAD_FAILED = new Set(["auth/internal-error", "auth/network-request-failed"]);
+
 /**
  * NF-4: Google sign-in through its popup, giving up if Google's script hasn't loaded
- * within GOOGLE_START_MS. Only that wait is limited: once Google's window is open, the
- * player takes as long as they need. A failed load is left to signInWithPopup, which
- * tries again and says why.
+ * within GOOGLE_START_MS, or failed to load. Only that wait is limited: once Google's
+ * window is open, the player takes as long as they need. Any other failure is left to
+ * signInWithPopup, which says why.
  */
 async function signInWithGooglePopup(auth: Auth): Promise<UserCredential> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -46,7 +49,7 @@ async function signInWithGooglePopup(auth: Auth): Promise<UserCredential> {
     ._initialize(_castAuth(auth))
     .then(
       () => true,
-      () => true,
+      (error: unknown) => !GOOGLE_LOAD_FAILED.has(errorCode(error) ?? ""),
     );
   const gaveUp = new Promise<false>((resolve) => {
     timer = setTimeout(() => resolve(false), GOOGLE_START_MS);
