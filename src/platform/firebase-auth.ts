@@ -33,20 +33,29 @@ import type { AuthProvider, AuthUser, Persistence } from "./auth";
  * Google sign-in's script before restoring a sign-in. On phones getAuth() does, so a
  * phone whose connection to Google stalls never opens the app. Once the sign-in is
  * restored, the script is loaded in the background as getAuth() would, so Google
- * sign-in's popup still opens straight from a tap (phones block a late one).
+ * sign-in's popup still opens straight from a tap (phones block a late one). It waits
+ * for the page to finish loading too: a script that never answers would otherwise hold
+ * back the load event, and the service worker registers on it (NF-3).
+ *
+ * The Auth it returns has no popup resolver of its own, so every popup or redirect call
+ * passes browserPopupRedirectResolver itself.
  */
 export function startFirebaseAuth(app: FirebaseApp): Auth {
   const auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
   });
-  void auth.authStateReady().then(() => {
-    const resolver = _getInstance<PopupRedirectResolverInternal>(browserPopupRedirectResolver);
-    if (resolver._shouldInitProactively) {
-      resolver._initialize(_castAuth(auth)).catch(() => {
-        // As getAuth() does: Google sign-in loads it again when tapped.
-      });
-    }
+  const loaded = new Promise<void>((resolve) => {
+    if (document.readyState === "complete") resolve();
+    else window.addEventListener("load", () => resolve(), { once: true });
   });
+  void Promise.all([auth.authStateReady(), loaded])
+    .then(() => {
+      const resolver = _getInstance<PopupRedirectResolverInternal>(browserPopupRedirectResolver);
+      if (resolver._shouldInitProactively) return resolver._initialize(_castAuth(auth));
+    })
+    .catch(() => {
+      // As getAuth() does: Google sign-in loads it again when tapped.
+    });
   return auth;
 }
 

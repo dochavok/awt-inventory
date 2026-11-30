@@ -282,16 +282,23 @@ browserRule(
   async ({ page }) => {
     // Every request to Google's sign-in service is held with no answer, as on a phone whose connection to it stalls.
     await page.route("https://apis.google.com/**", () => {});
+    // A held request can hold back the page's load event, so the time runs from the first answer.
     const opened = Date.now();
-    await page.goto("/#/sign-up");
+    await page.goto("/#/sign-up", { waitUntil: "commit" });
     await expect(
       page.getByRole("heading", { name: /create an account/i }),
       "the sign-up screen, with Google not answering",
     ).toBeVisible();
     expect(Date.now() - opened, "milliseconds for the sign-up screen to open").toBeLessThanOrEqual(5_000);
+    // The app still stores itself on the phone (NF-3): its service worker registers once the page has loaded.
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r !== undefined)), {
+        message: "the service worker, registered with Google not answering",
+      })
+      .toBe(true);
     await signUp(page);
     const reloaded = Date.now();
-    await page.reload();
+    await page.reload({ waitUntil: "commit" });
     await expect(
       page.getByRole("heading", { level: 1, name: "Your characters" }),
       "the characters screen after a reload, with Google not answering",
