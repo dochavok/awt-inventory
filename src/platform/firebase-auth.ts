@@ -26,7 +26,36 @@ import {
 } from "firebase/auth";
 // Not public API: Firebase's own warm-up for Google sign-in, run in the background (NF-4).
 import { _castAuth, _getInstance, type PopupRedirectResolverInternal } from "@firebase/auth/internal";
+import { GOOGLE_NOT_ANSWERING } from "../errors";
 import type { AuthProvider, AuthUser, Persistence } from "./auth";
+
+/** NF-4: how long a tap on Google sign-in waits for Google's script before saying it couldn't reach Google. */
+const GOOGLE_START_MS = 10_000;
+
+const googleResolver = () => _getInstance<PopupRedirectResolverInternal>(browserPopupRedirectResolver);
+
+/**
+ * NF-4: Google sign-in through its popup, giving up if Google's script hasn't loaded
+ * within GOOGLE_START_MS. Only that wait is limited: once Google's window is open, the
+ * player takes as long as they need. A failed load is left to signInWithPopup, which
+ * tries again and says why.
+ */
+async function signInWithGooglePopup(auth: Auth): Promise<UserCredential> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const started = googleResolver()
+    ._initialize(_castAuth(auth))
+    .then(
+      () => true,
+      () => true,
+    );
+  const gaveUp = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), GOOGLE_START_MS);
+  });
+  const answered = await Promise.race([started, gaveUp]);
+  clearTimeout(timer);
+  if (!answered) throw Object.assign(new Error("Google sign-in didn't start"), { code: GOOGLE_NOT_ANSWERING });
+  return signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
+}
 
 /**
  * NF-4: Firebase Authentication as getAuth() makes it, except that it doesn't wait for
@@ -50,7 +79,7 @@ export function startFirebaseAuth(app: FirebaseApp): Auth {
   });
   void Promise.all([auth.authStateReady(), loaded])
     .then(() => {
-      const resolver = _getInstance<PopupRedirectResolverInternal>(browserPopupRedirectResolver);
+      const resolver = googleResolver();
       if (resolver._shouldInitProactively) return resolver._initialize(_castAuth(auth));
     })
     .catch(() => {
@@ -83,8 +112,7 @@ export interface FirebaseAuthOptions {
 }
 
 export function createFirebaseAuth(auth: Auth, options: FirebaseAuthOptions = {}): AuthProvider {
-  const googleSignIn =
-    options.googleSignIn ?? ((a: Auth) => signInWithPopup(a, new GoogleAuthProvider(), browserPopupRedirectResolver));
+  const googleSignIn = options.googleSignIn ?? signInWithGooglePopup;
 
   function signedIn(): User {
     if (!auth.currentUser) throw new Error("No one is signed in.");
