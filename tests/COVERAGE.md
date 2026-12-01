@@ -95,6 +95,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | SP-1 | Must | M3 | access/firestore-store.test.ts (2), access/offline.test.ts (1), access/privacy.test.ts (5), browser/inventory.spec.ts (2), data/limits.test.ts (1), data/reports.test.ts (9), ops/operations.test.ts (1), platform/platform.test.ts (1), server/reports.test.ts (6) |
 | SP-2 | Must | M3 | access/privacy.test.ts (1), ops/operations.test.ts (1), server/reports.test.ts (19) |
 | SP-3 | Must | M3 | server/reports.test.ts (4) |
+| IM-1 | Should | M5 | none |
 | TD-1 | Must | M7 | tests wait for the section 11 review (TF-1) |
 | TD-2 | Must | M7 | tests wait for the section 11 review (TF-1) |
 | TD-3 | Must | M7 | tests wait for the section 11 review (TF-1) |
@@ -149,7 +150,6 @@ Tests shows each file with the number of its tests that name the requirement.
 | LB-1 | Could | later | none |
 | LB-2 | Could | later | none |
 | BB-1 | Could | later | none |
-| IM-1 | Could | later | none |
 | DOC-1 | Must | M3 | browser/equipping.spec.ts (1), browser/inventory.spec.ts (1), browser/phone.spec.ts (1), browser/screens.spec.ts (3), browser/search-export.spec.ts (1), docs/help-pages.test.ts (5) |
 | DOC-2 | Must | M3+ | docs/docs.test.ts (8) |
 | DOC-3 | Must | M3+ | checked in review (TF-4) |

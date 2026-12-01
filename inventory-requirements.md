@@ -333,7 +333,7 @@ Nothing more can be equipped in that slot kind until the user unequips enough to
 - it's armor or a shield without *Armor Use*;
 - it's a one-handed weapon in each hand without *Dual Wielding*.
 
-A two-handed weapon gives no Dual Wielding warning until Q1 is answered.
+A two-handed weapon gives no Dual Wielding warning until Q1 is answered. The warning is shown when the entry is equipped, and the equipped entry stays marked with it (e.g. "Needs Weapon Use") while the character lacks that permission, so a permission lost later shows too. Nothing is unequipped because of it.
 
 **EQ-10 · Should · M5: Rarity allowances.** Each rarity in the reference data can have a limit on how many items of it a character may have equipped at once (today: Legendary 1, the others unlimited until Q7 is answered). Allowance grants raise the limit. Equipping beyond it is **blocked**, and losing an allowance raises an over-limit alert (EQ-8). Arcane items count if they have a rarity.
 
@@ -374,11 +374,21 @@ The to-do list joins the printable sheet in M7 (section 11). Sheets are created 
 
 ### 10.3 Reports to the maintainer
 
-**SP-1 · Must · M3: Reports to the maintainer.** A signed-in user can send the maintainer a report from the app, choosing its kind (missing or wrong skill, bug, idea, account problem) and writing a subject and message, optionally naming a character. Reports are saved in the app's database, where only the sender and the maintainer can read them, and are deleted with the account (AC-5). A user can send at most 15 reports a day. The day is counted in UTC, so when the limit refuses a report, the message says when the user can send more, in their own local time (e.g. "You can send more from 7:00 PM"). The server checks this limit too, and doesn't pass on reports over it. Each report has a report number, a whole number from 10,000,000 to 99,999,999 that the phone picks at random, so a report written offline has its number straight away; the app shows it once the report is sent (e.g. "Report 12345678 sent"). The server refuses a report without one. A report's ID is the 20 letters and digits the database gives it. Report numbers aren't guaranteed to be unique; a report's ID tells apart reports that share one. When the server keeps a report back because of the limit, it logs a line holding only the report's number and ID, never what the user typed.
+**SP-1 · Must · M3: Reports to the maintainer.** A signed-in user can send the maintainer a report from the app, choosing its kind (missing or wrong skill, bug, idea, account problem) and writing a subject and message, optionally naming a character. Reports are saved in the app's database, where only the sender and the maintainer can read them, and are deleted with the account (AC-5). A user can send at most 15 reports a day. The day is counted in UTC, by when the report was written, so one written offline before midnight counts on that day; a report written more than a day before it reaches the server counts on the day it arrives. When the limit refuses a report, the message says when the user can send more, in their own local time (e.g. "You can send more from 7:00 PM"). The database refuses a report over the limit, and the server checks it too and doesn't pass such a report on. Each report has a report number, a whole number from 10,000,000 to 99,999,999 that the phone picks at random, so a report written offline has its number straight away; the app shows it once the report is sent (e.g. "Report 12345678 sent"). The server refuses a report without one. A report's ID is the 20 letters and digits the database gives it. Report numbers aren't guaranteed to be unique; a report's ID tells apart reports that share one. When the server keeps a report back because of the limit, it logs a line holding only the report's number and ID, never what the user typed.
 
 **SP-2 · Must · M3: Issues from reports.** Every report except *account problem* becomes an issue in a **separate, private** GitHub repository (not the app's public one), labelled with its kind. The issue holds only the report's kind, app version, report number and ID. It never holds the subject or message, so nothing the user typed reaches GitHub. Its title is the kind and the number (e.g. "Bug report 12345678"). An app version that isn't three whole numbers joined by dots (e.g. `0.10.2`) is shown as `unknown`. The issue says that the full report, as sent, is in the app's database under its report number and ID. The server creates it with a GitHub App installed only on that repository, with permission only for issues. If GitHub can't be reached, the issue is created later, and the report is never lost. Each failed delivery is logged with the report number and the error, never what the user typed. An alert on the server's logs emails the maintainer, at most once a day, when a delivery fails, a report is kept back by the limit (SP-1), or a server function fails or is refused when it's called. A stranger's refused request to a server function can send it too.
 
 **SP-3 · Must · M3: Account problems stay private.** An *account problem* report isn't sent to GitHub. The maintainer gets an email instead, containing only the report number and the report's ID.
+
+### 10.4 Import
+
+**IM-1 · Should · M5: Import.** A user can import a JSON file in the app's own export format (EX-4) to add to their account, for example from a backup, or from the template the app offers, filled in by hand or by an AI assistant from the player's own spreadsheet.
+
+- **The template and format.** The template is a file in that format holding one made-up example character. Only names are required; other fields left out get the app's defaults, and IDs aren't needed. The user guide's import page describes every field (what it holds, its allowed values such as categories, slot kinds and rarities, and whether it's optional), offers a description of the format that tools can read (a JSON Schema) and the skill list's names, each with its tree, its class and how many times it can be taken, built from the reference data (RD-6), and gives a sample prompt for an AI assistant. Allowed values are matched ignoring case.
+- **Checked first.** The app checks the whole file before storing anything and lists every problem with the character and entry it belongs to (e.g. "Wren, Short Sword: hands must be 1 or 2"). A field the format doesn't have is a problem, named. A skill is given by its name in the skill list, or its ID; a name not on the list is a problem, named. Going past a limit (NF-6), such as more than 10 characters in the account, is a problem. A file over 5 MB, or that isn't valid JSON, is refused as a whole, quoting none of it. Problems are refusals, not errors, so they're never reported to the maintainer (NF-12).
+- **Merged, never removed.** A character whose name matches one of the user's (ignoring case) is merged into; any other is added. Within it, an entry matching an existing one by category and name (ignoring case and accents) isn't repeated: its quantity is set to the file's, and its other fields are kept as they are. If two or more existing entries match, that's a problem. A skill already taken isn't repeated, except that a higher count of a skill taken more than once adds the difference; a title matching one by name isn't repeated. Nothing in the account is removed. History in the file is imported only with a character new to the account. Imported entries are unequipped.
+- **Shown before it's stored.** Once the file has no problems, the app shows what the import will do, character by character: new characters and entries, and each quantity change (e.g. "Healing Potion 3 → 4"). Nothing is stored until the user confirms. Each quantity change is recorded in the history as *acquired* or *used*, noted "Import" (IN-10). Importing the same file again changes nothing.
+- Importing needs signal. The to-do list (M7) isn't imported.
 
 ## 11. Faire-Day To-Do List
 
@@ -475,7 +485,7 @@ These describe *how well* the app must work, not what it does. **M2+** means the
 
 **NF-5 · Must · M2+: Scale and cost.** The app is built for up to about 500 users, each with a few characters of a few hundred entries. At that size it runs on a free or low-cost hosting plan, and its costs are recorded in the brain's `services.md`.
 
-**NF-6 · Must · M2+: Limits.** Text fields and counts have sensible maximums (e.g. a description of a few thousand characters, at most 1,000 entries per character), so a mistake or misuse can't run up hosting costs. Text with a broken character (a lone UTF-16 surrogate, such as half of an emoji) is refused, naming the field.
+**NF-6 · Must · M2+: Limits.** Text fields and counts have sensible maximums (e.g. a description of a few thousand characters, at most 1,000 entries per character and 10 characters per account, retired ones included), so a mistake or misuse can't run up hosting costs. Text with a broken character (a lone UTF-16 surrogate, such as half of an emoji) is refused, naming the field. The database checks each stored field's type and range as the app does, so a record the app would refuse can't be stored another way.
 
 **NF-7 · Must · M2+: Security.**
 
@@ -587,7 +597,7 @@ Each milestone from M2 on is done when all of its tests from M1 pass, with no te
 | **M2: Core records** | Accounts and privacy (AC, PV); characters and titles (CH, TI-1 to TI-4); inventory (IN, except IN-11); skills from the list (SK-1 to SK-5, SK-8); history (HI-1 to HI-4); reference data and its CI checks (RD); home screen (NF-2); invite-only sign-up (NF-13). Runs in a test environment only. | none |
 | **M3: Search, export and first release** | Search (SE), both exports (EX), working offline (NF-3), reports to the maintainer (SP-1 to SP-3), acquisition sources (IN-11), history filters (HI-5). Operations: hosting, protected deployment, backups with a tested restore, error reports (NF-10 to NF-12); phone-sized browser tests (TF-13); the maintainer guide; the documentation site, with pages for everything built so far (section 19). Then Craig's trial (TF-14). | **0.x**, for Craig only |
 | **M4: Equipping and totals** | Grants (GR-1 to GR-5), with effects as grants (GR-6); class bonus, CM, mitigation, hearts and dice (GR-7 to GR-12); damage (GR-13); paper doll, hands, arcane slots and over-limit alerts (EQ-1 to EQ-8); title grants (TI-5); skill grants and the record check (SK-6, SK-7); new versions picked up while the app is open (NF-14); not shown inside other sites (NF-15); only the app's own code runs (NF-16). | 0.x |
-| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); skill list changes (SK-9). Then a full review of the user documentation, and invite-only sign-up is lifted (NF-13). | **1.0**, open to players |
+| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); skill list changes (SK-9); import (IM-1). Then a full review of the user documentation, and invite-only sign-up is lifted (NF-13). | **1.0**, open to players |
 | **M6: Waiting on the DMs** | Quickslots, DM Arcane and ally rules (QS-1, DA-1, AL-1), each written out in full and approved once its DM answer arrives. | 1.x |
 | **M7: Faire-day to-do list** | Reviewed with Craig first, then TD-1 to TD-6. | 1.x |
 
@@ -666,7 +676,7 @@ These features are planned but not scheduled. Each will be written out in full, 
 
 **BB-1 · Could · later: Bonus bot link.** The app can pass a character's count of item-family items in use to the bonus bot, matching families by name, ignoring case. Linking an account to Discord comes first.
 
-**IM-1 · Could · later: Import.** A user can import a JSON file in the app's own export format (EX-4), for example to restore a backup into a new account. Imports from other spreadsheets aren't planned, since every player's sheet is different.
+IM-1 (import) is now part of M5: see section 10.4.
 
 ## 19. User Documentation
 
@@ -680,6 +690,7 @@ These features are planned but not scheduled. Each will be written out in full, 
 - skills;
 - history;
 - search and export, including the JSON format (EX-5);
+- importing, with the template, the skill list's names and a sample prompt (from M5, IM-1);
 - equipping and totals (from M4);
 - permissions and rarity (from M5);
 - the to-do list (from M7);

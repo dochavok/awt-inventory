@@ -410,6 +410,13 @@ Identity Platform upgrade. Change the minimum only together with the app:
 the sign-up form checks the same number first, and an app that doesn't know
 the policy shows its refusals as "Something went wrong".
 
+**Email enumeration protection** (AC-1): Firebase console → Authentication →
+Settings → User actions → Email enumeration protection, **on** (Firebase's
+default for new projects; checked 2026-11-30). Sign-in then gives the same
+answer for a wrong password and an email with no account, and a password
+reset doesn't say whether the account exists. The app's messages already
+read the same either way, so leave it on.
+
 **10. The server alert** (SP-2): an email, at most once a day, when a report
 can't be delivered, a report is kept back by the day's limit (SP-1), or a
 server function fails or is refused when it's called (by the schedule or by
