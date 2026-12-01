@@ -192,7 +192,8 @@ rule(
   { req: ["SP-1", "AC-5"], m: "M3" },
   "through Firestore, deleting the account removes its characters, titles and reports",
   async () => {
-    const bram = await signedUp("bram");
+    // The emulator's time is the real time (SP-1 counts a report by when it was written).
+    const bram = await signedUp("bram", new FakeClock(new Date().toISOString()));
     await seedCharacter(bram.store, "aldric");
     await bram.store.addTitle({ name: "Made-up Champion" });
     await bram.store.sendReport({ kind: "idea", subject: "Made up", message: "Made up." });
@@ -209,7 +210,8 @@ rule(
   { req: ["SP-1"], m: "M3" },
   "through Firestore, a report's number is from 10,000,000 to 99,999,999, and the server stores the report",
   async () => {
-    const bram = await signedUp("bram");
+    // The emulator's time is the real time (SP-1 counts a report by when it was written).
+    const bram = await signedUp("bram", new FakeClock(new Date().toISOString()));
     const sent = [];
     for (let i = 1; i <= 5; i++)
       sent.push(await bram.store.sendReport({ kind: "bug", subject: `Bug ${i}`, message: "Made up." }));

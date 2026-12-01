@@ -442,7 +442,9 @@ rule(
 );
 
 rule({ req: ["NF-3", "SP-1"], m: "M3" }, "a report written offline is sent when signal returns", async () => {
-  const { a, b } = await setUp();
+  const { a, b, clock } = await setUp();
+  // The emulator's time is the real time (SP-1 counts a report by when it was written).
+  clock.set(new Date().toISOString());
   await b.db.disableNetwork();
   const report = await b.store.sendReport({ kind: "idea", subject: "Written offline", message: "Made up." });
   await online(b);
