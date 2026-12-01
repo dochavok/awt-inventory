@@ -34,6 +34,8 @@ export const LIMITS = {
   quantity: 9_999,
   hearts: 999,
   entriesPerCharacter: 1_000,
+  /** Characters in one account, retired ones included. The app's check only: the rules don't count them. */
+  charactersPerAccount: 10,
   /** Grants on one entry, title or manual grant (GR-2). Also in firestore.rules. */
   grantsPerSource: 50,
   /** Manual grants on one character (GR-2). Also in firestore.rules. */

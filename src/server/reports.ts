@@ -112,7 +112,12 @@ export interface DeliveryStore {
   /** The report, or undefined once it's gone (its account was deleted). */
   report(ref: ReportRef): Promise<Report | undefined>;
   saveDelivery(ref: ReportRef, result: Pick<Report, "delivery" | "issueNumber">): Promise<void>;
-  updateCounter(uid: string, change: (counter: ReportCounter | undefined) => ReportCounter): Promise<ReportCounter>;
+  /** With `day`, the sender's counter for that UTC day (SP-1); without, their one counter, as before 0.10.7. */
+  updateCounter(
+    uid: string,
+    change: (counter: ReportCounter | undefined) => ReportCounter,
+    day?: string,
+  ): Promise<ReportCounter>;
   /** `change` returns the new entry, or undefined to remove it; resolves to what `change` returned. */
   updateQueue(
     ref: ReportRef,
@@ -139,6 +144,21 @@ export function counterExpiry(day: string): Date {
   return new Date(Date.parse(`${day}T00:00:00Z`) + 2 * 24 * 60 * 60_000);
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+/** How far ahead of the server a report may be dated and still count on its own day (SP-1). */
+const AHEAD_MS = 5 * 60_000;
+
+/**
+ * SP-1: the UTC day a report counts on: the day it was written, or the day it arrived if it was
+ * written more than a day before or is dated more than 5 minutes ahead. firestore.rules
+ * (countedDay) checks a report's `day` the same way; this is for reports from before it had one.
+ */
+export function reportDay(sentAt: string, arrived: Date): string {
+  const age = arrived.getTime() - Date.parse(sentAt);
+  const written = age <= DAY_MS && age >= -AHEAD_MS;
+  return (written ? new Date(Date.parse(sentAt)) : arrived).toISOString().slice(0, 10);
+}
+
 /** The sender's counter for `day` with `id` counted, unless the day's limit is reached (SP-1). Counting twice changes nothing. */
 function counted(counter: ReportCounter | undefined, id: string, day: string): ReportCounter {
   const ids = counter?.day === day ? counter.ids : [];
@@ -157,10 +177,11 @@ export async function receiveReport(ref: ReportRef, server: ServerDelivery): Pro
 }
 
 /**
- * Handles one queued report, unless another run is: counts it against its
- * sender's UTC day (SP-1; counting again changes nothing), then delivers it. A
- * report over the limit is kept, marked as not sent. One that can't be
- * delivered stays queued for the retry (SP-2).
+ * Handles one queued report, unless another run is: counts it against the UTC
+ * day it counts on (SP-1: its `day`, which the rules checked; counting again
+ * changes nothing), then delivers it. A report over the limit is kept, marked as
+ * not sent. Its day is the report's own, so a retry after midnight reaches the
+ * same decision. One that can't be delivered stays queued for the retry (SP-2).
  */
 export async function deliverQueued(ref: ReportRef, server: ServerDelivery): Promise<void> {
   const { store, clock } = server;
@@ -177,8 +198,9 @@ export async function deliverQueued(ref: ReportRef, server: ServerDelivery): Pro
   const report = await store.report(ref);
   if (report?.delivery === "pending") {
     if (!alreadyCounted) {
-      const day = now.toISOString().slice(0, 10);
-      const counter = await store.updateCounter(ref.uid, (c) => counted(c, ref.id, day));
+      // Before 0.10.7 a report had no day: counted by when it was written, or arrived (this run).
+      const day = report.day ?? reportDay(report.sentAt, now);
+      const counter = await store.updateCounter(ref.uid, (c) => counted(c, ref.id, day), day);
       if (!counter.ids.includes(ref.id)) {
         // SP-1: only the number and ID, so a run of these can be seen without anything the user typed.
         // Logged before the report is marked, so it's never lost: if marking fails, the retry logs it

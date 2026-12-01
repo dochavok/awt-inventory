@@ -690,6 +690,102 @@ rule(
   },
 );
 
+/** The server's records with a counter for each sender's day, as Firestore keeps them (SP-1). */
+class PerDayStore extends FakeDeliveryStore {
+  override async updateCounter(
+    uid: string,
+    change: (counter: ReportCounter | undefined) => ReportCounter,
+    day?: string,
+  ) {
+    const key = `${uid}/${day ?? "(no day)"}`;
+    const before = this.counters.get(key);
+    const next = change(before && { day: before.day, ids: [...before.ids] });
+    this.counters.set(key, next);
+    return next;
+  }
+}
+
+rule(
+  { req: ["SP-1", "NF-3"], m: "M3" },
+  "a report written before midnight that reaches the server after it counts on the day it was written",
+  async () => {
+    const { issues, clock, deps } = server();
+    const store = new PerDayStore();
+    clock.set("2026-06-14T01:00:00.000Z");
+    const today = Array.from({ length: 15 }, (_, i) =>
+      store.add(report({ id: `r${i + 1}`, number: i + 1, sentAt: clock.iso(), day: "2026-06-14" })),
+    );
+    for (const ref of today) await receiveReport(ref, { ...deps, store });
+    const lateNight = store.add(
+      report({ id: "late", number: 99, sentAt: "2026-06-13T23:50:00.000Z", day: "2026-06-13" }),
+    );
+    await receiveReport(lateNight, { ...deps, store });
+    expect(store.delivery(lateNight), "Bram's report written on June 13, arriving on June 14").toBe("issue-created");
+    const sixteenth = store.add(report({ id: "r16", number: 16, sentAt: clock.iso(), day: "2026-06-14" }));
+    await receiveReport(sixteenth, { ...deps, store });
+    expect(store.delivery(sixteenth), "Bram's 16th report of June 14").toBe("not-sent");
+    expect(issues.created.length, "issues created").toBe(16);
+  },
+);
+
+rule(
+  { req: ["SP-1", "SP-2"], m: "M3" },
+  "a report kept back by the limit, whose marking fails, is still kept back by a retry after midnight",
+  async () => {
+    class FailsMarkingOnce extends PerDayStore {
+      failNextMark = true;
+      override async saveDelivery(ref: ReportRef, result: Pick<Report, "delivery" | "issueNumber">) {
+        if (result.delivery === "not-sent" && this.failNextMark) {
+          this.failNextMark = false;
+          throw new Error("function timed out (fake)");
+        }
+        return super.saveDelivery(ref, result);
+      }
+    }
+    const { issues, clock, deps } = server();
+    const store = new FailsMarkingOnce();
+    const logged: string[] = [];
+    const withLog: ServerDelivery = { ...deps, store, log: (line) => logged.push(line) };
+    clock.set("2026-06-13T23:50:00.000Z");
+    const refs = Array.from({ length: 16 }, (_, i) =>
+      store.add(report({ id: `r${i + 1}`, number: i + 1, sentAt: clock.iso(), day: "2026-06-13" })),
+    );
+    for (const ref of refs.slice(0, 15)) await receiveReport(ref, withLog);
+    await expect(receiveReport(refs[15]!, withLog), "the run whose marking fails").rejects.toThrow();
+    expect(store.delivery(refs[15]!), "Bram's 16th report after the failed marking").toBe("pending");
+
+    clock.set("2026-06-14T00:30:00.000Z");
+    await retryQueued(withLog);
+    expect(store.delivery(refs[15]!), "Bram's 16th report after the retry on June 14").toBe("not-sent");
+    expect(issues.created.length, "issues created").toBe(15);
+    expect(await store.queued(), "reports still waiting").toEqual([]);
+    expect(logged.length, "lines logged for the 16th report").toBeGreaterThanOrEqual(1);
+    expect(
+      logged.every((line) => line.includes("r16")),
+      `the lines logged, each about the 16th report: ${JSON.stringify(logged)}`,
+    ).toBe(true);
+  },
+);
+
+rule(
+  { req: ["SP-1"], m: "M3" },
+  "a report from before 0.10.7, with no day, written more than a day before it arrives, counts on the day it arrives",
+  async () => {
+    const { issues, clock, deps } = server();
+    const store = new PerDayStore();
+    clock.set("2026-06-20T12:00:00.000Z");
+    const refs = Array.from({ length: 15 }, (_, i) =>
+      store.add(report({ id: `r${i + 1}`, number: i + 1, sentAt: clock.iso(), day: "2026-06-20" })),
+    );
+    for (const ref of refs) await receiveReport(ref, { ...deps, store });
+    // The helper's report is dated June 13, a week before it arrives.
+    const old = store.add(report({ id: "old", number: 77 }));
+    await receiveReport(old, { ...deps, store });
+    expect(store.delivery(old), "Bram's week-old report, arriving after June 20's 15").toBe("not-sent");
+    expect(issues.created.length, "issues created").toBe(15);
+  },
+);
+
 rule(
   { req: ["SP-1"], m: "M3" },
   "a report counted by a run that failed before finishing isn't counted again by the retry the same day",

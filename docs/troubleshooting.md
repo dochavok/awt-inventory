@@ -1,6 +1,6 @@
 # Troubleshooting
 
-reviewed: 2026-11-29
+reviewed: 2026-11-30
 
 Every refusal and warning the app shows, and what to do about it.
 
@@ -21,6 +21,7 @@ Every refusal and warning the app shows, and what to do about it.
 ## Characters
 
 - **"You already have a character called …":** your characters must have different names, ignoring capitals. Choose another name, or rename the other character first.
+- **"An account can have at most 10 characters, retired ones included":** retired characters count too, so retiring one doesn't make room. Delete one you no longer need first.
 - **Deleting is greyed out:** type the character's name exactly as it's shown, capitals included.
 - **"… is already a …":** a class correction must pick a different class.
 - **A level the app won't take:** a level is from 1 up to the highest level in the level chart.
@@ -81,6 +82,7 @@ Warnings never stop you adding a skill: DMs sometimes allow these. Check with yo
 If something here doesn't help, tell the maintainer: choose **Send a report** on your account page, or **Not listed? Tell the maintainer** in the skill picker for a missing or wrong skill. Pick the kind of report (missing or wrong skill, bug, idea, or account problem), write a subject and what happened, and name the character if it's about one. The app shows the report's number, which the maintainer can refer to.
 
 - You can send up to 15 reports a day. The day starts at midnight UTC (for example, 7 PM in Chicago in summer), so a refusal says when you can send more, in your own time.
-- A report written without signal is sent when signal returns.
+- A report counts on the day you write it, even if it's sent after midnight. One written without signal more than a day before it's sent counts on the day it's sent; the app does that by itself.
+- A report written without signal is sent when signal returns. If that day already has 15, or your phone's clock is more than a day out, the app says "The server refused a change to a report": send it again another day, or set the phone's clock right.
 - An account problem isn't posted anywhere: the maintainer is told only its number and ID.
 - Other reports are tracked by their kind, number, ID and the app's version, never by what you wrote; the maintainer reads what you wrote in the app's database.

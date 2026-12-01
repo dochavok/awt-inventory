@@ -1,10 +1,10 @@
 # Characters and titles
 
-reviewed: 2026-11-21
+reviewed: 2026-11-30
 
 ## Your characters
 
-**Characters**, at the top of every screen, lists your characters by name, with each one's class and level. There's no limit on how many you can have. Characters you've retired are listed under **Retired**. **Search all characters** looks through all of their inventories at once: see [Search and export](search-and-export.md).
+**Characters**, at the top of every screen, lists your characters by name, with each one's class and level. You can have up to 10, retired ones included. Characters you've retired are listed under **Retired**. **Search all characters** looks through all of their inventories at once: see [Search and export](search-and-export.md).
 
 ### Adding a character
 

@@ -34,8 +34,10 @@ export function firestoreDeliveryStore(db: Firestore): DeliveryStore {
       }
     },
 
-    updateCounter(uid, change) {
-      const doc = db.doc(`reportCounts/${uid}`);
+    updateCounter(uid, change, day) {
+      // One counter per sender per UTC day (SP-1), so a report from the day before that arrives late
+      // never resets the new day's count.
+      const doc = db.doc(day === undefined ? `reportCounts/${uid}` : `reportCounts/${uid}_${day}`);
       return db.runTransaction(async (tx) => {
         const data = (await tx.get(doc)).data();
         const next = change(data && { day: String(data.day), ids: (data.ids as string[]) ?? [] });

@@ -438,3 +438,82 @@ rule(
     expect(await storedIds(names), "Bram's claimed names after deleting Brin").toEqual(["name-aldric", "name-wren"]);
   },
 );
+
+rule(
+  { req: ["NF-6", "TF-2"], m: "M2" },
+  "through Firestore, a stored field of the wrong type reads as missing, so screens, totals and exports still work",
+  async () => {
+    const bram = await signedUp("bram");
+    const characters = `users/${uid("bram")}/characters`;
+    // Stored past the rules, as a record from before NF-6's checks could be.
+    await seed({
+      [`${characters}/odd`]: { name: "Made-up Oddity", className: "Warrior", level: "twelve", retired: "no" },
+      [`${characters}/odd/entries/odd~hound`]: {
+        category: "allies",
+        name: "Made-up Hound",
+        quantity: 1,
+        hearts: "lots",
+        active: "yes",
+      },
+      [`${characters}/odd/entries/odd~charm`]: {
+        category: "items",
+        name: "Made-up Charm",
+        quantity: 2,
+        arcane: { a: 1 },
+      },
+      [`${characters}/odd/entries/odd~axe`]: {
+        category: "weapons",
+        name: "Made-up Axe",
+        quantity: "many",
+        hands: [1, 2],
+        range: 3,
+      },
+      [`${characters}/odd/entries/odd~skill`]: {
+        category: "skills",
+        skillId: "blade-basics",
+        quantity: 1,
+        levelGained: "x",
+        howGained: 7,
+      },
+    });
+    const character = await bram.store.character("odd");
+    expect(character.name, "the Oddity's name").toBe("Made-up Oddity");
+    expect(character.level, "the Oddity's level, stored as text").toBeUndefined();
+    expect((character as { retired?: unknown }).retired, "the Oddity's retired, stored as text").toBeUndefined();
+    const hound = await bram.store.entry("odd~hound");
+    expect(hound, "the Made-up Hound").toMatchObject({ name: "Made-up Hound", quantity: 1 });
+    expect(hound, "the Made-up Hound's hearts and active, stored as text").not.toHaveProperty("hearts");
+    expect(hound, "the Made-up Hound's active, stored as text").not.toHaveProperty("active");
+    expect(await bram.store.entry("odd~charm"), "the Made-up Charm's arcane, stored as a map").not.toHaveProperty(
+      "arcane",
+    );
+    const axe = await bram.store.entry("odd~axe");
+    for (const field of ["quantity", "hands", "range"]) {
+      expect(axe, `the Made-up Axe's ${field}, stored as the wrong type`).not.toHaveProperty(field);
+    }
+    const skill = await bram.store.entry("odd~skill");
+    for (const field of ["levelGained", "howGained"]) {
+      expect(skill, `the skill's ${field}, stored as the wrong type`).not.toHaveProperty(field);
+    }
+
+    // Every screen and export that reads them still works.
+    expect(
+      (await bram.store.listCharacters("main")).map((c) => c.name),
+      "Bram's characters",
+    ).toContain("Made-up Oddity");
+    await bram.store.sheet("odd");
+    await bram.store.totals("odd");
+    await bram.store.alerts("odd");
+    await bram.store.skills("odd");
+    for (const category of ["allies", "items", "weapons", "skills"] as const) {
+      await bram.store.listEntries("odd", category);
+    }
+    await bram.store.search("made-up", { allCharacters: true });
+    await bram.store.printableSheet({ characterIds: ["odd"], includeSkillText: true, paper: "letter" });
+    const file = await bram.store.exportJson();
+    expect(
+      file.characters.map((c) => c.character.name),
+      "the characters in Bram's export",
+    ).toContain("Made-up Oddity");
+  },
+);

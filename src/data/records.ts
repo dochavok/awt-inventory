@@ -237,9 +237,12 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
   // ---------------------------------------------------------------- characters (CH)
 
-  async function uniqueName(name: string, except?: Id): Promise<void> {
+  /** `characters`: the user's characters, if already read. */
+  async function uniqueName(name: string, except?: Id, characters?: Character[]): Promise<void> {
     const key = check.characterNameKey(name);
-    const clash = (await myCharacters()).find((c) => c.id !== except && check.characterNameKey(c.name) === key);
+    const clash = (characters ?? (await myCharacters())).find(
+      (c) => c.id !== except && check.characterNameKey(c.name) === key,
+    );
     if (clash) throw new ValidationError("name", `You already have a character called ${clash.name}.`);
   }
 
@@ -585,7 +588,15 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       };
       const notes = check.optionalText("notes", input.notes, check.LIMITS.notes);
       if (notes !== undefined) character.notes = notes;
-      await uniqueName(name);
+      // NF-6: retired characters count too.
+      const characters = await myCharacters();
+      if (characters.length >= check.LIMITS.charactersPerAccount) {
+        throw new ValidationError(
+          "characters",
+          `An account can have at most ${check.LIMITS.charactersPerAccount} characters, retired ones included.`,
+        );
+      }
+      await uniqueName(name, undefined, characters);
       await write([{ op: "set-character", value: character }]);
       return character;
     },
@@ -1249,6 +1260,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         message,
         characterId: input.characterId,
         sentAt,
+        // SP-1: counted on the day it's written; Firestore's store sends it again on another day if
+        // the server says so (written over a day before, or a clock that's ahead).
+        day: sentAt.slice(0, 10),
         appVersion: settings.appVersion,
         delivery: "pending",
       });
