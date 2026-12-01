@@ -372,7 +372,7 @@ rule(
       hearts: LIMITS.hearts,
       active: true,
       tier: "T".repeat(LIMITS.shortText),
-      howGained: "found",
+      howGained: "trained-old-system",
       levelGained: 25,
       grants: Array.from({ length: LIMITS.grantsPerSource }, (_, i) => ({ id: `g${i}`, kind: "cm", amount: 1 })),
       slot: "S".repeat(LIMITS.shortText),
