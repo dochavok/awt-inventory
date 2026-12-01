@@ -161,16 +161,22 @@ export function createServices(): Services {
     },
     loadWholeAccount() {
       const uid = firebaseAuth.currentUser?.uid;
+      // With signal: reports waiting from before go again (SP-1), even when the account was read
+      // a moment ago. Not awaited: it waits for Firestore's saved writes.
+      const resend = () =>
+        void store.resendWaitingReports().catch((error: unknown) => console.warn("Couldn't resend reports", error));
+      if (!uid) return Promise.resolve();
       // Every document read is billed (NF-5): signal coming and going on a patchy connection
       // doesn't read everything again each time, and a read already under way is shared.
-      if (!uid || (lastLoad?.uid === uid && Date.now() - lastLoad.at < RELOAD_MS)) return Promise.resolve();
+      if (lastLoad?.uid === uid && Date.now() - lastLoad.at < RELOAD_MS) {
+        resend();
+        return Promise.resolve();
+      }
       if (loading?.uid === uid) return loading.done;
       const done = loadWholeAccount(firestore, uid)
         .then(() => {
           lastLoad = { uid, at: Date.now() };
-          // With signal now: reports waiting from before go again (SP-1). Not awaited: it waits for
-          // Firestore's saved writes.
-          store.resendWaitingReports().catch((error: unknown) => console.warn("Couldn't resend reports", error));
+          resend();
         })
         .finally(() => {
           if (loading?.done === done) loading = undefined;

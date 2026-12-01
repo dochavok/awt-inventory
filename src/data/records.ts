@@ -1246,7 +1246,12 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const sentAt = now();
       // Each by the day it counts on, as the database does: one written days ago counts on the day it arrived.
       const day = utcDay(Date.parse(sentAt));
-      const today = (await backend.reports()).filter((r) => (r.day ?? utcDay(Date.parse(r.sentAt))) === day);
+      const countedOn = (r: Report) => {
+        // A report stored without a time it can read counts on no day.
+        const written = Date.parse(r.sentAt);
+        return r.day ?? (Number.isNaN(written) ? undefined : utcDay(written));
+      };
+      const today = (await backend.reports()).filter((r) => countedOn(r) === day);
       if (today.length >= REPORTS_PER_DAY) {
         throw new RateLimitError(
           REPORTS_PER_DAY,

@@ -278,6 +278,8 @@ export function createFirestoreStore(
     retry?: () => Sent | undefined;
     /** Called once the server has answered, after the last try. */
     settled?: () => void;
+    /** Whether what this writes is on the server already, so a refusal of it is no news. */
+    arrived?: () => Promise<boolean>;
   }
 
   /**
@@ -299,8 +301,10 @@ export function createFirestoreStore(
     const commit = (sent: Sent): Promise<void> =>
       sent.batch.commit().then(
         () => sent.settled?.(),
-        (error: unknown) => {
-          const next = isPermissionDenied(error) ? sent.retry?.() : undefined;
+        async (error: unknown) => {
+          const denied = isPermissionDenied(error);
+          if (denied && (await sent.arrived?.())) return sent.settled?.();
+          const next = denied ? sent.retry?.() : undefined;
           if (next) return commit(next);
           sent.settled?.();
           if (sent.about) refused(sent.about)(error);
@@ -419,17 +423,25 @@ export function createFirestoreStore(
    * phones' reports add up (NF-3), and naming it. The server refuses it if its day isn't the one it
    * counts on (written over a day before it arrives, or the phone's clock ahead): it's then sent
    * again on the phone's today, or the day either side, before the user is told. A day that's
-   * full refuses each try.
+   * full refuses each try. A refusal because it's there already (sent by another tab) is no news.
    */
   function reportSent(report: Report, tried: string[] = []): Sent {
     const day = report.day ?? utcDay(Date.parse(report.sentAt));
+    // In the account it was written in, whoever is signed in by the time it's sent.
+    const account = accountRefs(db, report.uid);
     const batch = writeBatch(db);
-    batch.set(doc(reports(), report.id), stored({ ...report, day }, ["id", "uid"]));
-    batch.set(doc(user(), "reportDays", day), { count: increment(1), last: report.id }, { merge: true });
+    batch.set(doc(account.reports, report.id), stored({ ...report, day }, ["id", "uid"]));
+    batch.set(doc(account.user, "reportDays", day), { count: increment(1), last: report.id }, { merge: true });
     const done = [...tried, day];
     return {
       batch,
       about: { kind: "report", id: report.id },
+      // Sent already, by another tab or an earlier session: nothing was refused.
+      arrived: () =>
+        getDocFromServer(doc(account.reports, report.id)).then(
+          (snap) => snap.exists(),
+          () => false,
+        ),
       retry: () => {
         const today = context.clock.now().getTime();
         const next = [0, -1, 1].map((days) => utcDay(today + days * DAY_MS)).find((d) => !done.includes(d));
@@ -451,11 +463,22 @@ export function createFirestoreStore(
   const sending = new Set<Id>();
   const outboxKey = (me: string) => `awt-inventory.reports-waiting.${me}`;
 
-  /** The reports in the outbox for `me`: written on this phone, and not yet answered by the server. */
+  /**
+   * The reports in the outbox for `me`: written on this phone, and not yet answered by the server.
+   * Anything else stored there (cut off, or written by something else) is left out.
+   */
   function waiting(me: string): Report[] {
     try {
       const parsed: unknown = JSON.parse(options.outbox?.getItem(outboxKey(me)) ?? "[]");
-      return Array.isArray(parsed) ? (parsed as Report[]) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (r): r is Report =>
+          typeof r === "object" &&
+          r !== null &&
+          typeof (r as Report).id === "string" &&
+          (r as Report).uid === me &&
+          typeof (r as Report).sentAt === "string",
+      );
     } catch {
       return [];
     }
@@ -477,27 +500,41 @@ export function createFirestoreStore(
     return reportSent(report);
   }
 
-  async function resendWaitingReports(): Promise<void> {
+  /** The run of resendWaitingReports under way, if any: one at a time. */
+  let resending: Promise<void> | undefined;
+
+  function resendWaitingReports(): Promise<void> {
+    resending ??= resendOnce().finally(() => {
+      resending = undefined;
+    });
+    return resending;
+  }
+
+  async function resendOnce(): Promise<void> {
     if (!options.outbox) return;
     const me = uid();
     if (waiting(me).every((r) => sending.has(r.id))) return;
     // Firestore's own saved writes are answered first: one from an earlier session may be accepted.
     await waitForPendingWrites(db);
     for (const report of waiting(me)) {
+      // Signed out, or someone else signed in, meanwhile: their reports wait for them.
+      if (context.currentUid() !== me) return;
       if (sending.has(report.id)) continue;
-      const snap = await getDocFromServer(doc(reports(), report.id)).catch(() => undefined);
-      // No signal after all: the next start tries again.
-      if (snap === undefined) return;
-      if (snap.exists()) {
+      sending.add(report.id);
+      const snap = await getDocFromServer(doc(accountRefs(db, me).reports, report.id)).catch(() => undefined);
+      if (snap === undefined || snap.exists()) {
+        // No signal after all (the next start tries again), or it's there already.
+        sending.delete(report.id);
+        if (snap === undefined) return;
         keepWaiting(
           me,
           waiting(me).filter((r) => r.id !== report.id),
         );
         continue;
       }
-      sending.add(report.id);
-      const tried = report.day === undefined ? [] : [report.day];
-      send([reportSent({ ...report, day: utcDay(context.clock.now()) }, tried)]);
+      // On its own day first (written under a day before, it still counts then); if that's refused,
+      // the usual tries follow: today, and the days either side.
+      send([reportSent(report)]);
     }
   }
 

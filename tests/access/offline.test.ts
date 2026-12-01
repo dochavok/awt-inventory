@@ -657,6 +657,65 @@ rule(
       day: report.day,
       count: 1,
     });
+    expect(next.refused, "what Bram's phone was told was refused").toEqual([]);
+  },
+);
+
+rule(
+  { req: ["NF-3", "SP-1"], m: "M3" },
+  "a report written just before midnight, whose app was closed before it was sent, still counts on the day it was written",
+  async () => {
+    const { clock } = await setUp();
+    const today = dayOf(Date.now());
+    const outbox = memoryStorage();
+    // One second before today began (UTC), without signal: the app is closed before the report is sent.
+    clock.set(new Date(Date.parse(`${today}T00:00:00.000Z`) - 1000).toISOString());
+    const before = sessionOn(outbox, clock);
+    await before.store.reports();
+    await before.db.disableNetwork();
+    const report = await before.store.sendReport({ kind: "idea", subject: "Written last night", message: "Made up." });
+    await before.db.terminate();
+
+    clock.set(new Date().toISOString());
+    const after = sessionOn(outbox, clock);
+    await after.store.resendWaitingReports();
+    await vi.waitFor(async () =>
+      expect(await countedOn(report.id), "the day Bram's report counts on, and that day's count").toEqual({
+        day: dayOf(Date.parse(today) - DAY_MS),
+        count: 1,
+      }),
+    );
+    expect(after.refused, "what Bram's phone was told was refused").toEqual([]);
+  },
+);
+
+rule(
+  { req: ["NF-3", "SP-1"], m: "M3" },
+  "two tabs sending the same waiting report at once store it once, and neither says it was refused",
+  async () => {
+    const { clock } = await setUp();
+    const now = Date.now();
+    const outbox = memoryStorage();
+    clock.set(new Date(now - 2 * DAY_MS).toISOString());
+    const before = sessionOn(outbox, clock);
+    await before.store.reports();
+    await before.db.disableNetwork();
+    const report = await before.store.sendReport({
+      kind: "idea",
+      subject: "Written while camping",
+      message: "Made up.",
+    });
+    await before.db.terminate();
+
+    clock.set(new Date(now).toISOString());
+    const [one, two] = [sessionOn(outbox, clock), sessionOn(outbox, clock)];
+    await Promise.all([one.store.resendWaitingReports(), two.store.resendWaitingReports()]);
+    await vi.waitFor(() => expect(outbox.items.size, "reports waiting once the server has it").toBe(0));
+    await Promise.all([one.db.waitForPendingWrites(), two.db.waitForPendingWrites()]);
+    // Let a refused write's check that the report arrived finish.
+    await vi.waitFor(async () => expect((await countedOn(report.id)).count, "the day's count").toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect([...one.refused, ...two.refused], "what either tab was told was refused").toEqual([]);
   },
 );
 
