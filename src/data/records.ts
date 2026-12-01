@@ -12,7 +12,7 @@ import {
   RateLimitError,
   ValidationError,
 } from "../errors";
-import { localZone, sendMoreFrom, toStoredTime } from "../platform/time";
+import { localZone, sendMoreFrom, toStoredTime, utcDay } from "../platform/time";
 import { checkEquip, computeTotals, fitsSlot, overLimitAlerts, slotState } from "../rules";
 import { addsSlots, entryName as nameOf, titleApplies } from "../rules/grants";
 import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
@@ -1262,7 +1262,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         sentAt,
         // SP-1: counted on the day it's written; Firestore's store sends it again on another day if
         // the server says so (written over a day before, or a clock that's ahead).
-        day: sentAt.slice(0, 10),
+        day: utcDay(Date.parse(sentAt)),
         appVersion: settings.appVersion,
         delivery: "pending",
       });

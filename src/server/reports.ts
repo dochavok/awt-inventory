@@ -4,6 +4,7 @@
 
 import { REPORT_KIND_NAMES, REPORTS_PER_DAY, type Report } from "../data/types";
 import type { Clock } from "../platform/clock";
+import { DAY_MS, utcDay } from "../platform/time";
 
 export interface IssueTracker {
   /** The new issue's number, if GitHub's reply gave one. */
@@ -144,19 +145,19 @@ export function counterExpiry(day: string): Date {
   return new Date(Date.parse(`${day}T00:00:00Z`) + 2 * 24 * 60 * 60_000);
 }
 
-const DAY_MS = 24 * 60 * 60_000;
 /** How far ahead of the server a report may be dated and still count on its own day (SP-1). */
 const AHEAD_MS = 5 * 60_000;
 
 /**
  * SP-1: the UTC day a report counts on: the day it was written, or the day it arrived if it was
  * written more than a day before or is dated more than 5 minutes ahead. firestore.rules
- * (countedDay) checks a report's `day` the same way; this is for reports from before it had one.
+ * (countedDay) checks a report's `day` the same way; this is for reports from before it had one,
+ * and can go once none of those is left in the queue.
  */
 export function reportDay(sentAt: string, arrived: Date): string {
-  const age = arrived.getTime() - Date.parse(sentAt);
-  const written = age <= DAY_MS && age >= -AHEAD_MS;
-  return (written ? new Date(Date.parse(sentAt)) : arrived).toISOString().slice(0, 10);
+  const written = Date.parse(sentAt);
+  const age = arrived.getTime() - written;
+  return utcDay(age <= DAY_MS && age >= -AHEAD_MS ? written : arrived);
 }
 
 /** The sender's counter for `day` with `id` counted, unless the day's limit is reached (SP-1). Counting twice changes nothing. */

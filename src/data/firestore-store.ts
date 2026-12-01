@@ -48,14 +48,13 @@ import { createRecordsStore } from "./records";
 import { requireUid, type InventoryStore, type StoreContext } from "./store";
 import { LIMITS, characterNameKey } from "./validate";
 import type { HistoryRecord, Report } from "./types";
+import { DAY_MS, utcDay } from "../platform/time";
 
 /** Firestore's limit on writes in one batch. */
 const BATCH_LIMIT = 500;
 
 /** How long a check for signal waits before saying there's none. */
 const PROBE_MS = 3_000;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const SEP = "~";
 
@@ -400,7 +399,7 @@ export function createFirestoreStore(
    * full refuses each try.
    */
   function reportSent(report: Report, tried: string[] = []): Sent {
-    const day = report.day ?? report.sentAt.slice(0, 10);
+    const day = report.day ?? utcDay(Date.parse(report.sentAt));
     const batch = writeBatch(db);
     batch.set(doc(reports(), report.id), stored({ ...report, day }, ["id", "uid"]));
     batch.set(doc(user(), "reportDays", day), { count: increment(1), last: report.id }, { merge: true });
@@ -410,9 +409,7 @@ export function createFirestoreStore(
       about: { kind: "report", id: report.id },
       retry: () => {
         const today = context.clock.now().getTime();
-        const next = [0, -1, 1]
-          .map((days) => new Date(today + days * DAY_MS).toISOString().slice(0, 10))
-          .find((d) => !done.includes(d));
+        const next = [0, -1, 1].map((days) => utcDay(today + days * DAY_MS)).find((d) => !done.includes(d));
         return next === undefined ? undefined : reportSent({ ...report, day: next }, done);
       },
     };

@@ -455,6 +455,8 @@ rule({ req: ["NF-3", "SP-1"], m: "M3" }, "a report written offline is sent when 
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A moment's UTC day, as SP-1 counts reports by it. */
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** A report's day and its day's count, read as Bram straight from the server (SP-1). */
 async function countedOn(reportId: string): Promise<{ day: unknown; count: unknown }> {
@@ -472,14 +474,14 @@ rule(
   "a report written offline just before midnight (UTC) and sent after it counts on the day it was written",
   async () => {
     const { b, clock } = await setUp();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dayOf(Date.now());
     // The emulator's time is the real time: one second before today began is "just before midnight".
     clock.set(new Date(Date.parse(`${today}T00:00:00.000Z`) - 1000).toISOString());
     await b.db.disableNetwork();
     const report = await b.store.sendReport({ kind: "idea", subject: "Written last night", message: "Made up." });
     await online(b);
     expect(await countedOn(report.id), "the day Bram's report counts on, and that day's count").toEqual({
-      day: new Date(Date.parse(today) - DAY_MS).toISOString().slice(0, 10),
+      day: dayOf(Date.parse(today) - DAY_MS),
       count: 1,
     });
   },
@@ -506,7 +508,7 @@ rule(
     await online(p);
     await vi.waitFor(async () =>
       expect(await countedOn(report.id), "the day Bram's report counts on, and that day's count").toEqual({
-        day: new Date(now).toISOString().slice(0, 10),
+        day: dayOf(now),
         count: 1,
       }),
     );
@@ -523,7 +525,7 @@ rule(
     const report = await p.store.sendReport({ kind: "idea", subject: "From the future", message: "Made up." });
     await vi.waitFor(async () =>
       expect(await countedOn(report.id), "the day Bram's report counts on, and that day's count").toEqual({
-        day: new Date(now).toISOString().slice(0, 10),
+        day: dayOf(now),
         count: 1,
       }),
     );
@@ -537,7 +539,7 @@ rule(
   async () => {
     const now = Date.now();
     const p = await toldPhoneAt(now - 2 * DAY_MS);
-    const today = new Date(now).toISOString().slice(0, 10);
+    const today = dayOf(now);
     await seed({ [`users/${uid("bram")}/reportDays/${today}`]: { count: 15, last: "made-up-earlier-report" } });
     await p.db.disableNetwork();
     const report = await p.store.sendReport({ kind: "idea", subject: "One too many", message: "Made up." });

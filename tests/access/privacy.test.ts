@@ -23,6 +23,8 @@ import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import { LIMITS } from "../../src/data/validate";
 import { levelCap, loadReferenceData } from "../../src/refdata";
+import { REPORTS_PER_DAY } from "../../src/data/types";
+import { CATEGORIES, CLASS_NAMES, HOW_GAINED_NAMES } from "../../src/rules/types";
 import { rule } from "../support/rule";
 import {
   expectAllowed,
@@ -192,18 +194,22 @@ function sendReport(
   owner: string,
   id: string,
   report: Record<string, unknown>,
+  /** To send it otherwise: the count's fields (null: no count) and its day. */
+  counted: { counter?: Record<string, unknown> | null; day?: string } = {},
 ): Promise<void> {
   const sentAt = new Date().toISOString();
-  const day = sentAt.slice(0, 10);
-  return db
-    .batch()
-    .set(db.doc(`users/${owner}/reports/${id}`), { sentAt, day, ...report })
-    .set(
-      db.doc(`users/${owner}/reportDays/${day}`),
-      { count: firebase.firestore.FieldValue.increment(1), last: id },
-      { merge: true },
-    )
-    .commit();
+  const fields = { sentAt, day: sentAt.slice(0, 10), ...report };
+  const counter = counted.counter === undefined ? upByOne(id) : counted.counter;
+  const batch = db.batch().set(db.doc(`users/${owner}/reports/${id}`), fields);
+  if (counter) {
+    batch.set(db.doc(`users/${owner}/reportDays/${counted.day ?? String(fields.day)}`), counter, { merge: true });
+  }
+  return batch.commit();
+}
+
+/** A day's count, up by one and naming report `id` (SP-1). */
+function upByOne(id: string) {
+  return { count: firebase.firestore.FieldValue.increment(1), last: id };
 }
 
 rule({ req: ["SP-1", "TF-11"], m: "M3" }, "Bram can send and read his own reports; Cass can't read them", async () => {
@@ -698,21 +704,18 @@ function reportWith(
   id: string,
   options: { sentAt: string; day: string; counterDay?: string; counter?: Record<string, unknown> | undefined },
 ): Promise<void> {
-  const db = signedIn("bram").firestore();
-  const batch = db.batch().set(db.doc(`users/${bram()}/reports/${id}`), {
-    ...aReport,
-    sentAt: options.sentAt,
-    day: options.day,
-  });
-  if (options.counter) {
-    batch.set(db.doc(`users/${bram()}/reportDays/${options.counterDay ?? options.day}`), options.counter, {
-      merge: true,
-    });
-  }
-  return batch.commit();
+  const { sentAt, day, counterDay, counter } = options;
+  return sendReport(
+    signedIn("bram").firestore(),
+    bram(),
+    id,
+    { ...aReport, sentAt, day },
+    {
+      counter: counter ?? null,
+      day: counterDay,
+    },
+  );
 }
-
-const upByOne = (id: string) => ({ count: firebase.firestore.FieldValue.increment(1), last: id });
 
 rule(
   { req: ["SP-1", "TF-11"], m: "M3" },
@@ -1078,6 +1081,24 @@ rule(
       signedIn("cass").firestore().doc(`${characters}/cass-hero`).set(hero),
       "Cass adding a valid character to Bram's account",
     );
+  },
+);
+
+rule(
+  { req: ["NF-6", "SP-1"], m: "M3" },
+  "the rules' lists of classes, categories and ways a skill is gained, and their reports a day, are the app's",
+  () => {
+    const rules = readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8");
+    /** What one of the rules' functions returns, read as JSON. */
+    const returned = (name: string): unknown => {
+      const found = new RegExp(`function ${name}\\(\\)\\s*\\{\\s*return ([^;]+);\\s*\\}`).exec(rules);
+      expect(found, `firestore.rules' ${name}() function`).not.toBeNull();
+      return JSON.parse(found![1]!.replace(/'/g, '"'));
+    };
+    expect(returned("classNames"), "the rules' classes").toEqual([...CLASS_NAMES]);
+    expect(returned("categories"), "the rules' categories").toEqual([...CATEGORIES]);
+    expect(returned("howGainedNames"), "the rules' ways a skill is gained").toEqual(Object.keys(HOW_GAINED_NAMES));
+    expect(returned("reportsPerDay"), "the rules' reports a day").toBe(REPORTS_PER_DAY);
   },
 );
 

@@ -71,6 +71,25 @@ service cloud.firestore {
       return 75;
     }
 
+    // The app's own lists and limit, which the rules can't import: a test checks they match
+    // (tests/access/privacy.test.ts). CLASS_NAMES, CATEGORIES and HOW_GAINED_NAMES in
+    // src/rules/types.ts; REPORTS_PER_DAY in src/data/types.ts (SP-1).
+    function classNames() {
+      return ['Warrior', 'Mage', 'Rogue'];
+    }
+
+    function categories() {
+      return ['weapons', 'armor', 'skills', 'allies', 'consumables', 'items', 'components'];
+    }
+
+    function howGainedNames() {
+      return ['starting', 'level-up', 'quest', 'trained-old-system', 'other'];
+    }
+
+    function reportsPerDay() {
+      return 15;
+    }
+
     function shortList(data, field) {
       return !(field in data) || (data[field] is list && data[field].size() <= 50);
     }
@@ -148,7 +167,7 @@ service cloud.firestore {
       let data = request.resource.data;
       return data.keys().hasOnly(['name', 'className', 'level', 'notes', 'retired', 'manualGrants', 'edited'])
         && edits(data)
-        && text(data, 'name', 100) && oneOf(data, 'className', ['Warrior', 'Mage', 'Rogue'])
+        && text(data, 'name', 100) && oneOf(data, 'className', classNames())
         && wholeNumberIn(data, 'level', 1, topLevel())
         && text(data, 'notes', 10000) && flag(data, 'retired')
         && shortList(data, 'manualGrants');
@@ -165,7 +184,7 @@ service cloud.firestore {
           'rarity', 'hands', 'range', 'weaponGroup', 'slotKind', 'arcane', 'allyType', 'hearts',
           'active', 'tier', 'skillId', 'howGained', 'levelGained', 'slot', 'edited']) && edits(data)
         && text(data, 'slot', 100)
-        && oneOf(data, 'category', ['weapons', 'armor', 'skills', 'allies', 'consumables', 'items', 'components'])
+        && oneOf(data, 'category', categories())
         && text(data, 'name', 100) && wholeNumberIn(data, 'quantity', -9999, 9999)
         && text(data, 'description', 10000) && text(data, 'notes', 10000) && text(data, 'itemFamily', 100)
         && text(data, 'rarity', 100) && oneOf(data, 'range', ['melee', 'ranged']) && text(data, 'weaponGroup', 100)
@@ -173,7 +192,7 @@ service cloud.firestore {
         && wholeNumberIn(data, 'hearts', 0, 999)
         && text(data, 'slotKind', 100) && text(data, 'allyType', 100) && text(data, 'tier', 100)
         && text(data, 'skillId', 100)
-        && oneOf(data, 'howGained', ['starting', 'level-up', 'quest', 'trained-old-system', 'other'])
+        && oneOf(data, 'howGained', howGainedNames())
         && wholeNumberIn(data, 'levelGained', 1, topLevel()) && shortList(data, 'grants');
     }
 
@@ -219,8 +238,9 @@ service cloud.firestore {
     }
 
     function timeOf(iso) {
-      let date = iso.split('T')[0].split('-');
-      let time = iso.split('T')[1].split(':');
+      let parts = iso.split('T');
+      let date = parts[0].split('-');
+      let time = parts[1].split(':');
       return timestamp.date(int(date[0]), int(date[1]), int(date[2]))
         + duration.time(int(time[0]), int(time[1]), int(time[2].split('[.]')[0]), 0);
     }
@@ -229,8 +249,9 @@ service cloud.firestore {
     // server if it was written more than a day before or is dated more than 5 minutes ahead (a
     // phone whose clock is ahead). The server counts the same way (src/server/reports.ts reportDay).
     function countedDay(sentAt) {
-      let age = request.time.toMillis() - timeOf(sentAt).toMillis();
-      return age <= 86400000 && age >= -300000 ? timeOf(sentAt) : request.time;
+      let written = timeOf(sentAt);
+      let age = request.time.toMillis() - written.toMillis();
+      return age <= 86400000 && age >= -300000 ? written : request.time;
     }
 
     // Whether `day` (YYYY-MM-DD) is the UTC day of `time`.
@@ -291,7 +312,7 @@ service cloud.firestore {
       function validReportDay(day) {
         let data = request.resource.data;
         return data.keys().hasOnly(['count', 'last'])
-          && data.count is int && data.count <= 15
+          && data.count is int && data.count <= reportsPerDay()
           && data.last is string && data.last.matches('[A-Za-z0-9]{20}')
           && !exists(/databases/$(database)/documents/users/$(uid)/reports/$(data.last))
           && getAfter(/databases/$(database)/documents/users/$(uid)/reports/$(data.last)).data.day == day;

@@ -16,7 +16,7 @@ import {
   type NewGrant,
   type ReferenceData,
 } from "../rules/types";
-import { toStoredTime } from "../platform/time";
+import { DAY_MS, toStoredTime } from "../platform/time";
 
 /** NF-6: the maximums. */
 export const LIMITS = {
@@ -166,9 +166,6 @@ export function howGained(value: unknown): HowGained {
   return value as HowGained;
 }
 
-/** How far ahead of now an event date may be: enough for "today" in any time zone. */
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
 /** An event date (HI-3): today unless given, earlier if the user says so, and stored in UTC. */
 export function eventDate(value: string | undefined, now: string): string {
   if (value === undefined) return now;
@@ -176,7 +173,8 @@ export function eventDate(value: string | undefined, now: string): string {
   if (typeof value !== "string" || Number.isNaN(date.getTime())) {
     throw new ValidationError("date", `${String(value)} isn't a date and time.`);
   }
-  if (date.getTime() > Date.parse(now) + ONE_DAY_MS) {
+  // A day ahead of now at most: enough for "today" in any time zone.
+  if (date.getTime() > Date.parse(now) + DAY_MS) {
     throw new ValidationError("date", "An event can be dated today or earlier, not in the future.");
   }
   return toStoredTime(date);
