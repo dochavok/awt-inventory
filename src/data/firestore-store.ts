@@ -303,11 +303,12 @@ export function createFirestoreStore(
         () => sent.settled?.(),
         async (error: unknown) => {
           const denied = isPermissionDenied(error);
+          // Asked on each refusal (rare) before trying again, so a report another tab has sent
+          // meanwhile isn't sent on other days, each a write and a wrong day on this phone until refused.
+          if (denied && (await sent.arrived?.())) return sent.settled?.();
           const next = denied ? sent.retry?.() : undefined;
           if (next) return commit(next);
           sent.settled?.();
-          // Asked once, after the last try, since each read is billed (NF-5).
-          if (denied && (await sent.arrived?.())) return;
           if (sent.about) refused(sent.about)(error);
         },
       );
@@ -478,9 +479,11 @@ export function createFirestoreStore(
           r !== null &&
           typeof (r as Report).id === "string" &&
           (r as Report).uid === me &&
+          // As the app writes them, which is all the rules can read (firestore.rules isoTime).
           typeof (r as Report).sentAt === "string" &&
-          !Number.isNaN(Date.parse((r as Report).sentAt)) &&
-          ((r as Report).day === undefined || /^\d{4}-\d{2}-\d{2}$/.test(String((r as Report).day))),
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test((r as Report).sentAt) &&
+          ((r as Report).day === undefined ||
+            (typeof (r as Report).day === "string" && /^\d{4}-\d{2}-\d{2}$/.test((r as Report).day!))),
       );
     } catch {
       return [];

@@ -6,7 +6,7 @@
 import { expect } from "vitest";
 import { createFirestoreStore } from "../../src/data/firestore-store";
 import type { InventoryStore } from "../../src/data/store";
-import { NotFoundError } from "../../src/errors";
+import { NotFoundError, RateLimitError } from "../../src/errors";
 import { PROJECT_ID, device, seed, uid, useEmulator } from "../support/emulator";
 import { FakeClock } from "../support/fake-clock";
 import { fixtureUser, testReferenceData } from "../support/fixtures";
@@ -534,5 +534,28 @@ rule(
     expect(count.data(), "Bram's count for the day he wrote the report").toEqual({ count: 1, last: report.id });
     await bram.store.deleteAccount("Bramblewick");
     expect(await storedCount(days), "Bram's stored day counts after deleting").toBe(0);
+  },
+);
+
+rule(
+  { req: ["SP-1", "NF-6"], m: "M3" },
+  "through Firestore, a stored report whose time can't be read counts as today's in the app's 15 a day",
+  async () => {
+    const now = new Date().toISOString();
+    const bram = await signedUp("bram", new FakeClock(now));
+    const reports = `users/${uid("bram")}/reports`;
+    const report = { number: 12345678, kind: "idea", subject: "Made up", message: "Made up.", delivery: "pending" };
+    // Stored past the rules, as a report from before SP-1 checked its time could be.
+    await seed({
+      [`${reports}/unreadableTime000000`]: { ...report, sentAt: "sometime" },
+      ...Object.fromEntries(
+        Array.from({ length: 14 }, (_, i) => [
+          `${reports}/today${String(i).padStart(2, "0")}0000000000000`,
+          { ...report, sentAt: now, day: now.slice(0, 10) },
+        ]),
+      ),
+    });
+    const attempt = bram.store.sendReport({ kind: "idea", subject: "One more", message: "Made up." });
+    await expect(attempt, "Bram's report after 14 today and one with no readable time").rejects.toThrow(RateLimitError);
   },
 );

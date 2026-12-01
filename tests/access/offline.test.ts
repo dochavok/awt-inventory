@@ -691,6 +691,50 @@ rule(
 
 rule(
   { req: ["NF-3", "SP-1"], m: "M3" },
+  "something in the outbox that isn't a report as the app writes it is left alone; the reports beside it still go",
+  async () => {
+    const { clock } = await setUp();
+    const now = Date.now();
+    const outbox = memoryStorage();
+    clock.set(new Date(now - 2 * DAY_MS).toISOString());
+    const before = sessionOn(outbox, clock);
+    await before.store.reports();
+    await before.db.disableNetwork();
+    const report = await before.store.sendReport({
+      kind: "idea",
+      subject: "Written while camping",
+      message: "Made up.",
+    });
+    await before.db.terminate();
+    const key = `awt-inventory.reports-waiting.${uid("bram")}`;
+    const odd = [
+      null,
+      "a report",
+      { ...report, id: 12345 },
+      { ...report, id: "cutOffTime0000000000", sentAt: report.sentAt.slice(0, 10) },
+      { ...report, id: "listForADay000000000", day: [report.day] },
+      { ...report, id: "someoneElse000000000", uid: "made-up-other-user" },
+    ];
+    outbox.setItem(key, JSON.stringify([...odd, ...(JSON.parse(outbox.getItem(key)!) as unknown[])]));
+
+    clock.set(new Date(now).toISOString());
+    const after = sessionOn(outbox, clock);
+    await after.store.resendWaitingReports();
+    await vi.waitFor(async () =>
+      expect((await countedOn(report.id)).day, "the day Bram's camping report counts on").toBe(dayOf(now)),
+    );
+    await vi.waitFor(async () => expect((await after.store.syncStatus()).pendingChanges, "changes waiting").toBe(0));
+    expect(after.refused, "what Bram's phone was told was refused").toEqual([]);
+    for (const id of ["cutOffTime0000000000", "listForADay000000000"]) {
+      expect(await storedOnServer("bram", `users/${uid("bram")}/reports/${id}`), `the odd entry ${id} stored`).toBe(
+        false,
+      );
+    }
+  },
+);
+
+rule(
+  { req: ["NF-3", "SP-1"], m: "M3" },
   "two tabs sending the same waiting report at once store it once, and neither says it was refused",
   async () => {
     const { clock } = await setUp();
