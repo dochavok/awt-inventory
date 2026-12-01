@@ -114,7 +114,7 @@ Trading (section 18) is the only feature that shows anything to other users. A l
 
 **CH-3 · Must · M2: Level.** A level is from 1 up to the highest level in the level chart (RD). Every change of level is recorded in the character's history, e.g. "Level 12 → 13" (HI).
 
-**CH-4 · Must · M2: No limit.** There is no limit on how many characters a user can have.
+**CH-4 · Must · M2: At most 10 characters.** A user can have up to 10 characters, retired ones included (NF-6); the app refuses the 11th, naming the limit.
 
 **CH-5 · Must · M2: Retiring.** A user can retire a character and bring it back later. A retired character is hidden from the main list (shown under *Retired*), but nothing in it is changed or removed. Player-level titles still list it.
 
