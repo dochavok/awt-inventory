@@ -209,8 +209,7 @@ database refuses a report over the limit: each report is written with its
 day's count, `users/{uid}/reportDays/{day}`, which goes up by one, and the
 rules refuse a 16th. The server checks the limit too, with its own counts in
 `reportCounts/` (one per sender per day), and marks a report over it
-`not-sent` without passing it on. That should now happen only if a player's
-counts were removed some other way than with their account.
+`not-sent` without passing it on.
 
 - **Missing or wrong skills, bugs and ideas (SP-2)** become issues in the
   private repository `dochavok/awt-inventory-reports`, labelled with their kind.

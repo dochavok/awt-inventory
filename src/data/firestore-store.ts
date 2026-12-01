@@ -33,6 +33,7 @@ import {
   onSnapshot,
   query,
   setDoc,
+  waitForPendingWrites,
   where,
   writeBatch,
   type DocumentData,
@@ -82,6 +83,22 @@ export interface FirestoreStoreOptions {
    * is undone on the phone; the app tells the user.
    */
   onWriteRefused?: (error: unknown, change: RefusedChange) => void;
+  /**
+   * Where the phone keeps the reports it wrote until the server has them (SP-1): the browser's
+   * localStorage in the app. Without one, a report refused after the app was closed isn't sent again.
+   */
+  outbox?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+}
+
+/** The Firestore store, which can also send again the reports it wrote that never reached the server. */
+export interface FirestoreStore extends InventoryStore {
+  /**
+   * SP-1, NF-3: once the phone has signal and Firestore's saved writes have been answered, sends
+   * again each report in the outbox that the server doesn't have, counted on today (a report
+   * written over a day before is refused on its own day, perhaps after the app was closed).
+   * The user is told only if that's refused too.
+   */
+  resendWaitingReports(): Promise<void>;
 }
 
 function isPermissionDenied(error: unknown): boolean {
@@ -192,7 +209,7 @@ export function createFirestoreStore(
   firestore: unknown,
   context: StoreContext,
   options: FirestoreStoreOptions = {},
-): InventoryStore {
+): FirestoreStore {
   const db = firestore as Firestore;
   const uid = () => requireUid(context);
   const user = (): DocumentReference => accountRefs(db, uid()).user;
@@ -259,6 +276,8 @@ export function createFirestoreStore(
     about?: RefusedChange;
     /** Another try, sent instead of telling the user, if the server refuses this one. */
     retry?: () => Sent | undefined;
+    /** Called once the server has answered, after the last try. */
+    settled?: () => void;
   }
 
   /**
@@ -278,11 +297,15 @@ export function createFirestoreStore(
       }
     };
     const commit = (sent: Sent): Promise<void> =>
-      sent.batch.commit().catch((error: unknown) => {
-        const next = isPermissionDenied(error) ? sent.retry?.() : undefined;
-        if (next) return commit(next);
-        if (sent.about) refused(sent.about)(error);
-      });
+      sent.batch.commit().then(
+        () => sent.settled?.(),
+        (error: unknown) => {
+          const next = isPermissionDenied(error) ? sent.retry?.() : undefined;
+          if (next) return commit(next);
+          sent.settled?.();
+          if (sent.about) refused(sent.about)(error);
+        },
+      );
     const commits = batches.map(commit);
     void Promise.all(commits).then(() => {
       pending -= counted;
@@ -358,7 +381,7 @@ export function createFirestoreStore(
       // A record whose ID names no stored document has nothing to delete.
       if (change.op === "delete" && !refFor(change.kind, change.id)) continue;
       if (change.op === "set-report") {
-        out.push(reportSent(change.value));
+        out.push(newReport(change.value));
         current = undefined;
         continue;
       }
@@ -412,7 +435,70 @@ export function createFirestoreStore(
         const next = [0, -1, 1].map((days) => utcDay(today + days * DAY_MS)).find((d) => !done.includes(d));
         return next === undefined ? undefined : reportSent({ ...report, day: next }, done);
       },
+      settled: () => {
+        sending.delete(report.id);
+        keepWaiting(
+          report.uid,
+          waiting(report.uid).filter((r) => r.id !== report.id),
+        );
+      },
     };
+  }
+
+  // ---------------------------------------------------------------- the outbox (SP-1, NF-3)
+
+  /** Reports this session is sending; the outbox's others were written in an earlier one. */
+  const sending = new Set<Id>();
+  const outboxKey = (me: string) => `awt-inventory.reports-waiting.${me}`;
+
+  /** The reports in the outbox for `me`: written on this phone, and not yet answered by the server. */
+  function waiting(me: string): Report[] {
+    try {
+      const parsed: unknown = JSON.parse(options.outbox?.getItem(outboxKey(me)) ?? "[]");
+      return Array.isArray(parsed) ? (parsed as Report[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function keepWaiting(me: string, reports: Report[]): void {
+    try {
+      if (reports.length === 0) options.outbox?.removeItem(outboxKey(me));
+      else options.outbox?.setItem(outboxKey(me), JSON.stringify(reports));
+    } catch {
+      // Storage full or blocked: the report is still sent while the app stays open.
+    }
+  }
+
+  /** A new report: kept in the outbox until the server answers, then sent. */
+  function newReport(report: Report): Sent {
+    sending.add(report.id);
+    keepWaiting(report.uid, [...waiting(report.uid).filter((r) => r.id !== report.id), report]);
+    return reportSent(report);
+  }
+
+  async function resendWaitingReports(): Promise<void> {
+    if (!options.outbox) return;
+    const me = uid();
+    if (waiting(me).every((r) => sending.has(r.id))) return;
+    // Firestore's own saved writes are answered first: one from an earlier session may be accepted.
+    await waitForPendingWrites(db);
+    for (const report of waiting(me)) {
+      if (sending.has(report.id)) continue;
+      const snap = await getDocFromServer(doc(reports(), report.id)).catch(() => undefined);
+      // No signal after all: the next start tries again.
+      if (snap === undefined) return;
+      if (snap.exists()) {
+        keepWaiting(
+          me,
+          waiting(me).filter((r) => r.id !== report.id),
+        );
+        continue;
+      }
+      sending.add(report.id);
+      const tried = report.day === undefined ? [] : [report.day];
+      send([reportSent({ ...report, day: utcDay(context.clock.now()) }, tried)]);
+    }
   }
 
   /**
@@ -590,6 +676,8 @@ export function createFirestoreStore(
         // SP-1: the reports' day counts may go only with the profile, or after it (firestore.rules).
         [me, ...dayDocs.docs.map((d) => d.ref)],
       ]);
+      // AC-5: nothing of the account stays on the phone's outbox either.
+      keepWaiting(me.id, []);
     },
 
     async characters() {
@@ -668,7 +756,7 @@ export function createFirestoreStore(
     await flush();
   }
 
-  return createRecordsStore(backend, context, "FirestoreStore");
+  return Object.assign(createRecordsStore(backend, context, "FirestoreStore"), { resendWaitingReports });
 }
 
 /**

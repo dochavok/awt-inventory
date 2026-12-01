@@ -1244,7 +1244,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const message = check.requiredText("message", input.message, check.LIMITS.reportMessage);
       if (input.characterId !== undefined) await ownCharacter(input.characterId);
       const sentAt = now();
-      const today = (await backend.reports()).filter((r) => r.sentAt.slice(0, 10) === sentAt.slice(0, 10));
+      // Each by the day it counts on, as the database does: one written days ago counts on the day it arrived.
+      const day = utcDay(Date.parse(sentAt));
+      const today = (await backend.reports()).filter((r) => (r.day ?? utcDay(Date.parse(r.sentAt))) === day);
       if (today.length >= REPORTS_PER_DAY) {
         throw new RateLimitError(
           REPORTS_PER_DAY,
@@ -1262,7 +1264,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         sentAt,
         // SP-1: counted on the day it's written; Firestore's store sends it again on another day if
         // the server says so (written over a day before, or a clock that's ahead).
-        day: utcDay(Date.parse(sentAt)),
+        day,
         appVersion: settings.appVersion,
         delivery: "pending",
       });

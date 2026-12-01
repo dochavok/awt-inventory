@@ -4,7 +4,7 @@
 
 import { expect, vi } from "vitest";
 import { createFirestoreStore, loadWholeAccount, type RefusedChange } from "../../src/data/firestore-store";
-import { NotFoundError } from "../../src/errors";
+import { NotFoundError, RateLimitError } from "../../src/errors";
 import type { InventoryStore } from "../../src/data/store";
 import { device, seed, uid, useEmulator } from "../support/emulator";
 import { FakeClock } from "../support/fake-clock";
@@ -550,6 +550,113 @@ rule(
     expect(await storedOnServer("bram", `users/${uid("bram")}/reports/${report.id}`), "Bram's report stored").toBe(
       false,
     );
+  },
+);
+
+rule(
+  { req: ["NF-3", "SP-1"], m: "M3" },
+  "a report sent again on the day it arrives counts toward that day's 15 in the app's own refusal too",
+  async () => {
+    const now = Date.now();
+    const p = await toldPhoneAt(now - 2 * DAY_MS);
+    await p.db.disableNetwork();
+    const camping = await p.store.sendReport({ kind: "idea", subject: "Written while camping", message: "Made up." });
+    p.clock.set(new Date(now).toISOString());
+    await online(p);
+    await vi.waitFor(async () =>
+      expect((await countedOn(camping.id)).day, "the camping report's day").toBe(dayOf(now)),
+    );
+    for (let i = 1; i <= 14; i++) {
+      await p.store.sendReport({ kind: "idea", subject: `Idea ${i} today`, message: "Made up." });
+    }
+    await p.db.waitForPendingWrites();
+    const sixteenth = p.store.sendReport({ kind: "idea", subject: "One too many today", message: "Made up." });
+    await expect(sixteenth, "Bram's 16th report counting today").rejects.toThrow(RateLimitError);
+    await expect(sixteenth, "the refusal").rejects.toThrow(/You can send more from/);
+    expect(p.refused, "what Bram's phone was told the server refused").toEqual([]);
+  },
+);
+
+/** A phone's localStorage, in memory: what one phone keeps between sessions. */
+function memoryStorage() {
+  const items = new Map<string, string>();
+  return {
+    items,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+}
+
+/** One session of Bram's app on a phone whose storage is `outbox`, keeping what it was told was refused. */
+function sessionOn(outbox: ReturnType<typeof memoryStorage>, clock: FakeClock) {
+  const db = device("bram");
+  const refused: RefusedChange[] = [];
+  const store = createFirestoreStore(
+    db,
+    { currentUid: () => uid("bram"), clock, ref, settings: { showSkillText: false, appVersion: "0.1.0-test" } },
+    { onWriteRefused: (_error, change) => refused.push(change), outbox },
+  );
+  return { db, store, refused };
+}
+
+rule(
+  { req: ["NF-3", "SP-1"], m: "M3" },
+  "a report written offline, whose app was closed before signal returned, is sent again on the next start, counted on today",
+  async () => {
+    const { clock } = await setUp();
+    const now = Date.now();
+    const outbox = memoryStorage();
+    // Two days ago, without signal: the app is closed before the report is sent.
+    clock.set(new Date(now - 2 * DAY_MS).toISOString());
+    const before = sessionOn(outbox, clock);
+    await before.store.reports();
+    await before.db.disableNetwork();
+    const report = await before.store.sendReport({
+      kind: "idea",
+      subject: "Written while camping",
+      message: "Made up.",
+    });
+    await before.db.terminate();
+    expect(outbox.items.size, "reports waiting on Bram's phone after it closed").toBe(1);
+
+    // Today, with signal: the app opens again.
+    clock.set(new Date(now).toISOString());
+    const after = sessionOn(outbox, clock);
+    await after.store.resendWaitingReports();
+    await vi.waitFor(async () =>
+      expect(await countedOn(report.id), "the day Bram's report counts on, and that day's count").toEqual({
+        day: dayOf(now),
+        count: 1,
+      }),
+    );
+    await vi.waitFor(() => expect(outbox.items.size, "reports waiting once the server has it").toBe(0));
+    expect(after.refused, "what Bram's phone was told was refused").toEqual([]);
+  },
+);
+
+rule(
+  { req: ["NF-3", "SP-1"], m: "M3" },
+  "a report the server has leaves the outbox, and the next start doesn't send it again",
+  async () => {
+    const { clock } = await setUp();
+    clock.set(new Date().toISOString());
+    const outbox = memoryStorage();
+    const first = sessionOn(outbox, clock);
+    const report = await first.store.sendReport({ kind: "idea", subject: "Sent with signal", message: "Made up." });
+    await first.db.waitForPendingWrites();
+    await vi.waitFor(() => expect(outbox.items.size, "reports waiting once the server has it").toBe(0));
+
+    // As if the phone hadn't heard back before closing: the report is still in the outbox.
+    outbox.setItem(`awt-inventory.reports-waiting.${uid("bram")}`, JSON.stringify([report]));
+    const next = sessionOn(outbox, clock);
+    await next.store.resendWaitingReports();
+    await vi.waitFor(() => expect(outbox.items.size, "reports waiting after the next start").toBe(0));
+    await next.db.waitForPendingWrites();
+    expect(await countedOn(report.id), "Bram's report's day and that day's count").toEqual({
+      day: report.day,
+      count: 1,
+    });
   },
 );
 
