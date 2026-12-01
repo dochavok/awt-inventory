@@ -3,7 +3,8 @@
 // checks on them. Uses the test copy in tests/fixtures/refdata/, and broken
 // copies made from it inside each test; never the real files, except the
 // RD-6 and RD-8 checks on data/ itself (and RD-8's check that the tests'
-// made-up data isn't taken from data/).
+// made-up data isn't taken from data/), and NF-6's check that firestore.rules
+// has data/'s top level.
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -170,6 +171,19 @@ rule({ req: ["RD-5", "RD-4"], m: "M2" }, "a chart change can never lower the cap
   });
   expect(problemsFor(lowered, released).join("\n"), "problems with the cap lowered to 29").toMatch(/30/);
 });
+
+rule(
+  { req: ["NF-6", "RD-5"], m: "M2" },
+  "the database's top level is the level chart's in data/, so a chart change updates firestore.rules too",
+  () => {
+    const rules = readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8");
+    const found = /function topLevel\(\)\s*\{\s*return (\d+);\s*\}/.exec(rules);
+    expect(found, "firestore.rules' topLevel() function").not.toBeNull();
+    expect(Number(found![1]), "firestore.rules' top level, against data/'s level chart").toBe(
+      levelCap(loadReferenceData(readFiles(DATA))),
+    );
+  },
+);
 
 rule({ req: ["RD-7"], m: "M2" }, "a maintainer note on a skill or tree is valid data", () => {
   const files = edited("skills.yaml", (d) => (d.skills[0].maintainerNote = "Arrow unclear on the sheet (made up)."));

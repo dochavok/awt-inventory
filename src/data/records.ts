@@ -12,7 +12,7 @@ import {
   RateLimitError,
   ValidationError,
 } from "../errors";
-import { localZone, sendMoreFrom, toStoredTime } from "../platform/time";
+import { localZone, sendMoreFrom, toStoredTime, utcDay } from "../platform/time";
 import { checkEquip, computeTotals, fitsSlot, overLimitAlerts, slotState } from "../rules";
 import { addsSlots, entryName as nameOf, titleApplies } from "../rules/grants";
 import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
@@ -237,9 +237,12 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
   // ---------------------------------------------------------------- characters (CH)
 
-  async function uniqueName(name: string, except?: Id): Promise<void> {
+  /** `characters`: the user's characters, if already read. */
+  async function uniqueName(name: string, except?: Id, characters?: Character[]): Promise<void> {
     const key = check.characterNameKey(name);
-    const clash = (await myCharacters()).find((c) => c.id !== except && check.characterNameKey(c.name) === key);
+    const clash = (characters ?? (await myCharacters())).find(
+      (c) => c.id !== except && check.characterNameKey(c.name) === key,
+    );
     if (clash) throw new ValidationError("name", `You already have a character called ${clash.name}.`);
   }
 
@@ -585,7 +588,15 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       };
       const notes = check.optionalText("notes", input.notes, check.LIMITS.notes);
       if (notes !== undefined) character.notes = notes;
-      await uniqueName(name);
+      // NF-6: retired characters count too.
+      const characters = await myCharacters();
+      if (characters.length >= check.LIMITS.charactersPerAccount) {
+        throw new ValidationError(
+          "characters",
+          `An account can have at most ${check.LIMITS.charactersPerAccount} characters, retired ones included.`,
+        );
+      }
+      await uniqueName(name, undefined, characters);
       await write([{ op: "set-character", value: character }]);
       return character;
     },
@@ -1233,7 +1244,14 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const message = check.requiredText("message", input.message, check.LIMITS.reportMessage);
       if (input.characterId !== undefined) await ownCharacter(input.characterId);
       const sentAt = now();
-      const today = (await backend.reports()).filter((r) => r.sentAt.slice(0, 10) === sentAt.slice(0, 10));
+      // Each by the day it counts on, as the database does: one written days ago counts on the day it arrived.
+      const day = utcDay(Date.parse(sentAt));
+      const countedOn = (r: Report) => {
+        // A report stored without a time it can read counts as today's, the stricter choice.
+        const written = Date.parse(r.sentAt);
+        return r.day ?? (Number.isNaN(written) ? day : utcDay(written));
+      };
+      const today = (await backend.reports()).filter((r) => countedOn(r) === day);
       if (today.length >= REPORTS_PER_DAY) {
         throw new RateLimitError(
           REPORTS_PER_DAY,
@@ -1249,6 +1267,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         message,
         characterId: input.characterId,
         sentAt,
+        // SP-1: counted on the day it's written; Firestore's store sends it again on another day if
+        // the server says so (written over a day before, or a clock that's ahead).
+        day,
         appVersion: settings.appVersion,
         delivery: "pending",
       });

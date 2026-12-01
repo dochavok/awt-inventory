@@ -51,6 +51,45 @@ service cloud.firestore {
       return !(field in data) || data[field] is int;
     }
 
+    // NF-6: an optional whole number from `min` to `max`, as the app checks it (src/data/validate.ts).
+    function wholeNumberIn(data, field, min, max) {
+      return !(field in data) || (data[field] is int && data[field] >= min && data[field] <= max);
+    }
+
+    // NF-6: an optional field holding one of `values`.
+    function oneOf(data, field, values) {
+      return !(field in data) || data[field] in values;
+    }
+
+    function flag(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    // NF-6: the level chart's top level (data/level-chart.yaml). A test checks it's data/'s
+    // (tests/refdata), so a chart change updates it here in the same pull request.
+    function topLevel() {
+      return 75;
+    }
+
+    // The app's own lists and limit, which the rules can't import: a test checks they match
+    // (tests/access/privacy.test.ts). CLASS_NAMES, CATEGORIES and HOW_GAINED_NAMES in
+    // src/rules/types.ts; REPORTS_PER_DAY in src/data/types.ts (SP-1).
+    function classNames() {
+      return ['Warrior', 'Mage', 'Rogue'];
+    }
+
+    function categories() {
+      return ['weapons', 'armor', 'skills', 'allies', 'consumables', 'items', 'components'];
+    }
+
+    function howGainedNames() {
+      return ['starting', 'level-up', 'quest', 'trained-old-system', 'other'];
+    }
+
+    function reportsPerDay() {
+      return 15;
+    }
+
     function shortList(data, field) {
       return !(field in data) || (data[field] is list && data[field].size() <= 50);
     }
@@ -128,24 +167,33 @@ service cloud.firestore {
       let data = request.resource.data;
       return data.keys().hasOnly(['name', 'className', 'level', 'notes', 'retired', 'manualGrants', 'edited'])
         && edits(data)
-        && text(data, 'name', 100) && text(data, 'className', 20) && wholeNumber(data, 'level')
-        && text(data, 'notes', 10000) && (!('retired' in data) || data.retired is bool)
+        && text(data, 'name', 100) && oneOf(data, 'className', classNames())
+        && wholeNumberIn(data, 'level', 1, topLevel())
+        && text(data, 'notes', 10000) && flag(data, 'retired')
         && shortList(data, 'manualGrants');
     }
 
     // EQ-4: `slot` is where the entry is equipped, one place at most. Grants: at most 50
-    // (LIMITS.grantsPerSource), the same for titles.
+    // (LIMITS.grantsPerSource), the same for titles. NF-6: types and ranges as the app's
+    // (src/data/validate.ts itemEntry); a quantity may go down to -9,999, since two phones'
+    // uses can take it below 0 (NF-3). Rarities, slot kinds and skills are reference data,
+    // which the rules can't read: those are checked as text only.
     function validEntry() {
       let data = request.resource.data;
       return data.keys().hasOnly(['category', 'name', 'quantity', 'description', 'notes', 'itemFamily', 'grants',
           'rarity', 'hands', 'range', 'weaponGroup', 'slotKind', 'arcane', 'allyType', 'hearts',
           'active', 'tier', 'skillId', 'howGained', 'levelGained', 'slot', 'edited']) && edits(data)
         && text(data, 'slot', 100)
-        && text(data, 'category', 20) && text(data, 'name', 100) && wholeNumber(data, 'quantity')
+        && oneOf(data, 'category', categories())
+        && text(data, 'name', 100) && wholeNumberIn(data, 'quantity', -9999, 9999)
         && text(data, 'description', 10000) && text(data, 'notes', 10000) && text(data, 'itemFamily', 100)
-        && text(data, 'rarity', 100) && text(data, 'range', 20) && text(data, 'weaponGroup', 100)
+        && text(data, 'rarity', 100) && oneOf(data, 'range', ['melee', 'ranged']) && text(data, 'weaponGroup', 100)
+        && oneOf(data, 'hands', [1, 2]) && flag(data, 'arcane') && flag(data, 'active')
+        && wholeNumberIn(data, 'hearts', 0, 999)
         && text(data, 'slotKind', 100) && text(data, 'allyType', 100) && text(data, 'tier', 100)
-        && text(data, 'skillId', 100) && text(data, 'howGained', 40) && shortList(data, 'grants');
+        && text(data, 'skillId', 100)
+        && oneOf(data, 'howGained', howGainedNames())
+        && wholeNumberIn(data, 'levelGained', 1, topLevel()) && shortList(data, 'grants');
     }
 
     function validSnapshot(data) {
@@ -170,15 +218,46 @@ service cloud.firestore {
 
     function validReport() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['number', 'kind', 'subject', 'message', 'characterId', 'sentAt', 'appVersion',
-          'delivery'])
+      return data.keys().hasOnly(['number', 'kind', 'subject', 'message', 'characterId', 'sentAt', 'day',
+          'appVersion', 'delivery'])
         && data.kind in ['missing-skill', 'bug', 'idea', 'account-problem']
         && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 200
         && data.message is string && data.message.size() > 0 && data.message.size() <= 10000
         // SP-1: the report number's range is the app's (src/data/validate.ts LIMITS).
         && data.number is int && data.number >= 10000000 && data.number <= 99999999
-        && text(data, 'characterId', 100) && text(data, 'sentAt', 40)
-        && text(data, 'appVersion', 40) && (!('delivery' in data) || data.delivery == 'pending');
+        && text(data, 'characterId', 100)
+        && text(data, 'appVersion', 40) && (!('delivery' in data) || data.delivery == 'pending')
+        && isoTime(data.get('sentAt', null))
+        && data.get('day', null) is string && data.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && isDay(data.day, countedDay(data.sentAt));
+    }
+
+    // SP-1: a time as the app writes it (JavaScript's toISOString), e.g. 2026-11-30T15:00:00.000Z.
+    function isoTime(value) {
+      return value is string && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z');
+    }
+
+    function timeOf(iso) {
+      let parts = iso.split('T');
+      let date = parts[0].split('-');
+      let time = parts[1].split(':');
+      return timestamp.date(int(date[0]), int(date[1]), int(date[2]))
+        + duration.time(int(time[0]), int(time[1]), int(time[2].split('[.]')[0]), 0);
+    }
+
+    // SP-1: the UTC day a report counts on: the day it was written, or the day it reaches the
+    // server if it was written more than a day before or is dated more than 5 minutes ahead (a
+    // phone whose clock is ahead). The server counts the same way (src/server/reports.ts reportDay).
+    function countedDay(sentAt) {
+      let written = timeOf(sentAt);
+      let age = request.time.toMillis() - written.toMillis();
+      return age <= 86400000 && age >= -300000 ? written : request.time;
+    }
+
+    // Whether `day` (YYYY-MM-DD) is the UTC day of `time`.
+    function isDay(day, time) {
+      let parts = day.split('-');
+      return time.year() == int(parts[0]) && time.month() == int(parts[1]) && time.day() == int(parts[2]);
     }
 
     match /users/{uid} {
@@ -211,7 +290,39 @@ service cloud.firestore {
       match /reports/{reportId} {
         allow read, delete: if isOwner(uid);
         // SP-1: the ID is the database's own, 20 letters and digits, as the app makes it.
-        allow create: if canStore(uid) && reportId.matches('[A-Za-z0-9]{20}') && validReport();
+        allow create: if canStore(uid) && reportId.matches('[A-Za-z0-9]{20}') && validReport()
+          && countedWith(reportId, request.resource.data.day);
+      }
+
+      // SP-1: how many of the user's reports count on each UTC day, and the last one. The app
+      // writes it with each report, its count up by one (added on the server, so two phones'
+      // reports add up, NF-3), and no report over REPORTS_PER_DAY (src/data/types.ts) goes in.
+      function reportDay(day) {
+        return /databases/$(database)/documents/users/$(uid)/reportDays/$(day);
+      }
+
+      function countedWith(reportId, day) {
+        let counter = reportDay(day);
+        return existsAfter(counter) && getAfter(counter).data.last == reportId
+          && getAfter(counter).data.count == (exists(counter) ? get(counter).data.count : 0) + 1;
+      }
+
+      // A count changes only with a new report on its day, whose rule (countedWith) checks it went
+      // up by one.
+      function validReportDay(day) {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['count', 'last'])
+          && data.count is int && data.count <= reportsPerDay()
+          && data.last is string && data.last.matches('[A-Za-z0-9]{20}')
+          && !exists(/databases/$(database)/documents/users/$(uid)/reports/$(data.last))
+          && getAfter(/databases/$(database)/documents/users/$(uid)/reports/$(data.last)).data.day == day;
+      }
+
+      match /reportDays/{day} {
+        allow read: if isOwner(uid);
+        allow create, update: if canStore(uid) && validReportDay(day);
+        // AC-5: removed with the account only: its profile is gone, in the same write or before.
+        allow delete: if isOwner(uid) && !existsAfter(/databases/$(database)/documents/users/$(uid));
       }
 
       // NF-3, CH-1: which character has a name, ignoring case. The app writes a

@@ -263,6 +263,11 @@ export interface Report extends NewReport {
   number: number;
   uid: string;
   sentAt: string;
+  /**
+   * The UTC day (YYYY-MM-DD) the report counts on (SP-1): the day it was written, or the day it
+   * reached the server if it was written more than a day before. Absent on reports from before 0.10.7.
+   */
+  day?: string;
   appVersion: string;
   /** "pending" until the issue (SP-2) or email (SP-3) is created. */
   /** "not-sent": over the sender's daily limit when it reached the server (SP-1). */

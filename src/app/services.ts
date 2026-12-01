@@ -121,6 +121,8 @@ export function createServices(): Services {
         reportError(error);
         for (const listener of refusedListeners) listener(change);
       },
+      // SP-1: reports stay here until the server has them, so one is sent again after the app is reopened.
+      outbox: window.localStorage,
     },
   );
   // NF-12: the signed-in user's name and email, so an error report can leave them
@@ -159,13 +161,22 @@ export function createServices(): Services {
     },
     loadWholeAccount() {
       const uid = firebaseAuth.currentUser?.uid;
+      // With signal: reports waiting from before go again (SP-1), even when the account was read
+      // a moment ago. Not awaited: it waits for Firestore's saved writes.
+      const resend = () =>
+        void store.resendWaitingReports().catch((error: unknown) => console.warn("Couldn't resend reports", error));
+      if (!uid) return Promise.resolve();
       // Every document read is billed (NF-5): signal coming and going on a patchy connection
       // doesn't read everything again each time, and a read already under way is shared.
-      if (!uid || (lastLoad?.uid === uid && Date.now() - lastLoad.at < RELOAD_MS)) return Promise.resolve();
+      if (lastLoad?.uid === uid && Date.now() - lastLoad.at < RELOAD_MS) {
+        resend();
+        return Promise.resolve();
+      }
       if (loading?.uid === uid) return loading.done;
       const done = loadWholeAccount(firestore, uid)
         .then(() => {
           lastLoad = { uid, at: Date.now() };
+          resend();
         })
         .finally(() => {
           if (loading?.done === done) loading = undefined;

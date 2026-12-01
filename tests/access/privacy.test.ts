@@ -8,6 +8,7 @@
 //   users/{uid}/characters/{characterId}/history/{recordId}
 //   users/{uid}/titles/{titleId}
 //   users/{uid}/reports/{reportId}                reports to the maintainer (SP-1)
+//   users/{uid}/reportDays/{YYYY-MM-DD}           how many reports count on each day (SP-1)
 //   listings/{listingId}                          entries offered for trade: only
 //                                                 the fields section 3.2 allows
 //   invites/{email}                               the allow list (NF-13)
@@ -16,8 +17,14 @@
 
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import { LIMITS } from "../../src/data/validate";
+import { levelCap, loadReferenceData } from "../../src/refdata";
+import { REPORTS_PER_DAY } from "../../src/data/types";
+import { CATEGORIES, CLASS_NAMES, HOW_GAINED_NAMES } from "../../src/rules/types";
 import { rule } from "../support/rule";
 import {
   expectAllowed,
@@ -178,11 +185,41 @@ function reportId(label: string): string {
   return label.replace(/[^A-Za-z0-9]/g, "").padEnd(20, "0");
 }
 
+/**
+ * Sends a report into `owner`'s account as the app does (SP-1): dated now, in one write with
+ * its day's counter, which goes up by one and names it.
+ */
+function sendReport(
+  db: ReturnType<ReturnType<typeof signedIn>["firestore"]>,
+  owner: string,
+  id: string,
+  report: Record<string, unknown>,
+  /** To send it otherwise: the count's fields (null: no count) and its day. */
+  counted: { counter?: Record<string, unknown> | null; day?: string } = {},
+): Promise<void> {
+  const sentAt = new Date().toISOString();
+  const fields = { sentAt, day: sentAt.slice(0, 10), ...report };
+  const counter = counted.counter === undefined ? upByOne(id) : counted.counter;
+  const batch = db.batch().set(db.doc(`users/${owner}/reports/${id}`), fields);
+  if (counter) {
+    batch.set(db.doc(`users/${owner}/reportDays/${counted.day ?? String(fields.day)}`), counter, { merge: true });
+  }
+  return batch.commit();
+}
+
+/** A day's count, up by one and naming report `id` (SP-1). */
+function upByOne(id: string) {
+  return { count: firebase.firestore.FieldValue.increment(1), last: id };
+}
+
 rule({ req: ["SP-1", "TF-11"], m: "M3" }, "Bram can send and read his own reports; Cass can't read them", async () => {
   await seedAldric();
   const path = `users/${bram()}/reports/${reportId("r1")}`;
   const report = { number: 12345678, kind: "bug", subject: "Totals", message: "The CM looked wrong." };
-  await expectAllowed(signedIn("bram").firestore().doc(path).set(report), "Bram sending a report");
+  await expectAllowed(
+    sendReport(signedIn("bram").firestore(), bram(), reportId("r1"), report),
+    "Bram sending a report",
+  );
   await expectAllowed(signedIn("bram").firestore().doc(path).get(), "Bram reading his report");
   await expectRefused(signedIn("cass").firestore().doc(path).get(), "Cass reading Bram's report");
   await expectRefused(signedOut().firestore().doc(path).get(), "a signed-out visitor reading Bram's report");
@@ -346,7 +383,7 @@ rule(
       hearts: LIMITS.hearts,
       active: true,
       tier: "T".repeat(LIMITS.shortText),
-      howGained: "found",
+      howGained: "trained-old-system",
       levelGained: 25,
       grants: Array.from({ length: LIMITS.grantsPerSource }, (_, i) => ({ id: `g${i}`, kind: "cm", amount: 1 })),
       slot: "S".repeat(LIMITS.shortText),
@@ -581,7 +618,7 @@ rule(
       ["Cass", signedIn("cass").firestore()],
       ["a signed-out visitor", signedOut().firestore()],
     ] as const) {
-      await expectRefused(db.doc(`${reports}/${r2}`).set(report), `${who} sending a report in Bram's name`);
+      await expectRefused(sendReport(db, bram(), r2!, report), `${who} sending a report in Bram's name`);
       await expectRefused(db.doc(`${reports}/${r1}`).update({ message: "Changed." }), `${who} changing Bram's report`);
       await expectRefused(db.doc(`${reports}/${r1}`).delete(), `${who} deleting Bram's report`);
     }
@@ -594,7 +631,7 @@ rule(
       mine.doc(`${reports}/${r1}`).update({ message: "A new message after sending." }),
       "Bram changing his report's message after sending it",
     );
-    await expectAllowed(mine.doc(`${reports}/${r3}`).set(report), "Bram sending another report");
+    await expectAllowed(sendReport(mine, bram(), r3!, report), "Bram sending another report");
   },
 );
 
@@ -613,10 +650,10 @@ rule(
       ["an email address", "bram@example.test000"],
       ["a space", "Report number 123456"],
     ] as const) {
-      await expectRefused(mine.doc(`users/${bram()}/reports/${id}`).set(report), `Bram sending a report with ${what}`);
+      await expectRefused(sendReport(mine, bram(), id, report), `Bram sending a report with ${what}`);
     }
     await expectAllowed(
-      mine.doc(`users/${bram()}/reports/aB3dE5gH7jK9mN1pQ3sT`).set(report),
+      sendReport(mine, bram(), "aB3dE5gH7jK9mN1pQ3sT", report),
       "Bram sending a report with 20 letters and digits",
     );
   },
@@ -638,17 +675,184 @@ rule(
       ["one above the range", { ...report, number: 100_000_000 }],
     ];
     for (const [n, [what, data]] of refused.entries()) {
-      await expectRefused(
-        mine.doc(`users/${bram()}/reports/${reportId(`bad${n}`)}`).set(data),
-        `Bram sending a report with ${what}`,
-      );
+      await expectRefused(sendReport(mine, bram(), reportId(`bad${n}`), data), `Bram sending a report with ${what}`);
     }
     for (const number of [10_000_000, 99_999_999]) {
       await expectAllowed(
-        mine.doc(`users/${bram()}/reports/${reportId(`ok${number}`)}`).set({ ...report, number }),
+        sendReport(mine, bram(), reportId(`ok${number}`), { ...report, number }),
         `Bram sending report number ${number}`,
       );
     }
+  },
+);
+
+// ---------------------------------------------------------------- reports a day (SP-1)
+//   users/{uid}/reportDays/{YYYY-MM-DD}   { count, last }: how many reports count on that UTC day, and the
+//                                         last one; written with each report, in the same write
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** A plain report's fields. */
+const aReport = { number: 12345678, kind: "bug", subject: "Totals", message: "The CM looked wrong." };
+
+/**
+ * Bram's report `id`, dated `sentAt` and counting on `day`, written with `counter` (the counter's
+ * fields; undefined: no counter) on the counter document for `counterDay`.
+ */
+function reportWith(
+  id: string,
+  options: { sentAt: string; day: string; counterDay?: string; counter?: Record<string, unknown> | undefined },
+): Promise<void> {
+  const { sentAt, day, counterDay, counter } = options;
+  return sendReport(
+    signedIn("bram").firestore(),
+    bram(),
+    id,
+    { ...aReport, sentAt, day },
+    {
+      counter: counter ?? null,
+      day: counterDay,
+    },
+  );
+}
+
+rule(
+  { req: ["SP-1", "TF-11"], m: "M3" },
+  "the database takes 15 of Bram's reports a day and refuses the 16th; Cass's own reports aren't affected",
+  async () => {
+    await seedAldric();
+    await seed({ [`users/${uid("cass")}`]: { displayName: "Cassia" } });
+    const mine = signedIn("bram").firestore();
+    for (let i = 1; i <= 15; i++) {
+      await expectAllowed(sendReport(mine, bram(), reportId(`day${i}x`), aReport), `Bram's report ${i} of the day`);
+    }
+    await expectRefused(sendReport(mine, bram(), reportId("day16x"), aReport), "Bram's 16th report of the day");
+    const today = dayOf(Date.now());
+    const counter = await mine.doc(`users/${bram()}/reportDays/${today}`).get();
+    expect(counter.get("count"), "Bram's count for today").toBe(15);
+    expect(
+      (await mine.doc(`users/${bram()}/reports/${reportId("day16x")}`).get()).exists,
+      "Bram's 16th report stored",
+    ).toBe(false);
+
+    const cass = signedIn("cass").firestore();
+    await expectAllowed(sendReport(cass, uid("cass"), reportId("cass1"), aReport), "Cass's first report of the day");
+    await expectRefused(cass.doc(`users/${bram()}/reportDays/${today}`).get(), "Cass reading Bram's count for today");
+    await expectRefused(
+      cass.doc(`users/${bram()}/reportDays/${today}`).set({ count: 1, last: reportId("cass1") }),
+      "Cass resetting Bram's count for today",
+    );
+  },
+);
+
+rule(
+  { req: ["SP-1", "TF-11"], m: "M3" },
+  "a report goes in only with its day's count going up by exactly one and naming it, in the same write",
+  async () => {
+    await seedAldric();
+    const sentAt = new Date().toISOString();
+    const day = sentAt.slice(0, 10);
+    await expectAllowed(
+      reportWith(reportId("first"), { sentAt, day, counter: upByOne(reportId("first")) }),
+      "Bram's first report",
+    );
+    const cases: [string, Record<string, unknown> | undefined][] = [
+      ["no count", undefined],
+      ["the count up by two", { count: firebase.firestore.FieldValue.increment(2), last: reportId("bad1") }],
+      ["the count as it was", { count: 1, last: reportId("bad2") }],
+      ["the count naming another report", upByOne(reportId("first"))],
+      ["the count as text", { count: "2", last: reportId("bad4") }],
+      ["the count with another field", { ...upByOne(reportId("bad5")), note: "extra" }],
+    ];
+    for (const [n, [what, counter]] of cases.entries()) {
+      await expectRefused(reportWith(reportId(`bad${n}`), { sentAt, day, counter }), `Bram's report with ${what}`);
+    }
+    const mine = signedIn("bram").firestore();
+    await expectRefused(
+      mine.doc(`users/${bram()}/reportDays/${day}`).set(upByOne(reportId("first")), { merge: true }),
+      "Bram's count going up with no report",
+    );
+    expect((await mine.doc(`users/${bram()}/reportDays/${day}`).get()).get("count"), "Bram's count for today").toBe(1);
+    await expectAllowed(
+      reportWith(reportId("second"), { sentAt, day, counter: upByOne(reportId("second")) }),
+      "Bram's second report",
+    );
+  },
+);
+
+rule(
+  { req: ["SP-1", "NF-3", "TF-11"], m: "M3" },
+  "a report counts on the day it was written, or on the day it arrives if it was written over a day before or dated ahead",
+  async () => {
+    await seedAldric();
+    const now = Date.now();
+    const today = dayOf(now);
+    const yesterday = dayOf(now - DAY_MS);
+    const tomorrow = dayOf(now + DAY_MS);
+    // One second before today began (UTC): written before midnight, arriving after it, within a day.
+    const lastNight = new Date(Date.parse(`${today}T00:00:00.000Z`) - 1000).toISOString();
+    const cases: [string, string, string, "allowed" | "refused"][] = [
+      ["written now, counted yesterday", new Date(now).toISOString(), yesterday, "refused"],
+      ["written now, counted tomorrow", new Date(now).toISOString(), tomorrow, "refused"],
+      ["written now, counted today", new Date(now).toISOString(), today, "allowed"],
+      ["written before midnight, counted the day it arrives", lastNight, today, "refused"],
+      ["written before midnight, counted the day it was written", lastNight, yesterday, "allowed"],
+      [
+        "written two days ago, counted that day",
+        new Date(now - 2 * DAY_MS).toISOString(),
+        dayOf(now - 2 * DAY_MS),
+        "refused",
+      ],
+      ["written two days ago, counted the day it arrives", new Date(now - 2 * DAY_MS).toISOString(), today, "allowed"],
+      ["dated a day ahead, counted that day", new Date(now + DAY_MS).toISOString(), tomorrow, "refused"],
+      ["dated a day ahead, counted the day it arrives", new Date(now + DAY_MS).toISOString(), today, "allowed"],
+      [
+        "dated two minutes ahead, counted that day",
+        new Date(now + 120_000).toISOString(),
+        dayOf(now + 120_000),
+        "allowed",
+      ],
+    ];
+    for (const [n, [what, sentAt, day, expected]] of cases.entries()) {
+      const id = reportId(`when${n}`);
+      const attempt = reportWith(id, { sentAt, day, counter: upByOne(id) });
+      if (expected === "allowed") await expectAllowed(attempt, `Bram's report ${what}`);
+      else await expectRefused(attempt, `Bram's report ${what}`);
+    }
+    const bad: [string, { sentAt: string; day: string; counterDay?: string }][] = [
+      ["its day not its count's", { sentAt: new Date(now).toISOString(), day: today, counterDay: yesterday }],
+      ["no time it was written", { sentAt: "", day: today }],
+      ["a time that isn't one", { sentAt: "yesterday evening", day: today }],
+      ["a day that isn't one", { sentAt: new Date(now).toISOString(), day: "someday" }],
+    ];
+    for (const [n, [what, options]] of bad.entries()) {
+      const id = reportId(`odd${n}`);
+      await expectRefused(reportWith(id, { ...options, counter: upByOne(id) }), `Bram's report with ${what}`);
+    }
+  },
+);
+
+rule(
+  { req: ["SP-1", "AC-5", "TF-11"], m: "M3" },
+  "Bram's day counts can be removed only with his account, and never by anyone else",
+  async () => {
+    await seedAldric();
+    const counter = `users/${bram()}/reportDays/${dayOf(Date.now())}`;
+    await seed({ [counter]: { count: 15, last: reportId("r15") } });
+    await expectRefused(signedIn("cass").firestore().doc(counter).delete(), "Cass removing Bram's count");
+    await expectRefused(signedOut().firestore().doc(counter).delete(), "a signed-out visitor removing Bram's count");
+    const mine = signedIn("bram").firestore();
+    await expectAllowed(mine.doc(counter).get(), "Bram reading his count");
+    await expectRefused(mine.doc(counter).delete(), "Bram removing his count, keeping his account");
+    await expectAllowed(
+      mine
+        .batch()
+        .delete(mine.doc(`users/${bram()}`))
+        .delete(mine.doc(counter))
+        .commit(),
+      "Bram removing his count with his account",
+    );
   },
 );
 
@@ -779,11 +983,122 @@ rule(
     );
     const report = { number: 12345678, kind: "bug", subject: "Totals", message: "The CM looked wrong." };
     await atTheLimit("a report subject", LIMITS.reportSubject, (subject, n) =>
-      mine.doc(`users/${bram()}/reports/${reportId(`subject${n}`)}`).set({ ...report, subject }),
+      sendReport(mine, bram(), reportId(`subject${n}`), { ...report, subject }),
     );
     await atTheLimit("a report message", LIMITS.reportMessage, (message, n) =>
-      mine.doc(`users/${bram()}/reports/${reportId(`message${n}`)}`).set({ ...report, message }),
+      sendReport(mine, bram(), reportId(`message${n}`), { ...report, message }),
     );
+  },
+);
+
+/** The level chart's top level, read from data/ (TF-13): firestore.rules has the same (NF-6). */
+function topLevel(): number {
+  const dir = fileURLToPath(new URL("../../data/", import.meta.url));
+  const files = Object.fromEntries(
+    readdirSync(dir)
+      .filter((f) => f.endsWith(".yaml"))
+      .map((f) => [f, readFileSync(join(dir, f), "utf8")]),
+  );
+  return levelCap(loadReferenceData(files));
+}
+
+/** Each value refused, then each allowed, as a field of a document `write` makes. */
+async function onlyAllows(
+  what: string,
+  field: string,
+  refused: unknown[],
+  allowed: unknown[],
+  write: (data: Record<string, unknown>, attempt: string) => Promise<unknown>,
+) {
+  for (const [n, value] of refused.entries()) {
+    await expectRefused(
+      write({ [field]: value }, `${field}-bad${n}`),
+      `${what} with ${field} ${JSON.stringify(value)}`,
+    );
+  }
+  for (const [n, value] of allowed.entries()) {
+    await expectAllowed(write({ [field]: value }, `${field}-ok${n}`), `${what} with ${field} ${JSON.stringify(value)}`);
+  }
+}
+
+rule(
+  { req: ["NF-6", "NF-3", "TF-11"], m: "M3" },
+  "the database refuses an entry's field of the wrong type or out of the app's range",
+  async () => {
+    await seedAldric();
+    const mine = signedIn("bram").firestore();
+    const entries = `${character()}/entries`;
+    const entry = { category: "allies", name: "Made-up Hound", quantity: 1 };
+    const add = (data: Record<string, unknown>, id: string) => mine.doc(`${entries}/${id}`).set({ ...entry, ...data });
+    const top = topLevel();
+    await onlyAllows("an entry", "hearts", ["lots", -1, 1000, 1.5, [1]], [0, 999], add);
+    await onlyAllows("an entry", "arcane", ["yes", 1, { a: 1 }], [true, false], add);
+    await onlyAllows("an entry", "active", ["yes", 0], [true, false], add);
+    await onlyAllows("an entry", "hands", [0, 3, "1", [1, 2], 1.5], [1, 2], add);
+    await onlyAllows("an entry", "levelGained", [0, top + 1, "x", 2.5], [1, top], add);
+    // NF-3: two phones each using the last one take a quantity below 0.
+    await onlyAllows(
+      "an entry",
+      "quantity",
+      [-10_000, 10_000, 1.5, "1", -9_007_199_254_740_991],
+      [-9_999, 0, 9_999],
+      add,
+    );
+    await onlyAllows("an entry", "category", ["potions", "", 3], ["weapons", "skills", "components"], add);
+    await onlyAllows("an entry", "range", ["far", 1], ["melee", "ranged"], add);
+    await onlyAllows("an entry", "howGained", ["stolen", 1], ["starting", "quest", "trained-old-system"], add);
+
+    const sword = `${entries}/aldric-sword`;
+    await expectRefused(mine.doc(sword).update({ hearts: "lots" }), "Bram changing Duskfang's hearts to text");
+    await expectRefused(
+      mine.doc(sword).update({ quantity: firebase.firestore.FieldValue.increment(-10_001) }),
+      "Bram taking Duskfang's quantity from 1 to -10,000",
+    );
+    await expectAllowed(mine.doc(sword).update({ hands: 2 }), "Bram making Duskfang two-handed");
+    await expectRefused(
+      signedIn("cass").firestore().doc(`${entries}/cass-hound`).set(entry),
+      "Cass adding a valid entry to Aldric",
+    );
+  },
+);
+
+rule(
+  { req: ["NF-6", "TF-11"], m: "M2" },
+  "the database refuses a character's level or class of the wrong type or out of the app's range",
+  async () => {
+    await seedAldric();
+    const mine = signedIn("bram").firestore();
+    const hero = { name: "Made-up Hero", className: "Rogue", level: 3 };
+    const characters = `users/${bram()}/characters`;
+    const add = (data: Record<string, unknown>, id: string) =>
+      mine.doc(`${characters}/${id}`).set({ ...hero, ...data });
+    const top = topLevel();
+    await onlyAllows("a character", "level", [0, top + 1, -9_007_199_254_740_991, "x", 2.5], [1, top], add);
+    await onlyAllows("a character", "className", ["Bard", "warrior", 1], ["Warrior", "Mage", "Rogue"], add);
+    await expectRefused(mine.doc(character()).update({ level: top + 1 }), "Bram raising Aldric past the top level");
+    await expectAllowed(mine.doc(character()).update({ level: top }), "Bram raising Aldric to the top level");
+    await expectRefused(
+      signedIn("cass").firestore().doc(`${characters}/cass-hero`).set(hero),
+      "Cass adding a valid character to Bram's account",
+    );
+  },
+);
+
+rule(
+  { req: ["NF-6", "SP-1"], m: "M3" },
+  "the rules' lists of classes, categories and ways a skill is gained, and their reports a day, are the app's",
+  () => {
+    const rules = readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8");
+    /** What one of the rules' functions returns, read as JSON. */
+    const returned = (name: string): unknown => {
+      const found = new RegExp(`function ${name}\\(\\)\\s*\\{\\s*return ([^;]+);\\s*\\}`).exec(rules);
+      expect(found, `firestore.rules' ${name}() function`).not.toBeNull();
+      return JSON.parse(found![1]!.replace(/'/g, '"'));
+    };
+    expect(returned("classNames"), "the rules' classes").toEqual([...CLASS_NAMES]);
+    expect(returned("categories"), "the rules' categories").toEqual([...CATEGORIES]);
+    expect(returned("howGainedNames"), "the rules' ways a skill is gained").toEqual(Object.keys(HOW_GAINED_NAMES));
+    expect(returned("reportsPerDay"), "the rules' reports a day").toBe(REPORTS_PER_DAY);
   },
 );
 

@@ -40,6 +40,13 @@ export function sendMoreFrom(nowIso: string, timeZone: string, locale = "en-US")
   return localDay(reset.toISOString(), timeZone) === localDay(nowIso, timeZone) ? time : `${time} tomorrow`;
 }
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A moment's UTC day, YYYY-MM-DD, as SP-1 counts reports by it. */
+export function utcDay(time: Date | number): string {
+  return new Date(time).toISOString().slice(0, 10);
+}
+
 /** A moment as stored: ISO 8601 in UTC. */
 export function toStoredTime(date: Date): string {
   if (Number.isNaN(date.getTime())) throw new ValidationError("date", "That isn't a valid date and time.");

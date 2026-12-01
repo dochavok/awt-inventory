@@ -6,6 +6,7 @@
 //   users/{uid}/characters/{characterId}/entries/{entryId}
 //   users/{uid}/characters/{characterId}/history/{recordId}
 //   users/{uid}/reports/{reportId}
+//   users/{uid}/reportDays/{YYYY-MM-DD}           how many reports count on that UTC day (SP-1)
 //   users/{uid}/characterNames/name-{name}        which character has a name (NF-3, CH-1)
 // firestore.rules enforces who may read and change what (PV-1, NF-13).
 //
@@ -32,6 +33,7 @@ import {
   onSnapshot,
   query,
   setDoc,
+  waitForPendingWrites,
   where,
   writeBatch,
   type DocumentData,
@@ -47,6 +49,7 @@ import { createRecordsStore } from "./records";
 import { requireUid, type InventoryStore, type StoreContext } from "./store";
 import { LIMITS, characterNameKey } from "./validate";
 import type { HistoryRecord, Report } from "./types";
+import { DAY_MS, utcDay } from "../platform/time";
 
 /** Firestore's limit on writes in one batch. */
 const BATCH_LIMIT = 500;
@@ -80,6 +83,22 @@ export interface FirestoreStoreOptions {
    * is undone on the phone; the app tells the user.
    */
   onWriteRefused?: (error: unknown, change: RefusedChange) => void;
+  /**
+   * Where the phone keeps the reports it wrote until the server has them (SP-1): the browser's
+   * localStorage in the app. Without one, a report refused after the app was closed isn't sent again.
+   */
+  outbox?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+}
+
+/** The Firestore store, which can also send again the reports it wrote that never reached the server. */
+export interface FirestoreStore extends InventoryStore {
+  /**
+   * SP-1, NF-3: once the phone has signal and Firestore's saved writes have been answered, sends
+   * again each report in the outbox that the server doesn't have, counted on today (a report
+   * written over a day before is refused on its own day, perhaps after the app was closed).
+   * The user is told only if that's refused too.
+   */
+  resendWaitingReports(): Promise<void>;
 }
 
 function isPermissionDenied(error: unknown): boolean {
@@ -96,6 +115,74 @@ function stored(value: object, omit: string[]): DocumentData {
 function fields(snap: DocumentSnapshot): DocumentData {
   const { edited: _edited, ...data } = snap.data() ?? {};
   return data;
+}
+
+type FieldType = "text" | "number" | "flag" | "list" | "map";
+
+/** The type of each stored field the app reads (NF-6; firestore.rules checks them on write). */
+const CHARACTER_TYPES: Record<string, FieldType> = {
+  name: "text",
+  className: "text",
+  level: "number",
+  notes: "text",
+  retired: "flag",
+  manualGrants: "list",
+};
+const ENTRY_TYPES: Record<string, FieldType> = {
+  category: "text",
+  name: "text",
+  quantity: "number",
+  description: "text",
+  notes: "text",
+  itemFamily: "text",
+  grants: "list",
+  rarity: "text",
+  hands: "number",
+  range: "text",
+  weaponGroup: "text",
+  slotKind: "text",
+  arcane: "flag",
+  allyType: "text",
+  hearts: "number",
+  active: "flag",
+  tier: "text",
+  skillId: "text",
+  howGained: "text",
+  levelGained: "number",
+  slot: "text",
+};
+const TITLE_TYPES: Record<string, FieldType> = {
+  name: "text",
+  description: "text",
+  earned: "text",
+  scope: "map",
+  grants: "list",
+};
+
+function isType(value: unknown, type: FieldType): boolean {
+  switch (type) {
+    case "text":
+      return typeof value === "string";
+    case "number":
+      return typeof value === "number" && Number.isFinite(value);
+    case "flag":
+      return typeof value === "boolean";
+    case "list":
+      return Array.isArray(value);
+    case "map":
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+}
+
+/**
+ * NF-6: a record's fields, with any whose stored value is of the wrong type left out, so a record
+ * stored before the rules checked types (or another way) reads as if the field were missing, and
+ * can't break a screen, the totals or an export.
+ */
+function typed(data: DocumentData, types: Record<string, FieldType>): DocumentData {
+  return Object.fromEntries(
+    Object.entries(data).filter(([key, value]) => !(key in types) || isType(value, types[key]!)),
+  );
 }
 
 /** The character an entry or history record's ID belongs to. */
@@ -122,7 +209,7 @@ export function createFirestoreStore(
   firestore: unknown,
   context: StoreContext,
   options: FirestoreStoreOptions = {},
-): InventoryStore {
+): FirestoreStore {
   const db = firestore as Firestore;
   const uid = () => requireUid(context);
   const user = (): DocumentReference => accountRefs(db, uid()).user;
@@ -159,10 +246,15 @@ export function createFirestoreStore(
     return snap.exists() ? snap : undefined;
   }
 
-  const toCharacter = (snap: DocumentSnapshot) => ({ ...fields(snap), id: snap.id }) as Character;
+  const toCharacter = (snap: DocumentSnapshot) =>
+    ({ ...typed(fields(snap), CHARACTER_TYPES), id: snap.id }) as Character;
   const toEntry = (snap: DocumentSnapshot) =>
-    ({ ...fields(snap), id: snap.id, characterId: characterOf(snap.id) ?? snap.ref.parent.parent!.id }) as Entry;
-  const toTitle = (snap: DocumentSnapshot) => ({ ...fields(snap), id: snap.id }) as Title;
+    ({
+      ...typed(fields(snap), ENTRY_TYPES),
+      id: snap.id,
+      characterId: characterOf(snap.id) ?? snap.ref.parent.parent!.id,
+    }) as Entry;
+  const toTitle = (snap: DocumentSnapshot) => ({ ...typed(fields(snap), TITLE_TYPES), id: snap.id }) as Title;
   const toRecord = (snap: DocumentSnapshot): StoredRecord => {
     const { seq, ...data } = fields(snap);
     const characterId = snap.ref.parent.parent!.id;
@@ -182,6 +274,12 @@ export function createFirestoreStore(
      * a refusal of that isn't news to them.
      */
     about?: RefusedChange;
+    /** Another try, sent instead of telling the user, if the server refuses this one. */
+    retry?: () => Sent | undefined;
+    /** Called once the server has answered, after the last try. */
+    settled?: () => void;
+    /** Whether what this writes is on the server already, so a refusal of it is no news. */
+    arrived?: () => Promise<boolean>;
   }
 
   /**
@@ -200,7 +298,21 @@ export function createFirestoreStore(
         console.error("The write-refused handler failed", handlerError);
       }
     };
-    const commits = batches.map(({ batch, about }) => batch.commit().catch(about ? refused(about) : () => undefined));
+    const commit = (sent: Sent): Promise<void> =>
+      sent.batch.commit().then(
+        () => sent.settled?.(),
+        async (error: unknown) => {
+          const denied = isPermissionDenied(error);
+          // Asked on each refusal (rare) before trying again, so a report another tab has sent
+          // meanwhile isn't sent on other days, each a write and a wrong day on this phone until refused.
+          if (denied && (await sent.arrived?.())) return sent.settled?.();
+          const next = denied ? sent.retry?.() : undefined;
+          if (next) return commit(next);
+          sent.settled?.();
+          if (sent.about) refused(sent.about)(error);
+        },
+      );
+    const commits = batches.map(commit);
     void Promise.all(commits).then(() => {
       pending -= counted;
     });
@@ -274,6 +386,11 @@ export function createFirestoreStore(
       }
       // A record whose ID names no stored document has nothing to delete.
       if (change.op === "delete" && !refFor(change.kind, change.id)) continue;
+      if (change.op === "set-report") {
+        out.push(newReport(change.value));
+        current = undefined;
+        continue;
+      }
       const b = plain(change, change.op === "set-character" ? 2 : 1);
       switch (change.op) {
         case "set-character":
@@ -292,9 +409,6 @@ export function createFirestoreStore(
         case "set-title":
           b.set(doc(titles(), change.value.id), stored(change.value, ["id"]));
           break;
-        case "set-report":
-          b.set(doc(reports(), change.value.id), stored(change.value, ["id", "uid"]));
-          break;
         case "add-quantity":
           b.update(refFor("entry", change.entryId)!, { quantity: increment(change.by), ...EARLIER_ENTRY_FIELDS });
           break;
@@ -304,6 +418,135 @@ export function createFirestoreStore(
       }
     }
     return out;
+  }
+
+  /**
+   * A report, in one write with its day's count (SP-1): up by one, added on the server so two
+   * phones' reports add up (NF-3), and naming it. The server refuses it if its day isn't the one it
+   * counts on (written over a day before it arrives, or the phone's clock ahead): it's then sent
+   * again on the phone's today, or the day either side, before the user is told. A day that's
+   * full refuses each try. A refusal because it's there already (sent by another tab) is no news.
+   */
+  function reportSent(report: Report, tried: string[] = []): Sent {
+    const day = report.day ?? utcDay(Date.parse(report.sentAt));
+    // In the account it was written in, whoever is signed in by the time it's sent.
+    const account = accountRefs(db, report.uid);
+    const batch = writeBatch(db);
+    batch.set(doc(account.reports, report.id), stored({ ...report, day }, ["id", "uid"]));
+    batch.set(doc(account.user, "reportDays", day), { count: increment(1), last: report.id }, { merge: true });
+    const done = [...tried, day];
+    return {
+      batch,
+      about: { kind: "report", id: report.id },
+      // Sent already, by another tab or an earlier session: nothing was refused.
+      arrived: () =>
+        getDocFromServer(doc(account.reports, report.id)).then(
+          (snap) => snap.exists(),
+          () => false,
+        ),
+      retry: () => {
+        const today = context.clock.now().getTime();
+        const next = [0, -1, 1].map((days) => utcDay(today + days * DAY_MS)).find((d) => !done.includes(d));
+        return next === undefined ? undefined : reportSent({ ...report, day: next }, done);
+      },
+      settled: () => {
+        sending.delete(report.id);
+        keepWaiting(
+          report.uid,
+          waiting(report.uid).filter((r) => r.id !== report.id),
+        );
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- the outbox (SP-1, NF-3)
+
+  /** Reports this session is sending; the outbox's others were written in an earlier one. */
+  const sending = new Set<Id>();
+  const outboxKey = (me: string) => `awt-inventory.reports-waiting.${me}`;
+
+  /**
+   * The reports in the outbox for `me`: written on this phone, and not yet answered by the server.
+   * Anything else stored there (cut off, or written by something else) is left out.
+   */
+  function waiting(me: string): Report[] {
+    try {
+      const parsed: unknown = JSON.parse(options.outbox?.getItem(outboxKey(me)) ?? "[]");
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (r): r is Report =>
+          typeof r === "object" &&
+          r !== null &&
+          typeof (r as Report).id === "string" &&
+          (r as Report).uid === me &&
+          // As the app writes them, which is all the rules can read (firestore.rules isoTime).
+          typeof (r as Report).sentAt === "string" &&
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test((r as Report).sentAt) &&
+          ((r as Report).day === undefined ||
+            (typeof (r as Report).day === "string" && /^\d{4}-\d{2}-\d{2}$/.test((r as Report).day!))),
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  function keepWaiting(me: string, reports: Report[]): void {
+    try {
+      if (reports.length === 0) options.outbox?.removeItem(outboxKey(me));
+      else options.outbox?.setItem(outboxKey(me), JSON.stringify(reports));
+    } catch {
+      // Storage full or blocked: the report is still sent while the app stays open.
+    }
+  }
+
+  /** A new report: kept in the outbox until the server answers, then sent. */
+  function newReport(report: Report): Sent {
+    sending.add(report.id);
+    keepWaiting(report.uid, [...waiting(report.uid).filter((r) => r.id !== report.id), report]);
+    return reportSent(report);
+  }
+
+  /** The run of resendWaitingReports under way, if any: one at a time. */
+  let resending: Promise<void> | undefined;
+
+  function resendWaitingReports(): Promise<void> {
+    resending ??= resendOnce().finally(() => {
+      resending = undefined;
+    });
+    return resending;
+  }
+
+  async function resendOnce(): Promise<void> {
+    if (!options.outbox) return;
+    const me = uid();
+    if (waiting(me).every((r) => sending.has(r.id))) return;
+    // Firestore's own saved writes are answered first: one from an earlier session may be accepted.
+    await waitForPendingWrites(db);
+    for (const report of waiting(me)) {
+      // Signed out, or someone else signed in, meanwhile: their reports wait for them.
+      if (context.currentUid() !== me) return;
+      if (sending.has(report.id)) continue;
+      sending.add(report.id);
+      const snap = await getDocFromServer(doc(accountRefs(db, me).reports, report.id)).catch(() => undefined);
+      if (snap === undefined || snap.exists()) {
+        // No signal after all (the next start tries again), or it's there already.
+        sending.delete(report.id);
+        if (snap === undefined) return;
+        keepWaiting(
+          me,
+          waiting(me).filter((r) => r.id !== report.id),
+        );
+        continue;
+      }
+      // Someone else may have signed in while the server was asked.
+      if (context.currentUid() !== me) {
+        sending.delete(report.id);
+        return;
+      }
+      // On its own day first (written under a day before, it still counts then); if that's refused,
+      // the usual tries follow: today, and the days either side.
+      send([reportSent(report)]);
+    }
   }
 
   /**
@@ -445,11 +688,12 @@ export function createFirestoreStore(
 
     async deleteAccount() {
       const me = user();
-      const [characterDocs, titleDocs, reportDocs, nameDocs] = await Promise.all([
+      const [characterDocs, titleDocs, reportDocs, nameDocs, dayDocs] = await Promise.all([
         getDocs(characters()),
         getDocs(titles()),
         getDocs(reports()),
         getDocs(names()),
+        getDocs(collection(me, "reportDays")),
       ]);
       // Each character goes last, so until it's gone a retry can find what's left in it. Entries
       // go first; then their history records (HI-4: allowed once their entry is gone); then the
@@ -477,8 +721,11 @@ export function createFirestoreStore(
         ...reportDocs.docs.map((d) => [d.ref]),
         ...nameDocs.docs.map((d) => [d.ref]),
         ...listings.docs.map((d) => [d.ref]),
-        [me],
+        // SP-1: the reports' day counts may go only with the profile, or after it (firestore.rules).
+        [me, ...dayDocs.docs.map((d) => d.ref)],
       ]);
+      // AC-5: nothing of the account stays on the phone's outbox either.
+      keepWaiting(me.id, []);
     },
 
     async characters() {
@@ -557,7 +804,7 @@ export function createFirestoreStore(
     await flush();
   }
 
-  return createRecordsStore(backend, context, "FirestoreStore");
+  return Object.assign(createRecordsStore(backend, context, "FirestoreStore"), { resendWaitingReports });
 }
 
 /**

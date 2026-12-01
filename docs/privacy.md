@@ -1,13 +1,13 @@
 # Privacy
 
-reviewed: 2026-11-29
+reviewed: 2026-11-30
 
 ## What the app stores
 
 - How you sign in: your email address, or your Google account.
 - The display name you choose. No real name is asked for.
 - Your game records: characters, inventory, skills, titles and history.
-- Reports you send the maintainer from the app.
+- Reports you send the maintainer from the app. Until one reaches the server, your phone keeps a copy, so it can be sent again if it didn't get there.
 
 Nothing else. Error reports (below) go to the maintainer, not into your account.
 

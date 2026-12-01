@@ -177,11 +177,29 @@ rule(
   },
 );
 
-rule({ req: ["CH-4"], m: "M2" }, "there's no limit on how many characters a user can have (60 here)", async () => {
-  const { bram } = await bramsWorld();
-  for (let i = 1; i <= 60; i++) await bram.createCharacter({ name: `Rook ${i}`, className: "Warrior", level: 1 });
-  expect((await bram.listCharacters("main")).length, "Bram's number of characters").toBe(60);
-});
+rule(
+  { req: ["CH-4", "NF-6"], m: "M2" },
+  "a user can have 10 characters, retired ones included, and the 11th is refused, naming the limit",
+  async () => {
+    const { w, bram } = await bramsWorld();
+    const made = [];
+    for (let i = 1; i <= 10; i++) {
+      made.push(await bram.createCharacter({ name: `Rook ${i}`, className: "Warrior", level: 1 }));
+    }
+    for (const character of made.slice(0, 3)) await bram.retireCharacter(character.id);
+    const attempt = bram.createCharacter({ name: "Rook 11", className: "Mage", level: 1 });
+    await expect(attempt, "Bram's 11th character").rejects.toThrow(ValidationError);
+    await expect(attempt, "the refusal").rejects.toThrow(/\b10 characters\b/);
+    expect((await bram.listCharacters("main")).length, "Bram's characters in use").toBe(7);
+    expect((await bram.listCharacters("retired")).length, "Bram's retired characters").toBe(3);
+
+    // Cass's characters are her own: Bram's 10 don't count against her.
+    const cass = w.as("cass");
+    await seedProfile(cass, "cass");
+    const rook = await cass.createCharacter({ name: "Rook 11", className: "Mage", level: 1 });
+    expect(rook.name, "Cass's first character").toBe("Rook 11");
+  },
+);
 
 rule(
   { req: ["CH-5"], m: "M2" },

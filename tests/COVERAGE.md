@@ -12,7 +12,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | AC-2 | Must | M2 | access/accounts.test.ts (2), browser/characters.spec.ts (1), data/accounts.test.ts (7) |
 | AC-3 | Must | M2 | access/accounts.test.ts (1), browser/characters.spec.ts (1), data/accounts.test.ts (1) |
 | AC-4 | Must | M2 | browser/characters.spec.ts (1), browser/phone.spec.ts (1), data/accounts.test.ts (2), docs/help-pages.test.ts (1) |
-| AC-5 | Must | M2 | access/accounts.test.ts (3), access/firestore-store.test.ts (2), access/privacy.test.ts (1), data/accounts.test.ts (3), data/reports.test.ts (1), ops/operations.test.ts (1), server/reports.test.ts (1) |
+| AC-5 | Must | M2 | access/accounts.test.ts (3), access/firestore-store.test.ts (3), access/privacy.test.ts (2), data/accounts.test.ts (3), data/reports.test.ts (1), ops/operations.test.ts (1), server/reports.test.ts (1) |
 | PV-1 | Must | M2 | access/accounts.test.ts (1), access/firestore-store.test.ts (1), access/privacy.test.ts (21), data/inventory.test.ts (1), data/privacy.test.ts (6), data/reports.test.ts (1), data/search-export.test.ts (1), data/titles.test.ts (1) |
 | PV-2 | Must | M2 | access/accounts.test.ts (1), access/privacy.test.ts (2), data/accounts.test.ts (3), server/reports.test.ts (5) |
 | PV-3 | Must | M2 | access/privacy.test.ts (1), data/privacy.test.ts (3) |
@@ -92,8 +92,8 @@ Tests shows each file with the number of its tests that name the requirement.
 | EX-3 | Must | M3 | browser/search-export.spec.ts (1), data/search-export.test.ts (2) |
 | EX-4 | Must | M3 | access/firestore-store.test.ts (1), browser/search-export.spec.ts (2), data/inventory.test.ts (1), data/search-export.test.ts (5) |
 | EX-5 | Should | M3 | docs/docs.test.ts (2) |
-| SP-1 | Must | M3 | access/firestore-store.test.ts (2), access/offline.test.ts (1), access/privacy.test.ts (5), browser/inventory.spec.ts (2), data/limits.test.ts (1), data/reports.test.ts (9), ops/operations.test.ts (1), platform/platform.test.ts (1), server/reports.test.ts (6) |
-| SP-2 | Must | M3 | access/privacy.test.ts (1), ops/operations.test.ts (1), server/reports.test.ts (19) |
+| SP-1 | Must | M3 | access/firestore-store.test.ts (4), access/offline.test.ts (11), access/privacy.test.ts (10), browser/inventory.spec.ts (2), data/limits.test.ts (1), data/reports.test.ts (9), ops/operations.test.ts (1), platform/platform.test.ts (1), server/reports.test.ts (9) |
+| SP-2 | Must | M3 | access/privacy.test.ts (1), ops/operations.test.ts (1), server/reports.test.ts (20) |
 | SP-3 | Must | M3 | server/reports.test.ts (4) |
 | IM-1 | Should | M5 | none |
 | TD-1 | Must | M7 | tests wait for the section 11 review (TF-1) |
@@ -109,16 +109,16 @@ Tests shows each file with the number of its tests that name the requirement.
 | RD-2 | Must | M2 | data/skills.test.ts (1), refdata/refdata.test.ts (2) |
 | RD-3 | Must | M2 | data/inventory.test.ts (2), data/skills.test.ts (4), refdata/refdata.test.ts (1), rules/equipping.test.ts (3), rules/skills.test.ts (2) |
 | RD-4 | Must | M2 | refdata/build.test.ts (3), refdata/refdata.test.ts (16) |
-| RD-5 | Must | M2 | data/characters.test.ts (1), refdata/refdata.test.ts (2) |
+| RD-5 | Must | M2 | data/characters.test.ts (1), refdata/refdata.test.ts (3) |
 | RD-6 | Must | M2 | refdata/refdata.test.ts (1) |
 | RD-7 | Must | M2 | data/skills.test.ts (1), refdata/refdata.test.ts (1) |
 | RD-8 | Must | M2 | refdata/refdata.test.ts (2) |
 | NF-1 | Must | M2+ | browser/equipping.spec.ts (2), browser/inventory.spec.ts (2), browser/phone.spec.ts (1), browser/screens.spec.ts (3), browser/search-export.spec.ts (1) |
 | NF-2 | Must | M2 | browser/phone.spec.ts (2) |
-| NF-3 | Must | M3 | access/firestore-store.test.ts (2), access/offline.test.ts (20), access/privacy.test.ts (5), browser/screens.spec.ts (5), browser/search-export.spec.ts (3), data/grants.test.ts (2), rules/equipping.test.ts (1) |
+| NF-3 | Must | M3 | access/firestore-store.test.ts (2), access/offline.test.ts (29), access/privacy.test.ts (7), browser/screens.spec.ts (5), browser/search-export.spec.ts (3), data/grants.test.ts (2), rules/equipping.test.ts (1), server/reports.test.ts (1) |
 | NF-4 | Must | M2+ | browser/screens.spec.ts (4), refdata/build.test.ts (2), rules/speed.test.ts (1) |
 | NF-5 | Must | M2+ | data/grants.test.ts (9), ops/operations.test.ts (1) |
-| NF-6 | Must | M2+ | access/firestore-store.test.ts (2), access/privacy.test.ts (6), data/grants.test.ts (1), data/inventory.test.ts (1), data/limits.test.ts (8) |
+| NF-6 | Must | M2+ | access/firestore-store.test.ts (4), access/privacy.test.ts (9), data/characters.test.ts (1), data/grants.test.ts (1), data/inventory.test.ts (1), data/limits.test.ts (8), refdata/refdata.test.ts (1) |
 | NF-7 | Must | M2+ | access/privacy.test.ts (1), ops/operations.test.ts (1) |
 | NF-8 | Must | M2+ | data/history.test.ts (2), platform/platform.test.ts (3) |
 | NF-9 | Should | M2+ | browser/screens.spec.ts (2) |
@@ -130,7 +130,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | NF-15 | Must | M4 | browser/security-policy.spec.ts (1), ops/operations.test.ts (1) |
 | NF-16 | Must | M4 | browser/security-policy.spec.ts (2), ops/operations.test.ts (3) |
 | TF-1 | Must | M1 | meta/requirements.test.ts (1) |
-| TF-2 | Must | M1 | meta/requirements.test.ts (1) |
+| TF-2 | Must | M1 | access/firestore-store.test.ts (1), meta/requirements.test.ts (1) |
 | TF-3 | Must | M1 | meta/scenarios.test.ts (1), meta/test-change-check.test.ts (1), rules/equipping.test.ts (2), rules/totals.test.ts (2) |
 | TF-4 | Must | M1 | meta/coverage.test.ts (8), meta/harness.test.ts (4), meta/requirements.test.ts (1) |
 | TF-5 | Must | M1 | meta/browser-summary.test.ts (9), meta/coverage.test.ts (1), meta/harness.test.ts (5), meta/test-change-check.test.ts (1) |
@@ -139,7 +139,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | TF-8 | Must | M1 | meta/harness.test.ts (2) |
 | TF-9 | Must | M1 | meta/scenarios.test.ts (3), meta/test-change-check.test.ts (1) |
 | TF-10 | Must | M1 | properties/damage.test.ts (4), properties/equipping.test.ts (3), properties/totals.test.ts (5) |
-| TF-11 | Must | M1 | access/privacy.test.ts (42) |
+| TF-11 | Must | M1 | access/privacy.test.ts (48) |
 | TF-12 | Must | M2+ | checked in review (TF-4) |
 | TF-13 | Should | M3 | browser/characters.spec.ts (10), browser/inventory.spec.ts (7), browser/search-export.spec.ts (6), browser/security-policy.spec.ts (2) |
 | TF-14 | Must | M3 | checked in review (TF-4) |

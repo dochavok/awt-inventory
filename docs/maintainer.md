@@ -203,8 +203,13 @@ through Workload Identity Federation.
 
 ## Answering reports
 
-Players send reports from the app (SP-1), at most 15 a day; the server checks the
-limit too, and marks reports over it `not-sent` without passing them on.
+Players send reports from the app (SP-1), at most 15 a day, counted on the UTC
+day each was written (or the day it arrived, if written over a day before). The
+database refuses a report over the limit: each report is written with its
+day's count, `users/{uid}/reportDays/{day}`, which goes up by one, and the
+rules refuse a 16th. The server checks the limit too, with its own counts in
+`reportCounts/` (one per sender per day), and marks a report over it
+`not-sent` without passing it on.
 
 - **Missing or wrong skills, bugs and ideas (SP-2)** become issues in the
   private repository `dochavok/awt-inventory-reports`, labelled with their kind.
@@ -240,10 +245,11 @@ limit too, and marks reports over it `not-sent` without passing them on.
   Reports → Configure → Repository access: only that repository).
 - **A report kept back by the limit** logs "Report … (ID …) not sent: its
   sender reached the day's limit of 15", which the alert emails you about
-  too. One now and then is a busy player; a run of them from one sender each
-  day is worth a look. The same ID logged again is the same report, retried
-  because marking it failed, not another one. Find the sender from the
-  report's number and ID as above.
+  too. Since 0.10.7 the database refuses these first, so a line like this
+  is worth a look: find the sender from the report's number and ID as
+  above. The same ID logged again is the same report, retried because
+  marking it failed, not another one; the retry counts it on the report's
+  own day, so it stays kept back after midnight too.
 
 ## Updating the guide
 
@@ -330,7 +336,8 @@ gcloud storage buckets add-iam-policy-binding gs://$BUCKET --role roles/storage.
 ```
 
 **4. Firestore settings:** report numbers can be looked up across users, and
-the server's daily report counters expire on their own.
+the server's daily report counters expire on their own. (The players' own
+counts, `reportDays`, need no setting: they go with the account.)
 
 For the report numbers: run the lookup from "Answering reports" once with any
 number. Until the setting exists, Firestore refuses the query with a link to
