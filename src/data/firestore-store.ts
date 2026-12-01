@@ -303,10 +303,11 @@ export function createFirestoreStore(
         () => sent.settled?.(),
         async (error: unknown) => {
           const denied = isPermissionDenied(error);
-          if (denied && (await sent.arrived?.())) return sent.settled?.();
           const next = denied ? sent.retry?.() : undefined;
           if (next) return commit(next);
           sent.settled?.();
+          // Asked once, after the last try, since each read is billed (NF-5).
+          if (denied && (await sent.arrived?.())) return;
           if (sent.about) refused(sent.about)(error);
         },
       );
@@ -477,7 +478,9 @@ export function createFirestoreStore(
           r !== null &&
           typeof (r as Report).id === "string" &&
           (r as Report).uid === me &&
-          typeof (r as Report).sentAt === "string",
+          typeof (r as Report).sentAt === "string" &&
+          !Number.isNaN(Date.parse((r as Report).sentAt)) &&
+          ((r as Report).day === undefined || /^\d{4}-\d{2}-\d{2}$/.test(String((r as Report).day))),
       );
     } catch {
       return [];
@@ -531,6 +534,11 @@ export function createFirestoreStore(
           waiting(me).filter((r) => r.id !== report.id),
         );
         continue;
+      }
+      // Someone else may have signed in while the server was asked.
+      if (context.currentUid() !== me) {
+        sending.delete(report.id);
+        return;
       }
       // On its own day first (written under a day before, it still counts then); if that's refused,
       // the usual tries follow: today, and the days either side.

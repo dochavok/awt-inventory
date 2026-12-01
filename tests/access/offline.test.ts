@@ -712,9 +712,16 @@ rule(
     await Promise.all([one.store.resendWaitingReports(), two.store.resendWaitingReports()]);
     await vi.waitFor(() => expect(outbox.items.size, "reports waiting once the server has it").toBe(0));
     await Promise.all([one.db.waitForPendingWrites(), two.db.waitForPendingWrites()]);
-    // Let a refused write's check that the report arrived finish.
-    await vi.waitFor(async () => expect((await countedOn(report.id)).count, "the day's count").toBe(1));
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect((await countedOn(report.id)).count, "the day's count").toBe(1);
+    // Each tab's send is over once nothing is waiting: tries, and the check that it arrived, included.
+    for (const [name, tab] of [
+      ["tab one", one],
+      ["tab two", two],
+    ] as const) {
+      await vi.waitFor(async () =>
+        expect((await tab.store.syncStatus()).pendingChanges, `${name}'s changes waiting`).toBe(0),
+      );
+    }
     expect([...one.refused, ...two.refused], "what either tab was told was refused").toEqual([]);
   },
 );
