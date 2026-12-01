@@ -178,11 +178,37 @@ function reportId(label: string): string {
   return label.replace(/[^A-Za-z0-9]/g, "").padEnd(20, "0");
 }
 
+/**
+ * Sends a report into `owner`'s account as the app does (SP-1): dated now, in one write with
+ * its day's counter, which goes up by one and names it.
+ */
+function sendReport(
+  db: ReturnType<ReturnType<typeof signedIn>["firestore"]>,
+  owner: string,
+  id: string,
+  report: Record<string, unknown>,
+): Promise<void> {
+  const sentAt = new Date().toISOString();
+  const day = sentAt.slice(0, 10);
+  return db
+    .batch()
+    .set(db.doc(`users/${owner}/reports/${id}`), { sentAt, day, ...report })
+    .set(
+      db.doc(`users/${owner}/reportDays/${day}`),
+      { count: firebase.firestore.FieldValue.increment(1), last: id },
+      { merge: true },
+    )
+    .commit();
+}
+
 rule({ req: ["SP-1", "TF-11"], m: "M3" }, "Bram can send and read his own reports; Cass can't read them", async () => {
   await seedAldric();
   const path = `users/${bram()}/reports/${reportId("r1")}`;
   const report = { number: 12345678, kind: "bug", subject: "Totals", message: "The CM looked wrong." };
-  await expectAllowed(signedIn("bram").firestore().doc(path).set(report), "Bram sending a report");
+  await expectAllowed(
+    sendReport(signedIn("bram").firestore(), bram(), reportId("r1"), report),
+    "Bram sending a report",
+  );
   await expectAllowed(signedIn("bram").firestore().doc(path).get(), "Bram reading his report");
   await expectRefused(signedIn("cass").firestore().doc(path).get(), "Cass reading Bram's report");
   await expectRefused(signedOut().firestore().doc(path).get(), "a signed-out visitor reading Bram's report");
@@ -581,7 +607,7 @@ rule(
       ["Cass", signedIn("cass").firestore()],
       ["a signed-out visitor", signedOut().firestore()],
     ] as const) {
-      await expectRefused(db.doc(`${reports}/${r2}`).set(report), `${who} sending a report in Bram's name`);
+      await expectRefused(sendReport(db, bram(), r2!, report), `${who} sending a report in Bram's name`);
       await expectRefused(db.doc(`${reports}/${r1}`).update({ message: "Changed." }), `${who} changing Bram's report`);
       await expectRefused(db.doc(`${reports}/${r1}`).delete(), `${who} deleting Bram's report`);
     }
@@ -594,7 +620,7 @@ rule(
       mine.doc(`${reports}/${r1}`).update({ message: "A new message after sending." }),
       "Bram changing his report's message after sending it",
     );
-    await expectAllowed(mine.doc(`${reports}/${r3}`).set(report), "Bram sending another report");
+    await expectAllowed(sendReport(mine, bram(), r3!, report), "Bram sending another report");
   },
 );
 
@@ -613,10 +639,10 @@ rule(
       ["an email address", "bram@example.test000"],
       ["a space", "Report number 123456"],
     ] as const) {
-      await expectRefused(mine.doc(`users/${bram()}/reports/${id}`).set(report), `Bram sending a report with ${what}`);
+      await expectRefused(sendReport(mine, bram(), id, report), `Bram sending a report with ${what}`);
     }
     await expectAllowed(
-      mine.doc(`users/${bram()}/reports/aB3dE5gH7jK9mN1pQ3sT`).set(report),
+      sendReport(mine, bram(), "aB3dE5gH7jK9mN1pQ3sT", report),
       "Bram sending a report with 20 letters and digits",
     );
   },
@@ -638,14 +664,11 @@ rule(
       ["one above the range", { ...report, number: 100_000_000 }],
     ];
     for (const [n, [what, data]] of refused.entries()) {
-      await expectRefused(
-        mine.doc(`users/${bram()}/reports/${reportId(`bad${n}`)}`).set(data),
-        `Bram sending a report with ${what}`,
-      );
+      await expectRefused(sendReport(mine, bram(), reportId(`bad${n}`), data), `Bram sending a report with ${what}`);
     }
     for (const number of [10_000_000, 99_999_999]) {
       await expectAllowed(
-        mine.doc(`users/${bram()}/reports/${reportId(`ok${number}`)}`).set({ ...report, number }),
+        sendReport(mine, bram(), reportId(`ok${number}`), { ...report, number }),
         `Bram sending report number ${number}`,
       );
     }
@@ -779,10 +802,10 @@ rule(
     );
     const report = { number: 12345678, kind: "bug", subject: "Totals", message: "The CM looked wrong." };
     await atTheLimit("a report subject", LIMITS.reportSubject, (subject, n) =>
-      mine.doc(`users/${bram()}/reports/${reportId(`subject${n}`)}`).set({ ...report, subject }),
+      sendReport(mine, bram(), reportId(`subject${n}`), { ...report, subject }),
     );
     await atTheLimit("a report message", LIMITS.reportMessage, (message, n) =>
-      mine.doc(`users/${bram()}/reports/${reportId(`message${n}`)}`).set({ ...report, message }),
+      sendReport(mine, bram(), reportId(`message${n}`), { ...report, message }),
     );
   },
 );

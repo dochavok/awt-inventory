@@ -312,7 +312,9 @@ rule(
     expect(await store.queued(), "reports still waiting").toEqual([]);
 
     clock.advanceDays(1);
-    const next = store.add(report({ id: "r18", number: 18, message: "The next day's made-up bug" }));
+    const next = store.add(
+      report({ id: "r18", number: 18, message: "The next day's made-up bug", sentAt: clock.iso(), day: "2026-06-14" }),
+    );
     await receiveReport(next, deps);
     expect(store.delivery(next), "Bram's first report the next day").toBe("issue-created");
     expect(issues.created.length, "issues created by the next day").toBe(16);
@@ -643,7 +645,7 @@ rule(
 
 rule(
   { req: ["SP-1", "SP-2"], m: "M3" },
-  "reports counted on the day they arrived aren't counted again when they're delivered the next day",
+  "reports counted on the day they were written aren't counted again when they're delivered the next day",
   async () => {
     const { issues, store, clock, deps } = server();
     clock.set("2026-06-13T23:00:00.000Z");
@@ -657,7 +659,9 @@ rule(
 
     clock.set("2026-06-14T09:00:00.000Z");
     issues.down = false;
-    const next = [16, 17].map((n) => store.add(report({ id: `r${n}`, number: n })));
+    const next = [16, 17].map((n) =>
+      store.add(report({ id: `r${n}`, number: n, sentAt: clock.iso(), day: "2026-06-14" })),
+    );
     for (const ref of next) await receiveReport(ref, deps);
     await retryQueued(deps);
     expect(
