@@ -517,3 +517,22 @@ rule(
     ).toContain("Made-up Oddity");
   },
 );
+
+rule(
+  { req: ["SP-1", "AC-5"], m: "M3" },
+  "through Firestore, a report is stored with its day's count, and deleting the account removes the counts",
+  async () => {
+    // The emulator's time is the real time (SP-1 counts a report by when it was written).
+    const bram = await signedUp("bram", new FakeClock(new Date().toISOString()));
+    const report = await bram.store.sendReport({ kind: "idea", subject: "Made up", message: "Made up." });
+    await synced(bram);
+    const days = `users/${uid("bram")}/reportDays`;
+    expect(await storedCount(days), "Bram's stored day counts before").toBe(1);
+    const count = await device("bram")
+      .doc(`${days}/${report.sentAt.slice(0, 10)}`)
+      .get();
+    expect(count.data(), "Bram's count for the day he wrote the report").toEqual({ count: 1, last: report.id });
+    await bram.store.deleteAccount("Bramblewick");
+    expect(await storedCount(days), "Bram's stored day counts after deleting").toBe(0);
+  },
+);

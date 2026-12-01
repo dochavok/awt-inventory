@@ -286,11 +286,12 @@ service cloud.firestore {
           && getAfter(counter).data.count == (exists(counter) ? get(counter).data.count : 0) + 1;
       }
 
+      // A count changes only with a new report on its day, whose rule (countedWith) checks it went
+      // up by one.
       function validReportDay(day) {
         let data = request.resource.data;
         return data.keys().hasOnly(['count', 'last'])
-          && data.count is int && data.count == (resource == null ? 0 : resource.data.count) + 1
-          && data.count <= 15
+          && data.count is int && data.count <= 15
           && data.last is string && data.last.matches('[A-Za-z0-9]{20}')
           && !exists(/databases/$(database)/documents/users/$(uid)/reports/$(data.last))
           && getAfter(/databases/$(database)/documents/users/$(uid)/reports/$(data.last)).data.day == day;
