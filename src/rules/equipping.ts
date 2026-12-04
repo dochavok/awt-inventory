@@ -355,17 +355,17 @@ export function checkEquip(sheet: CharacterSheet, ref: ReferenceData, entryId: I
 /**
  * The permissions an entry equipped in `slot` needs (EQ-9): Weapon Use for a weapon, Ranged
  * Weapon Use too for a ranged one, Armor Use for armor or a shield, and Dual Wielding for a
- * one-handed weapon in the Off hand while another is in the Main hand. Only the Off hand's
+ * one-handed weapon in an Off hand while a weapon is in a Main hand. Only the Off hand's
  * is marked, but either equipped second gets the warning (checkEquip). A two-handed weapon
  * needs no Dual Wielding until Q1 is answered.
  */
-function permissionsNeeded(entry: Entry, slot: SlotTarget, mainHand: Entry | undefined): Permission[] {
+function permissionsNeeded(entry: Entry, slot: SlotTarget, weaponInMainHand: boolean): Permission[] {
   if (!canNeedPermission(entry)) return [];
   if (entry.category === "armor") return ["armor-use"];
   const needs: Permission[] = ["weapon-use"];
   if (entry.range === "ranged") needs.push("ranged-weapon-use");
   // Only a one-handed weapon goes in one hand; a two-handed one is in both hands (EQ-3).
-  if (slot === "off-hand" && mainHand?.category === "weapons") needs.push("dual-wielding");
+  if (slot === "off-hand" && weaponInMainHand) needs.push("dual-wielding");
   return needs;
 }
 
@@ -392,12 +392,13 @@ export function permissionMarks(sheet: CharacterSheet, ref: ReferenceData): Perm
   }
   const entries = new Map(sheet.entries.map((e) => [e.id, e]));
   const slots = equippedSlots(sheet);
-  const mainHandId = [...slots].find(([, slot]) => slot === "main-hand")?.[0];
-  const mainHand = mainHandId === undefined ? undefined : entries.get(mainHandId);
+  const weaponInMainHand = [...slots].some(
+    ([id, slot]) => slot === "main-hand" && entries.get(id)?.category === "weapons",
+  );
   return [...slots].flatMap(([entryId, slot]) => {
     const entry = entries.get(entryId);
     if (!entry) return [];
-    return permissionsNeeded(entry, slot, mainHand)
+    return permissionsNeeded(entry, slot, weaponInMainHand)
       .filter((p) => !held.has(p))
       .map((permission) => ({ entryId, permission, message: `Needs ${PERMISSION_NAMES[permission]}` }));
   });
@@ -407,13 +408,15 @@ export function permissionMarks(sheet: CharacterSheet, ref: ReferenceData): Perm
  * The warnings for equipping `entryId` in `target` (EQ-9): the marks that equipping it would
  * add, on it or (Dual Wielding) on each weapon already in an Off hand. Equipping only adds
  * grants, so it never takes a permission away. One warning per permission, however many
- * entries it marks.
+ * entries it marks, the entry's own first.
  */
 function newMarks(sheet: CharacterSheet, ref: ReferenceData, entryId: Id, target: SlotTarget): EquipCheck["warnings"] {
   const key = (m: PermissionMark) => `${m.entryId} ${m.permission}`;
   const before = new Set(permissionMarks(sheet, ref).map(key));
   const after = permissionMarks({ ...sheet, equipped: [...sheet.equipped, { entryId, slot: target }] }, ref);
-  const added = new Map(after.filter((m) => !before.has(key(m))).map((m) => [m.permission, m.message]));
+  const own = (m: PermissionMark) => (m.entryId === entryId ? 0 : 1);
+  const fresh = after.filter((m) => !before.has(key(m))).sort((a, b) => own(a) - own(b));
+  const added = new Map(fresh.map((m) => [m.permission, m.message]));
   return [...added].map(([permission, message]) => ({ permission, message }));
 }
 
