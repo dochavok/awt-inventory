@@ -13,7 +13,16 @@ import {
   ValidationError,
 } from "../errors";
 import { localZone, sendMoreFrom, toStoredTime, utcDay } from "../platform/time";
-import { checkEquip, computeTotals, fitsSlot, overLimitAlerts, slotState } from "../rules";
+import {
+  canNeedPermission,
+  checkEquip,
+  computeTotals,
+  fitsSlot,
+  marksOn,
+  overLimitAlerts,
+  permissionMarks,
+  slotState,
+} from "../rules";
 import { addsSlots, entryName as nameOf, titleApplies } from "../rules/grants";
 import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
 import type {
@@ -832,9 +841,16 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         if (errorCode(error) === "unavailable") return undefined;
         throw error;
       };
-      const [character, entry] = await Promise.all([ownCharacter(characterId), storedEntry(entryId).catch(missing)]);
-      if (entry?.characterId !== characterId) return { character, entry: null };
-      return { character, entry: plainEntry(entry), slot: equippedAt(entry) };
+      const [stored, entry] = await Promise.all([storedCharacter(characterId), storedEntry(entryId).catch(missing)]);
+      const character = plainCharacter(stored);
+      if (entry?.characterId !== characterId) return { character, entry: null, marks: [] };
+      const slot = equippedAt(entry);
+      // EQ-9: only an equipped weapon or armor can need a permission, so only it reads the sheet (NF-5).
+      const marked = slot !== undefined && canNeedPermission(entry);
+      const marks = marked
+        ? marksOn(permissionMarks(await sheetFor(characterId, { characters: [stored] }), ref), entryId)
+        : [];
+      return { character, entry: plainEntry(entry), slot, marks };
     },
 
     async listEntries(characterId, category, filter = {}) {
@@ -1309,6 +1325,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         titles: sheet.titles,
         totals: computeTotals(sheet, ref),
         slots: slotState(sheet, ref),
+        marks: permissionMarks(sheet, ref),
       }));
     return buildSheet(pages, ref, {
       createdAt: now(),

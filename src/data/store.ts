@@ -15,6 +15,7 @@ import type {
   Id,
   ManualGrant,
   OverLimitAlert,
+  PermissionMark,
   ReferenceData,
   SheetChange,
   SkillPicker,
@@ -118,14 +119,15 @@ export interface InventoryStore {
   updateEntry(entryId: Id, patch: EntryPatch, options?: GainOptions): Promise<ItemEntry>;
   entry(entryId: Id): Promise<Entry>;
   /**
-   * The entry page's read (EQ-5, NF-5): the character, the entry, and where it's equipped.
+   * The entry page's read (EQ-5, NF-5): the character, the entry, where it's equipped, and
+   * its "Needs …" marks (EQ-9), for which only an equipped weapon or armor reads the sheet.
    * `entry` is null when it isn't in that character's inventory (deleted, under another
    * character, or all of it used, traded or given away).
    */
   entryWithSlot(
     characterId: Id,
     entryId: Id,
-  ): Promise<{ character: Character; entry: Entry | null; slot?: SlotTarget }>;
+  ): Promise<{ character: Character; entry: Entry | null; slot?: SlotTarget; marks: PermissionMark[] }>;
   /** A category's entries, alphabetical, with equipped or active marked (IN-9), optionally filtered (SE-3). */
   listEntries(characterId: Id, category: Category, filter?: ListFilter): Promise<EntryListItem[]>;
   /** IN-12: a consumable or component, one fewer. */

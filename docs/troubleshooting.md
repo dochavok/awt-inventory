@@ -47,6 +47,16 @@ When equipping is refused, nothing changes, and the app says why. See [Equipping
 - **Cannot equip** ("… can't be equipped"): consumables, components, skills and items that aren't arcane are never equipped. Familiars and allies are made active instead, in their own form.
 - **Already equipped** ("… is already equipped in …"): an entry is in one place at a time. Unequip it first to move it.
 
+## Permission warnings
+
+A permission warning never stops you equipping: DMs sometimes allow it. The entry is equipped, and stays marked "Needs …" while the character lacks the permission. Add the skill that gives it, if the character has it, or a manual grant on the character's page if a DM allows it. See [Permissions and rarity](permissions-and-rarity.md).
+
+- **Needs Weapon Use:** any weapon needs Weapon Use.
+- **Needs Ranged Weapon Use:** a ranged weapon, such as a bow, needs it as well as Weapon Use.
+- **Needs Armor Use:** armor and shields need Armor Use.
+- **Needs Dual Wielding:** a weapon in the Off hand needs Dual Wielding, even with nothing in the Main hand. If you hold only one weapon, unequip it and equip it in the Main hand. A two-handed weapon doesn't need it.
+- **A mark appeared without equipping anything:** the character lost the permission: a skill or grant was removed, or a title moved to another character. Adding it back clears the mark.
+
 ## Grants
 
 - **"… isn't a kind of grant"** or **"… doesn't have a …":** choose the kind again; each kind has its own fields.

@@ -1,9 +1,10 @@
 // Parts shared by a character's screens: loading what a screen shows, the page
-// for a character that isn't there, the link back to the character, and dates.
+// for a character that isn't there, the link back to the character, dates, and
+// an equipped entry's "Needs …" marks.
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { NotFoundError } from "../../errors";
-import type { Character } from "../../rules/types";
+import type { Character, PermissionMark } from "../../rules/types";
 import { href } from "../router";
 import { Feedback, useAction } from "../useAction";
 
@@ -171,4 +172,17 @@ export function LevelInput({
       )}
     </Hinted>
   );
+}
+
+/**
+ * EQ-9's "Needs …" marks on one equipped entry, apart from EQ-8's alerts; nothing when it has none.
+ * Each starts with a space, so the text beside it never runs into it ("Main hand Needs …").
+ */
+export function Marks({ marks }: { marks: PermissionMark[] }) {
+  return marks.map((m) => (
+    <Fragment key={m.permission}>
+      {" "}
+      <span className="tag">{m.message}</span>
+    </Fragment>
+  ));
 }

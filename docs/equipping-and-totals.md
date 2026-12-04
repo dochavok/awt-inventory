@@ -15,18 +15,20 @@ In a category's list, **Equip** puts an entry where it fits, in one tap: armor i
 
 If there's no room, nothing changes and the app says which slot is full and what's in it. [Troubleshooting](troubleshooting.md) lists every reason equipping can be refused.
 
+Weapons and armor also need a permission, such as Weapon Use or Armor Use. Without it they're still equipped, with a warning, and stay marked "Needs …" until the character has it: see [Permissions and rarity](permissions-and-rarity.md).
+
 ## The equipment page
 
-**Equipment**, on the character's page, shows the paper doll: every slot (Head, Chest and the rest, plus Main hand and Off hand), with what's in it or *Empty*. A slot that comes from a grant is marked with where it comes from. Each equipped entry has **Unequip** there too.
+**Equipment**, on the character's page, shows the paper doll: every slot (Head, Chest and the rest, plus Main hand and Off hand), with what's in it or *Empty*. A slot that comes from a grant is marked with where it comes from, and an entry the character lacks a permission for is marked with what it needs, such as *Needs Armor Use*. Each equipped entry has **Unequip** there too.
 
 Below it are the arcane items, with how many arcane slots are used. A character's arcane slots are the class's starting number, plus one at each level where the level chart gives one, plus any arcane slot grants. For the guide's made-up sample character, before the trade in the alert example below (only the slots with something in them, or from a grant, are shown here):
 
 <!-- generated: equipment-example -->
 ```text
-Head: Starglass Circlet
-Back: Dusk Cloak
-Back 2: Grey Cloak (from Wayfarer's Sash)
-Belt: Wayfarer's Sash
+Head: Starglass Circlet · Needs Armor Use
+Back: Dusk Cloak · Needs Armor Use
+Back 2: Grey Cloak (from Wayfarer's Sash) · Needs Armor Use
+Belt: Wayfarer's Sash · Needs Armor Use
 Arcane slots: 1 of 3 used
 ```
 <!-- end generated: equipment-example -->

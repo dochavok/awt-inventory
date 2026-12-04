@@ -4,8 +4,9 @@
 // EQ-7), over-limit alerts (EQ-8), grants on entries, titles and manual grants
 // (GR-2, TI-5), the totals on the character's page with where they come from
 // (GR-7 to GR-12), effects such as an immunity listed there (GR-6), the
-// damage with where it comes from (GR-13), and the
-// record check on the Skills page (SK-6). Each test
+// damage with where it comes from (GR-13), the
+// record check on the Skills page (SK-6), and the permission warnings and
+// "Needs …" marks (EQ-9). Each test
 // signs up its own made-up player. The build uses the real reference data in
 // data/: what a test needs from it, such as a class bonus, it reads from there
 // and never names (TF-13).
@@ -990,5 +991,48 @@ browserRule(
     await expect(page.getByRole("list", { name: "Your titles" }), "the titles once removed").toHaveCount(0);
     await openCharacter(page, cass, "Cass");
     await expectDamage(page, "Cass, the title removed", baseOnly);
+  },
+);
+
+browserRule(
+  { req: ["EQ-9", "GR-2"], m: "M5" },
+  "a weapon equipped without Weapon Use is equipped with a warning, and marked Needs Weapon Use until a manual grant gives it",
+  async ({ page }) => {
+    await signUp(page);
+    const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    await openFromCharacter(page, brin, /^Weapons/, "Weapons");
+    await addEntry(page, "Hand Axe");
+    await tap(rowFor(page, "Hand Axe").getByRole("button", { name: "Equip Hand Axe" }), "Equip Hand Axe");
+    await expect(page.getByRole("status").filter({ hasText: "Hand Axe" }), "the notice equipping the axe").toHaveText(
+      "Hand Axe equipped. DMs sometimes allow this, but note: Needs Weapon Use. Add the skill that gives it, or a manual grant if a DM allows it.",
+    );
+    await expect(rowFor(page, "Hand Axe"), "Hand Axe once equipped").toContainText("Equipped");
+
+    await openEntry(page, "Hand Axe");
+    await expect(page.getByRole("region", { name: "Equipping" }), "the axe's page").toContainText(
+      "Equipped in Main hand Needs Weapon Use",
+    );
+
+    await openFromCharacter(page, brin, /^Equipment/, "Equipment");
+    await expect(slotRow(page, "Main hand"), "Brin's Main hand").toContainText("Hand Axe");
+    await expect(slotRow(page, "Main hand"), "Brin's Main hand").toContainText("Needs Weapon Use");
+    await expect(slotRow(page, "Off hand"), "Brin's Off hand").not.toContainText("Needs");
+
+    await openCharacter(page, brin, "Brin");
+    const form = page.getByRole("form", { name: "Add a manual grant" });
+    await expect(form, "the form for a manual grant on Brin's page").toBeVisible();
+    await form.getByLabel("Reason").fill("DM ruling, made-up faire");
+    await form.getByLabel("Kind").selectOption({ label: "Permission" });
+    // Its label holds the select, so its name ends with the chosen permission.
+    await form.getByRole("combobox", { name: /^Permission/ }).selectOption({ label: "Weapon Use" });
+    await tap(form.getByRole("button", { name: "Add manual grant" }), "Add manual grant");
+    await expect(
+      page.getByRole("list", { name: "Manual grants" }).getByRole("listitem"),
+      "Brin's manual grants",
+    ).toHaveText([/DM ruling, made-up faire.*Weapon Use/]);
+
+    await openFromCharacter(page, brin, /^Equipment/, "Equipment");
+    await expect(slotRow(page, "Main hand"), "Brin's Main hand with Weapon Use").toContainText("Hand Axe");
+    await expect(slotRow(page, "Main hand"), "Brin's Main hand with Weapon Use").not.toContainText("Needs");
   },
 );

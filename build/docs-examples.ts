@@ -14,15 +14,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { arcaneCount, slotLine, totalsView } from "../src/app/grant-text";
-import { slotState } from "../src/rules/equipping";
+import { arcaneCount, equippedNotice, slotLine, totalsView } from "../src/app/grant-text";
+import { marksOn, permissionMarks, slotState } from "../src/rules/equipping";
 import { recordCheck } from "../src/rules/skills";
 import { SHOW_SKILL_TEXT } from "../src/app/settings";
 import { MemoryDatabase, createMemoryStore } from "../src/data/memory-store";
 import type { InventoryStore } from "../src/data/store";
 import type { GainOptions, NewEntry, NewSkill, NewTitle } from "../src/data/types";
 import { readReferenceData } from "./reference-data";
-import type { CharacterSheet, NewGrant, ReferenceData } from "../src/rules/types";
+import type { CharacterSheet, NewGrant, ReferenceData, SlotView } from "../src/rules/types";
 
 /** docs/sample/sample.yaml: unknown fields are refused, so a typo can't vanish from the examples. */
 const Sample = z.strictObject({
@@ -51,22 +51,31 @@ const Sample = z.strictObject({
   manualGrants: z.array(z.strictObject({ reason: z.string(), grants: z.array(z.record(z.string(), z.unknown())) })),
 });
 
-/** The sample account's store, its one character's ID, and its equipment before anything was traded. */
+/**
+ * The sample account's store, its one character's ID, its equipment before anything was
+ * traded, and what the screen said for the first equip with a permission warning (EQ-9).
+ */
 interface SampleAccount {
   store: InventoryStore;
   characterId: string;
   ref: ReferenceData;
   equipment: string;
+  warning: string;
 }
 
 /**
- * DOC-4: the paper doll's slots that hold something or come from a grant, and the arcane
- * slots' count, as the equipment page shows them (EQ-5, EQ-7).
+ * DOC-4: the paper doll's slots that hold something or come from a grant, with any "Needs …"
+ * marks, and the arcane slots' count, as the equipment page shows them (EQ-5, EQ-7, EQ-9).
  */
 function equipmentExample(sheet: CharacterSheet, ref: ReferenceData): string {
   const state = slotState(sheet, ref);
+  const marks = permissionMarks(sheet, ref);
   const slots = state.kinds.flatMap((k) => k.slots).filter((s) => s.occupant || s.source);
-  return ["```text", ...slots.map(slotLine), arcaneCount(state.arcane), "```"].join("\n");
+  const line = (slot: SlotView) => {
+    const its = marksOn(marks, slot.occupant?.entryId).map((m) => m.message);
+    return its.length > 0 ? `${slotLine(slot)} · ${its.join(" · ")}` : slotLine(slot);
+  };
+  return ["```text", ...slots.map(line), arcaneCount(state.arcane), "```"].join("\n");
 }
 
 /** The sample account, built through the app's store with the reference data in data/. */
@@ -94,18 +103,25 @@ async function sampleAccount(root: string): Promise<SampleAccount> {
   for (const { reason, grants } of sample.manualGrants) {
     await store.addManualGrant(character.id, reason, grants as unknown as NewGrant[]);
   }
+  let warning: string | undefined;
   for (const { id, equip } of added) {
     if (equip === undefined) continue;
     const check = await store.equip(id, equip);
     // A sample that can't be equipped as written is a mistake in it, not an example.
     if (check.outcome !== "allowed") throw new Error(`docs/sample: ${check.block?.message ?? "blocked"}`);
+    // EQ-9: the first equip that warns, as the screen says it.
+    if (warning === undefined && check.warnings.length > 0) {
+      const entry = await store.entry(id);
+      warning = `> ${equippedNotice("name" in entry ? entry.name : id, check.warnings)}`;
+    }
   }
+  if (warning === undefined) throw new Error("docs/sample: the warning example needs an equip that warns (EQ-9)");
   // Before the trades, while the sample still has a slot from a grant.
   const equipment = equipmentExample(await store.sheet(character.id), ref);
   for (const { id, trade } of added) {
     if (trade) await store.markTraded(id, trade);
   }
-  return { store, characterId: character.id, ref, equipment };
+  return { store, characterId: character.id, ref, equipment, warning };
 }
 
 /** DOC-4: the record check on the sample character's Skills page (SK-6). */
@@ -156,6 +172,7 @@ export async function docsExamples(root: string): Promise<Record<string, string>
     "totals-example": await totalsExample(account),
     "alert-example": await alertExample(account),
     "equipment-example": account.equipment,
+    "warning-example": account.warning,
     "record-check-example": await recordCheckExample(account),
   };
 }

@@ -278,6 +278,35 @@ rule(
 );
 
 rule(
+  { req: ["EX-1", "EQ-9"], m: "M5" },
+  "the sheet's Equipped list marks what needs a permission the character lacks, and only that",
+  async () => {
+    const { bram, isolde } = await bramWithTwo({ full: true });
+    const characterId = isolde.character.id;
+    const bow = await bram.addEntry(characterId, {
+      category: "weapons",
+      name: "Hunting Bow",
+      hands: 2,
+      range: "ranged",
+    });
+    await bram.equip(bow.id, "both-hands");
+    const print = { characterIds: [characterId], includeSkillText: false, paper: "letter" as const };
+    const page = (await bram.printableSheet(print)).characters[0]!;
+    expect(page.equipped, "Isolde's equipped entries on the sheet").toEqual(
+      expect.arrayContaining([
+        { slot: "Main hand", entry: "Hunting Bow", marks: ["Needs Weapon Use", "Needs Ranged Weapon Use"] },
+        { slot: "Arcane", entry: "Glass Orb" },
+      ]),
+    );
+    const text = (await pdfPageTexts((await bram.printablePdf(print)).bytes)).join("\n");
+    expect(text, "Isolde's PDF page, the bow's line").toContain(
+      "Main hand: Hunting Bow (Needs Weapon Use, Needs Ranged Weapon Use)",
+    );
+    expect(text, "Isolde's PDF page, the orb's line").toMatch(/Arcane: Glass Orb$/m);
+  },
+);
+
+rule(
   { req: ["EX-1", "GR-7", "GR-11"], q: ["Q12"], m: "M4" },
   "a Rogue's Stealth Bonus with dice is shown on the sheet as dice plus its number, and its dice with the combat dice",
   async () => {

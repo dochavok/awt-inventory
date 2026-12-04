@@ -331,7 +331,7 @@ Nothing more can be equipped in that slot kind until the user unequips enough to
 - the entry is a weapon and the character lacks *Weapon Use*;
 - it's a ranged weapon without *Ranged Weapon Use*;
 - it's armor or a shield without *Armor Use*;
-- it's a one-handed weapon in each hand without *Dual Wielding*.
+- it's a weapon in an Off hand without *Dual Wielding*, the permission to hold a weapon there. Weapons in more than one Main hand (EQ-1) need nothing more.
 
 A two-handed weapon gives no Dual Wielding warning until Q1 is answered. The warning is shown when the entry is equipped, and the equipped entry stays marked with it (e.g. "Needs Weapon Use") while the character lacks that permission, so a permission lost later shows too. Nothing is unequipped because of it.
 

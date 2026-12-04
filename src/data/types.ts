@@ -202,7 +202,8 @@ export interface SheetDocument {
     level: number;
     /** A line's value is a number, or for a class bonus with dice "1d4 + 3" (GR-7). */
     totals?: TotalRow[];
-    equipped: { slot: string; entry: string }[];
+    /** `marks`: its "Needs …" marks (EQ-9), only when it has some. */
+    equipped: { slot: string; entry: string; marks?: string[] }[];
     categories: { category: Category; entries: { name: string; quantity: number }[] }[];
     skills: { name: string; usage: string; tier: SkillTier; text?: string }[];
     titles: { name: string; description?: string }[];

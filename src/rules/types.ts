@@ -23,6 +23,14 @@ export const CATEGORIES: readonly Category[] = [
 export const PERMISSIONS = ["weapon-use", "ranged-weapon-use", "armor-use", "dual-wielding"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
+/** GR-1's permissions, as the game names them. */
+export const PERMISSION_NAMES: Record<Permission, string> = {
+  "weapon-use": "Weapon Use",
+  "ranged-weapon-use": "Ranged Weapon Use",
+  "armor-use": "Armor Use",
+  "dual-wielding": "Dual Wielding",
+};
+
 /** GR-6's effects. */
 export const EFFECTS = ["resistance", "immunity", "cr-bonus"] as const;
 export type Effect = (typeof EFFECTS)[number];
@@ -481,9 +489,15 @@ export interface Block {
   message: string;
 }
 
+/** EQ-9: a permission the character lacks for what it equips; the message names it, e.g. "Needs Weapon Use". */
 export interface EquipWarning {
   permission: Permission;
   message: string;
+}
+
+/** EQ-9: an equipped entry's mark, worked out each time, while the character lacks a permission it needs. */
+export interface PermissionMark extends EquipWarning {
+  entryId: Id;
 }
 
 export interface EquipCheck {

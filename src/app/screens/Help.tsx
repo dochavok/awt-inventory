@@ -13,6 +13,7 @@ const ORDER = [
   "inventory",
   "skills",
   "equipping-and-totals",
+  "permissions-and-rarity",
   "history",
   "search-and-export",
   "troubleshooting",
