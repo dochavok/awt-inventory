@@ -3,7 +3,18 @@
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { formatLocal, localDay, localZone } from "../platform/time";
-import type { Character, Entry, ItemEntry, ReferenceData, SkillEntry, SlotState, Title, Totals } from "../rules/types";
+import type {
+  Character,
+  Entry,
+  ItemEntry,
+  Occupant,
+  PermissionMark,
+  ReferenceData,
+  SkillEntry,
+  SlotState,
+  Title,
+  Totals,
+} from "../rules/types";
 import { totalRows } from "./totals-text";
 import type { PdfFile, PrintOptions, SheetDocument } from "./types";
 import { categoryName } from "./validate";
@@ -22,6 +33,8 @@ export interface SheetInput {
   /** The character's totals and slots (GR-7 to GR-12, EQ-5), for the sheet's totals and Equipped list. */
   totals: Totals;
   slots: SlotState;
+  /** The "Needs …" marks on what's equipped (EQ-9). */
+  marks: PermissionMark[];
 }
 
 type SheetPage = SheetDocument["characters"][number];
@@ -35,13 +48,18 @@ function sheetTotals(totals: Totals): NonNullable<SheetPage["totals"]> {
   return [cm, mitigation, hearts, dice, damage];
 }
 
-/** EX-1: what's equipped, slot by slot in paper-doll order, then the arcane slots (EQ-5, EQ-7). */
-function sheetEquipped(slots: SlotState): SheetPage["equipped"] {
+/**
+ * EX-1: what's equipped, slot by slot in paper-doll order, then the arcane slots (EQ-5, EQ-7),
+ * each with its "Needs …" marks, if any (EQ-9).
+ */
+function sheetEquipped(slots: SlotState, marks: PermissionMark[]): SheetPage["equipped"] {
+  const line = (slot: string, o: Occupant) => {
+    const its = marks.filter((m) => m.entryId === o.entryId).map((m) => m.message);
+    return its.length > 0 ? { slot, entry: o.name, marks: its } : { slot, entry: o.name };
+  };
   return [
-    ...slots.kinds.flatMap((k) =>
-      k.slots.flatMap((s) => (s.occupant ? [{ slot: s.label, entry: s.occupant.name }] : [])),
-    ),
-    ...slots.arcane.occupants.map((o) => ({ slot: "Arcane", entry: o.name })),
+    ...slots.kinds.flatMap((k) => k.slots.flatMap((s) => (s.occupant ? [line(s.label, s.occupant)] : []))),
+    ...slots.arcane.occupants.map((o) => line("Arcane", o)),
   ];
 }
 
@@ -53,7 +71,7 @@ export function buildSheet(
   return {
     createdAt: options.createdAt,
     pageFooter: `Created ${formatLocal(options.createdAt, localZone())}`,
-    characters: characters.map(({ character, entries, titles, totals, slots }) => {
+    characters: characters.map(({ character, entries, titles, totals, slots, marks }) => {
       const items = entries.filter((e): e is ItemEntry => e.category !== "skills");
       const skills = entries
         .filter((e): e is SkillEntry => e.category === "skills")
@@ -74,7 +92,7 @@ export function buildSheet(
         className: character.className,
         level: character.level,
         totals: sheetTotals(totals),
-        equipped: sheetEquipped(slots),
+        equipped: sheetEquipped(slots, marks),
         categories: SHEET_CATEGORIES.map((category) => ({
           category,
           entries: items
@@ -255,7 +273,9 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
     }
     if (c.equipped.length > 0) {
       w.text("Equipped", { bold: true, size: 13, gap: 8 });
-      for (const q of c.equipped) w.text(`${q.slot}: ${q.entry}`, { indent: 12 });
+      for (const q of c.equipped) {
+        w.text(`${q.slot}: ${q.entry}${q.marks ? ` (${q.marks.join(", ")})` : ""}`, { indent: 12 });
+      }
     }
     for (const { category, entries } of c.categories) {
       if (entries.length === 0) continue;

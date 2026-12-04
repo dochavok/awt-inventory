@@ -1,6 +1,7 @@
 // Grants through the data layer (GR-2, GR-5, TI-4, TI-5): which sources can
 // carry them, and that totals follow every change at once.
-// Also equipping through the store (EQ-2, EQ-4, EQ-8) and the checks on each grant (GR-1).
+// Also equipping through the store (EQ-2, EQ-4, EQ-8), with its permission warnings and
+// the "Needs …" marks on an entry read with its slot (EQ-9), and the checks on each grant (GR-1).
 // The methods that do a page's work in fewer reads (TF-2, NF-5) give the same answers as
 // the ones they replace, and removing a grant or a title reads each record it needs once.
 
@@ -1225,6 +1226,101 @@ rule(
       null,
       undefined,
     ]);
+  },
+);
+
+rule(
+  { req: ["EQ-9"], m: "M5" },
+  "equipping through the store returns the permission warnings, and the entry is equipped all the same",
+  async () => {
+    const w = world();
+    const bram = w.as("bram");
+    await seedProfile(bram, "bram");
+    const isolde = await seedCharacter(bram, "isolde");
+    const characterId = isolde.character.id;
+    const bow = await bram.addEntry(characterId, {
+      category: "weapons",
+      name: "Hunting Bow",
+      hands: 2,
+      range: "ranged",
+    });
+    const check = await bram.equip(bow.id, "both-hands");
+    expect(
+      [check.outcome, check.warnings.map((w) => [w.permission, w.message]).sort()],
+      "equipping Hunting Bow on Isolde",
+    ).toEqual([
+      "allowed",
+      [
+        ["ranged-weapon-use", "Needs Ranged Weapon Use"],
+        ["weapon-use", "Needs Weapon Use"],
+      ],
+    ]);
+    expect((await bram.entryWithSlot(characterId, bow.id)).slot, "where Hunting Bow is").toBe("both-hands");
+
+    const cap = await bram.addEntry(characterId, { category: "armor", name: "Felt Cap", slotKind: "head" });
+    const [first] = await bram.equipFirst(characterId, cap.id, ["head"]);
+    expect(
+      [first?.outcome, first?.warnings.map((w) => [w.permission, w.message])],
+      "equipping Felt Cap on Isolde in the first free place",
+    ).toEqual(["allowed", [["armor-use", "Needs Armor Use"]]]);
+  },
+);
+
+rule(
+  { req: ["EQ-9", "EQ-5", "GR-2"], m: "M5" },
+  "an equipped entry read with its slot carries its marks, which go when a manual grant gives the permission",
+  async () => {
+    const w = world();
+    const bram = w.as("bram");
+    await seedProfile(bram, "bram");
+    const isolde = await seedCharacter(bram, "isolde");
+    const characterId = isolde.character.id;
+    const bow = await bram.addEntry(characterId, {
+      category: "weapons",
+      name: "Hunting Bow",
+      hands: 2,
+      range: "ranged",
+    });
+    const cap = await bram.addEntry(characterId, { category: "armor", name: "Felt Cap", slotKind: "head" });
+    await bram.equip(bow.id, "both-hands");
+    const marks = async (entryId: string) =>
+      (await bram.entryWithSlot(characterId, entryId)).marks.map((m) => [m.entryId, m.permission, m.message]).sort();
+    expect(await marks(bow.id), "Hunting Bow's marks, read with its slot").toEqual([
+      [bow.id, "ranged-weapon-use", "Needs Ranged Weapon Use"],
+      [bow.id, "weapon-use", "Needs Weapon Use"],
+    ]);
+    expect(await marks(cap.id), "Felt Cap's marks, not equipped").toEqual([]);
+    await bram.addManualGrant(characterId, "DM ruling, made-up faire", [
+      { kind: "permission", permission: "weapon-use" },
+    ]);
+    expect(await marks(bow.id), "Hunting Bow's marks with the manual grant").toEqual([
+      [bow.id, "ranged-weapon-use", "Needs Ranged Weapon Use"],
+    ]);
+  },
+);
+
+rule(
+  { req: ["EQ-9", "NF-5"], m: "M5" },
+  "reading an entry with its slot reads the character's other entries and titles only for an equipped weapon or armor",
+  async () => {
+    const { w, bram, aldric, id } = await bramWithAldric();
+    const characterId = aldric.character.id;
+    const cases: [string, string, number][] = [
+      ["the Hooded Lantern, not equipped", "aldric-lantern", 0],
+      ["the Amber Charm, an arcane item", "aldric-charm", 0],
+      ["Duskfang, an equipped weapon", "aldric-sword", 1],
+      ["Hawkeye Helm, equipped armor", "aldric-helm", 1],
+    ];
+    for (const [what, fixtureId, reads] of cases) {
+      const titles = vi.spyOn(w.db.titles, "values");
+      const entries = vi.spyOn(w.db.entries, "values");
+      await bram.entryWithSlot(characterId, id(fixtureId));
+      expect([titles.mock.calls.length, entries.mock.calls.length], `[titles, entry lists] read for ${what}`).toEqual([
+        reads,
+        reads,
+      ]);
+      vi.restoreAllMocks();
+    }
   },
 );
 

@@ -1,15 +1,25 @@
 // A character's equipment (section 9): the paper doll with both hands, every
 // slot with what's in it or Empty, extra slots marked with where they come from
-// (EQ-1, EQ-5), the arcane slots and their count (EQ-6, EQ-7), and over-limit
-// alerts (EQ-8). Anything equipped can be unequipped here (EQ-4).
+// (EQ-1, EQ-5), the arcane slots and their count (EQ-6, EQ-7), over-limit
+// alerts (EQ-8), and "Needs …" marks on what lacks a permission (EQ-9).
+// Anything equipped can be unequipped here (EQ-4).
 
 import { sourceLabel } from "../../data/totals-text";
-import { slotState } from "../../rules/equipping";
-import type { OverLimitAlert, Occupant } from "../../rules/types";
+import { permissionMarks, slotState } from "../../rules/equipping";
+import type { OverLimitAlert, Occupant, PermissionMark } from "../../rules/types";
 import { arcaneCount, slotParts } from "../grant-text";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, Loading, useScreenData } from "./common";
+
+/** EQ-9's "Needs …" marks on one equipped entry, apart from EQ-8's alerts; nothing when it has none. */
+export function Marks({ marks }: { marks: PermissionMark[] }) {
+  return marks.map((m) => (
+    <span key={m.permission} className="tag">
+      {m.message}
+    </span>
+  ));
+}
 
 /** EQ-8's alerts; nothing when there are none. */
 export function Alerts({ alerts }: { alerts: OverLimitAlert[] }) {
@@ -37,6 +47,9 @@ export function Equipment({ services, id }: { services: Services; id: string }) 
   if (!screen.data) return <Loading error={screen.error} />;
   const { sheet, alerts } = screen.data;
   const state = slotState(sheet, ref);
+  // EQ-9: worked out from the sheet each time, so they follow permissions lost or gained.
+  const marks = permissionMarks(sheet, ref);
+  const marksOf = (occupant: Occupant) => marks.filter((m) => m.entryId === occupant.entryId);
 
   const unequip = (occupant: Occupant) =>
     void action.run(async () => {
@@ -77,6 +90,7 @@ export function Equipment({ services, id }: { services: Services; id: string }) 
                   {from && <span className="hint">{from}</span>}
                   {i >= kind.allowed && <span className="tag">Over the limit</span>}
                   <span className={slot.occupant ? "name" : "hint"}>{holds}</span>
+                  {slot.occupant && <Marks marks={marksOf(slot.occupant)} />}
                   {slot.occupant && unequipButton(slot.occupant)}
                 </li>
               );

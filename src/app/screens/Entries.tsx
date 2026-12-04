@@ -8,14 +8,15 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { matchesFilter } from "../../data/search";
 import type { EntryListItem, EntryPatch, GainOptions, NewEntry } from "../../data/types";
 import { categoryName, LIMITS } from "../../data/validate";
-import type { Character, Entry, ItemCategory, ItemEntry, ReferenceData } from "../../rules/types";
+import type { Character, Entry, ItemCategory, ItemEntry, PermissionMark, ReferenceData } from "../../rules/types";
 import { go, href } from "../router";
 import type { Services } from "../services";
 import { offerUndo, UndoBar } from "../undo";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, DayField, Hinted, Loading, pickedDate, useScreenData } from "./common";
 import { equipTargets, slotTargetName } from "../../rules/equipping";
-import { named } from "../grant-text";
+import { equippedNotice, named } from "../grant-text";
+import { Marks } from "./Equipment";
 import { chooseable, equipIn, equipWherever, GrantsEditor } from "./grants";
 
 /** Only consumables and components can be marked used (IN-12). */
@@ -62,10 +63,13 @@ export function Category({ services, id, category }: { services: Services; id: s
       items: data.items.map((item) => (item.entry.id === entryId ? { ...item, equipped } : item)),
     }));
   // Equip in one tap where the entry fits (NF-1, EQ-2); a block changes nothing and says why.
+  // The row says it's equipped; a permission warning is said too (EQ-9).
   const equip = (entry: Entry) =>
     void action.run(async () => {
-      await equipWherever(services, entry);
+      const check = await equipWherever(services, entry);
       markEquipped(entry.id, true);
+      if (check.warnings.length === 0) return;
+      return equippedNotice("name" in entry ? entry.name : "", check.warnings);
     });
   const unequip = (entry: Entry) =>
     void action.run(async () => {
@@ -761,7 +765,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
-  const { character, entry, slot } = screen.data;
+  const { character, entry, slot, marks } = screen.data;
   if (!entry || entry.category === "skills") {
     return (
       <>
@@ -823,10 +827,11 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
         services={services}
         entry={entry}
         slot={slot}
+        marks={marks}
         busy={action.busy}
-        onChange={(change, message) =>
+        onChange={(change) =>
           void action.run(async () => {
-            await change();
+            const message = await change();
             await screen.refresh();
             return message;
           })
@@ -895,36 +900,43 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
 }
 
 /**
- * Where an entry is equipped, with Unequip; or Equip, a one-handed weapon choosing its hand
- * (EQ-2 to EQ-5, EQ-7). Nothing for what can't be equipped. `onChange` runs a change and reloads.
+ * Where an entry is equipped, with its "Needs …" marks (EQ-9) and Unequip; or Equip, a
+ * one-handed weapon choosing its hand (EQ-2 to EQ-5, EQ-7). Nothing for what can't be
+ * equipped. `onChange` runs a change, which returns what to say, and reloads.
  */
 function Equipping({
   services,
   entry,
   slot,
+  marks,
   busy,
   onChange,
 }: {
   services: Services;
   entry: ItemEntry;
   slot: string | undefined;
+  marks: PermissionMark[];
   busy: boolean;
-  onChange: (change: () => Promise<void>, message: string) => void;
+  onChange: (change: () => Promise<string>) => void;
 }) {
   const { store, ref } = services;
   const targets = equipTargets(entry);
   if (targets.length === 0) return null;
+  const unequip = async () => {
+    await store.unequip(entry.id);
+    return `${entry.name} unequipped.`;
+  };
+  const equip = async (target: string) => equippedNotice(entry.name, (await equipIn(services, entry, target)).warnings);
   return (
     <section className="card" aria-labelledby="equip-title">
       <h2 id="equip-title">Equipping</h2>
       {slot !== undefined ? (
         <>
-          <p>{`Equipped in ${slotTargetName(ref, slot)}`}</p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onChange(() => store.unequip(entry.id), `${entry.name} unequipped.`)}
-          >
+          <p>
+            {`Equipped in ${slotTargetName(ref, slot)}`}
+            <Marks marks={marks} />
+          </p>
+          <button type="button" disabled={busy} onClick={() => onChange(unequip)}>
             Unequip
           </button>
         </>
@@ -933,12 +945,7 @@ function Equipping({
           <p className="hint">Not equipped. Its grants count only while it&apos;s equipped.</p>
           <div className="actions">
             {targets.map((target) => (
-              <button
-                key={target}
-                type="button"
-                disabled={busy}
-                onClick={() => onChange(() => equipIn(services, entry, target), `${entry.name} equipped.`)}
-              >
+              <button key={target} type="button" disabled={busy} onClick={() => onChange(() => equip(target))}>
                 {targets.length === 1 ? "Equip" : `Equip in ${slotTargetName(ref, target)}`}
               </button>
             ))}

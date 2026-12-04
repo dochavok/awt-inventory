@@ -5,16 +5,17 @@
 
 import { damageLineText, damageText, grantLineText, sourceLabel, totalRows, type TotalRow } from "../data/totals-text";
 import { classBonusShown } from "../rules/totals";
-import type {
-  ArcaneState,
-  SlotView,
-  Effect,
-  Grant,
-  NewGrant,
-  Permission,
-  ReferenceData,
-  Total,
-  Totals,
+import {
+  PERMISSION_NAMES,
+  type ArcaneState,
+  type SlotView,
+  type Effect,
+  type EquipWarning,
+  type Grant,
+  type NewGrant,
+  type ReferenceData,
+  type Total,
+  type Totals,
 } from "../rules/types";
 
 /** GR-1's kinds as the grant form offers them, in GR-1's order, then effects (GR-6). */
@@ -31,13 +32,18 @@ export const KIND_NAMES: Record<NewGrant["kind"], string> = {
   effect: "Effect",
 };
 
-/** GR-1's permissions, as the game names them. */
-export const PERMISSION_NAMES: Record<Permission, string> = {
-  "weapon-use": "Weapon Use",
-  "ranged-weapon-use": "Ranged Weapon Use",
-  "armor-use": "Armor Use",
-  "dual-wielding": "Dual Wielding",
-};
+export { PERMISSION_NAMES };
+
+/**
+ * What the screen says once an entry is equipped: "<name> equipped.", and its permission
+ * warnings with what to do, as the skill picker says its own (EQ-9, SK-3).
+ */
+export function equippedNotice(name: string, warnings: EquipWarning[]): string {
+  if (warnings.length === 0) return `${name} equipped.`;
+  const what = warnings.length === 1 ? "the skill that gives it" : "the skills that give them";
+  const notes = warnings.map((w) => `${w.message}.`).join(" ");
+  return `${name} equipped. DMs sometimes allow this, but note: ${notes} Add ${what}, or a manual grant if a DM allows it.`;
+}
 
 /** GR-6's effects, as the game names them. */
 export const EFFECT_NAMES: Record<Effect, string> = {

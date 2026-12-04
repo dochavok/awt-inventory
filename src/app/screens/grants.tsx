@@ -361,24 +361,29 @@ export function GrantsEditor({
 }
 
 /** A blocked equip as a refusal the screen shows, naming the slot and what's in it (EQ-2); NF-12 doesn't report it. */
-function refused(check: EquipCheck): never {
-  throw new ValidationError("slot", check.block?.message ?? "That can't be equipped.");
-}
-
-/** Equips an entry in `target`; a block changes nothing and is thrown as a refusal. */
-export async function equipIn(services: Services, entry: Entry, target: string): Promise<void> {
-  const [check] = await services.store.equipFirst(entry.characterId, entry.id, [target]);
-  if (check?.outcome === "blocked") refused(check);
+function refused(check: EquipCheck | undefined): never {
+  throw new ValidationError("slot", check?.block?.message ?? "That can't be equipped.");
 }
 
 /**
- * Equips an entry in the first place it fits that's free, in one tap (NF-1). If none is,
- * nothing changes, and the first place's block is thrown (EQ-2). Only for an entry that
- * can be equipped somewhere (equipTargets isn't empty).
+ * Equips an entry in `target`, returning the check with its warnings (EQ-9); a block changes
+ * nothing and is thrown as a refusal.
  */
-export async function equipWherever(services: Services, entry: Entry): Promise<void> {
+export async function equipIn(services: Services, entry: Entry, target: string): Promise<EquipCheck> {
+  const [check] = await services.store.equipFirst(entry.characterId, entry.id, [target]);
+  if (check?.outcome !== "allowed") refused(check);
+  return check;
+}
+
+/**
+ * Equips an entry in the first place it fits that's free, in one tap (NF-1), returning the
+ * check with its warnings (EQ-9). If none is, nothing changes, and the first place's block is
+ * thrown (EQ-2). Only for an entry that can be equipped somewhere (equipTargets isn't empty).
+ */
+export async function equipWherever(services: Services, entry: Entry): Promise<EquipCheck> {
   const checks = await services.store.equipFirst(entry.characterId, entry.id, equipTargets(entry));
-  if (checks.at(-1)?.outcome === "allowed") return;
+  const last = checks.at(-1);
+  if (last?.outcome === "allowed") return last;
   // Every check was a block. A one-handed weapon tried in both hands: say both are full, and what's in each (EQ-3).
   const [main, off] = checks.map((c) => (c.block?.reason === "slot-full" ? c.block.occupants[0] : undefined));
   if (checks.length === 2 && main && off) {
@@ -390,5 +395,5 @@ export async function equipWherever(services: Services, entry: Entry): Promise<v
         : `Both hands are full: ${main.name} is in the Main hand and ${off.name} in the Off hand.`,
     );
   }
-  if (checks[0]) refused(checks[0]);
+  refused(checks[0]);
 }

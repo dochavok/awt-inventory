@@ -4,4 +4,12 @@
 export * from "./types";
 export { skillPicker, skillWarnings, recordCheck, missingSkillLevels, placements, skillRetired } from "./skills";
 export { computeTotals, classBonusShown, dieSourceName, sourceName } from "./totals";
-export { slotState, checkEquip, overLimitAlerts, fitsSlot, equipTargets, slotTargetName } from "./equipping";
+export {
+  slotState,
+  checkEquip,
+  overLimitAlerts,
+  fitsSlot,
+  equipTargets,
+  slotTargetName,
+  permissionMarks,
+} from "./equipping";
