@@ -73,7 +73,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | GR-11 | Must | M4 | browser/equipping.spec.ts (3), data/search-export.test.ts (1), properties/totals.test.ts (1), rules/totals.test.ts (12) |
 | GR-12 | Must | M4 | browser/equipping.spec.ts (3), properties/totals.test.ts (1), rules/totals.test.ts (11) |
 | GR-13 | Should | M4 | access/firestore-store.test.ts (1), app/totals-view.test.ts (4), browser/equipping.spec.ts (1), browser/inventory.spec.ts (2), data/grants.test.ts (4), data/inventory.test.ts (1), data/search-export.test.ts (2), properties/damage.test.ts (4), refdata/refdata.test.ts (3), rules/totals.test.ts (10) |
-| EQ-1 | Must | M4 | browser/equipping.spec.ts (1), data/inventory.test.ts (1), rules/equipping.test.ts (10), rules/totals.test.ts (2) |
+| EQ-1 | Must | M4 | browser/equipping.spec.ts (1), data/inventory.test.ts (1), rules/equipping.test.ts (11), rules/totals.test.ts (2) |
 | EQ-2 | Must | M4 | access/firestore-store.test.ts (1), browser/equipping.spec.ts (4), data/grants.test.ts (5), properties/equipping.test.ts (1), rules/equipping.test.ts (5) |
 | EQ-3 | Must | M4 | browser/equipping.spec.ts (4), data/grants.test.ts (2), properties/equipping.test.ts (1), rules/equipping.test.ts (11) |
 | EQ-4 | Must | M4 | access/firestore-store.test.ts (1), access/privacy.test.ts (2), browser/equipping.spec.ts (2), data/grants.test.ts (8), data/inventory.test.ts (1), data/search-export.test.ts (1), rules/equipping.test.ts (3) |
@@ -81,7 +81,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | EQ-6 | Must | M4 | browser/equipping.spec.ts (1), data/grants.test.ts (1), rules/equipping.test.ts (8) |
 | EQ-7 | Must | M4 | browser/equipping.spec.ts (1), properties/equipping.test.ts (1), rules/equipping.test.ts (7) |
 | EQ-8 | Must | M4 | access/offline.test.ts (1), browser/equipping.spec.ts (1), data/grants.test.ts (13), data/privacy.test.ts (1), properties/equipping.test.ts (1), properties/totals.test.ts (1), rules/equipping.test.ts (13) |
-| EQ-9 | Should | M5 | browser/equipping.spec.ts (1), data/grants.test.ts (3), data/search-export.test.ts (1), rules/equipping.test.ts (25) |
+| EQ-9 | Should | M5 | browser/equipping.spec.ts (1), data/grants.test.ts (3), data/search-export.test.ts (1), rules/equipping.test.ts (26) |
 | EQ-10 | Should | M5 | properties/equipping.test.ts (1), rules/equipping.test.ts (7) |
 | EQ-11 | Should | M5 | rules/equipping.test.ts (3) |
 | SE-1 | Must | M3 | access/firestore-store.test.ts (1), browser/search-export.spec.ts (1), data/privacy.test.ts (1), data/search-export.test.ts (10), rules/skills.test.ts (3) |

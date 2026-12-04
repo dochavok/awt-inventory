@@ -2,7 +2,7 @@
 // for a character that isn't there, the link back to the character, dates, and
 // an equipped entry's "Needs …" marks.
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { NotFoundError } from "../../errors";
 import type { Character, PermissionMark } from "../../rules/types";
 import { href } from "../router";
@@ -174,11 +174,15 @@ export function LevelInput({
   );
 }
 
-/** EQ-9's "Needs …" marks on one equipped entry, apart from EQ-8's alerts; nothing when it has none. */
+/**
+ * EQ-9's "Needs …" marks on one equipped entry, apart from EQ-8's alerts; nothing when it has none.
+ * Each starts with a space, so the text beside it never runs into it ("Main hand Needs …").
+ */
 export function Marks({ marks }: { marks: PermissionMark[] }) {
   return marks.map((m) => (
-    <span key={m.permission} className="tag">
-      {m.message}
-    </span>
+    <Fragment key={m.permission}>
+      {" "}
+      <span className="tag">{m.message}</span>
+    </Fragment>
   ));
 }

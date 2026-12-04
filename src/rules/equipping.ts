@@ -405,14 +405,16 @@ export function permissionMarks(sheet: CharacterSheet, ref: ReferenceData): Perm
 
 /**
  * The warnings for equipping `entryId` in `target` (EQ-9): the marks that equipping it would
- * add, on it or (Dual Wielding) on the weapon already in the Off hand. Equipping only adds
- * grants, so it never takes a permission away.
+ * add, on it or (Dual Wielding) on each weapon already in an Off hand. Equipping only adds
+ * grants, so it never takes a permission away. One warning per permission, however many
+ * entries it marks.
  */
 function newMarks(sheet: CharacterSheet, ref: ReferenceData, entryId: Id, target: SlotTarget): EquipCheck["warnings"] {
   const key = (m: PermissionMark) => `${m.entryId} ${m.permission}`;
   const before = new Set(permissionMarks(sheet, ref).map(key));
   const after = permissionMarks({ ...sheet, equipped: [...sheet.equipped, { entryId, slot: target }] }, ref);
-  return after.filter((m) => !before.has(key(m))).map(({ permission, message }) => ({ permission, message }));
+  const added = new Map(after.filter((m) => !before.has(key(m))).map((m) => [m.permission, m.message]));
+  return [...added].map(([permission, message]) => ({ permission, message }));
 }
 
 // ---------------------------------------------------------------- over-limit alerts (EQ-8)

@@ -1009,7 +1009,9 @@ browserRule(
     await expect(rowFor(page, "Hand Axe"), "Hand Axe once equipped").toContainText("Equipped");
 
     await openEntry(page, "Hand Axe");
-    await expect(page.getByRole("region", { name: "Equipping" }), "the axe's page").toContainText("Needs Weapon Use");
+    await expect(page.getByRole("region", { name: "Equipping" }), "the axe's page").toContainText(
+      "Equipped in Main hand Needs Weapon Use",
+    );
 
     await openFromCharacter(page, brin, /^Equipment/, "Equipment");
     await expect(slotRow(page, "Main hand"), "Brin's Main hand").toContainText("Hand Axe");
