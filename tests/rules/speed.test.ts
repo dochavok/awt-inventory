@@ -32,7 +32,7 @@ rule(
     slotState(sheet, ref);
     overLimitAlerts(sheet, ref);
     const elapsed = performance.now() - start;
-    expect(totals.cm.value, "the big character's CM (unequipped trinkets don't count)").toBe(170);
+    expect(totals.cm.value, "the big character's CM (170, and +1 from each of the 982 active trinkets)").toBe(1152);
     expect(elapsed, "milliseconds to work out everything").toBeLessThan(200);
   },
 );
