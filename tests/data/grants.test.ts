@@ -1,5 +1,6 @@
 // Grants through the data layer (GR-2, GR-5, TI-4, TI-5): which sources can
-// carry them, and that totals follow every change at once.
+// carry them, and that totals follow every change at once, an item that isn't
+// arcane's while it's active (IN-17) included.
 // Also equipping through the store (EQ-2, EQ-4, EQ-8), with its permission warnings and
 // the "Needs …" marks on an entry read with its slot (EQ-9), and the checks on each grant (GR-1).
 // The methods that do a page's work in fewer reads (TF-2, NF-5) give the same answers as
@@ -1455,5 +1456,64 @@ rule(
       (await bram.sheet(isolde.character.id)).equipped.some((q) => q.entryId === dagger.id),
       "Isolde's dagger equipped",
     ).toBe(false);
+  },
+);
+
+// ---------------------------------------------------------------- active items (IN-17)
+
+rule(
+  { req: ["IN-17", "GR-3", "GR-5"], m: "M5" },
+  "a plain item's grants count on the Items line while it's active, one added without the setting too, and stop when it's inactive",
+  async () => {
+    const { bram, aldric, id } = await bramWithAldric();
+    const characterId = aldric.character.id;
+    // The Hooded Lantern is added with no active setting, as items stored before it existed are.
+    await bram.addGrant({ entryId: id("aldric-lantern") }, { kind: "cm", amount: 3 });
+    const cm = async () => {
+      const { value, lines } = (await bram.totals(characterId)).cm;
+      return [value, lines.find((l) => l.group === "items")?.value];
+    };
+    expect(await cm(), "Aldric's CM and Items line with the lantern's +3").toEqual([173, 3]);
+    await bram.setActive(id("aldric-lantern"), false);
+    expect(await cm(), "Aldric's CM and Items line, the lantern inactive").toEqual([170, undefined]);
+    await bram.updateEntry(id("aldric-lantern"), { active: true });
+    expect(await cm(), "Aldric's CM and Items line, the lantern active again").toEqual([173, 3]);
+  },
+);
+
+rule(
+  { req: ["IN-17", "EQ-8", "IN-14"], m: "M5" },
+  "making a plain item inactive, arcane or given away takes its slot away, and the alert names the change",
+  async () => {
+    const cases: [string, (s: Awaited<ReturnType<typeof bramWithAldric>>, rope: string) => Promise<unknown>][] = [
+      ["unequipped", ({ bram }, rope) => bram.setActive(rope, false)],
+      ["unequipped", ({ bram }, rope) => bram.updateEntry(rope, { active: false })],
+      ["unequipped", ({ bram }, rope) => bram.updateEntry(rope, { arcane: true })],
+      ["given-away", ({ bram }, rope) => bram.markTraded(rope, { kind: "given-away", quantity: 1 })],
+    ];
+    for (const [i, [reason, lose]] of cases.entries()) {
+      const s = await bramWithAldric();
+      const characterId = s.aldric.character.id;
+      const rope = await s.bram.addEntry(characterId, {
+        category: "items",
+        name: "Climbing Rope",
+        arcane: false,
+        quantity: 2,
+        grants: [{ kind: "slots", slotKind: "back", amount: 1 }],
+      });
+      const pack = await s.bram.addEntry(characterId, {
+        category: "armor",
+        name: "Traveller's Pack",
+        slotKind: "back",
+      });
+      await s.bram.equip(s.id("aldric-cloak"), "back");
+      expect((await s.bram.equip(pack.id, "back")).outcome, `a second Back item before case ${i}`).toBe("allowed");
+      await lose(s, rope.id);
+      const alerts = await s.bram.alerts(characterId);
+      expect(
+        alerts.map((a) => [a.scope, a.equipped, a.allowed, a.lost?.reason]),
+        `Aldric's alerts after case ${i} (${reason})`,
+      ).toEqual([[{ type: "slot-kind", id: "back" }, 2, 1, reason]]);
+    }
   },
 );

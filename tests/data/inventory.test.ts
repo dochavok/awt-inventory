@@ -1,4 +1,4 @@
-// Inventory entries (section 5: IN-1 to IN-16), through the data layer. Skills
+// Inventory entries (section 5: IN-1 to IN-17), through the data layer. Skills
 // are in tests/data/skills.test.ts; what entries grant, in grants.test.ts.
 // A weapon's earlier extra damage field is no longer used (IN-3).
 
@@ -699,5 +699,102 @@ rule(
     expect(await bram.history(characterId), "Aldric's history after an edit with no gain").toEqual(before);
     const raised = bram.updateEntry(id("aldric-draught"), { quantity: 4 }, { link: "not a web address" });
     await expect(raised, "raising the quantity with that link").rejects.toMatchObject({ field: "link" });
+  },
+);
+
+// ---------------------------------------------------------------- active items (IN-17)
+
+/** Aldric's items in list order, each with whether the list marks it equipped or active (IN-9). */
+async function itemsMarked(bram: Awaited<ReturnType<typeof bramWithAldric>>["bram"], characterId: string) {
+  return (await bram.listEntries(characterId, "items")).map((i) => [
+    i.entry.category !== "skills" && i.entry.name,
+    i.equipped,
+  ]);
+}
+
+rule(
+  { req: ["IN-17", "IN-9"], m: "M5" },
+  "an item that isn't arcane is active unless made inactive, one added without the setting too, and the list marks it",
+  async () => {
+    const { bram, characterId, id } = await bramWithAldric();
+    // The Hooded Lantern is added with no active setting, as items stored before it existed are.
+    const rope = await bram.addEntry(characterId, { category: "items", name: "Silk Rope", arcane: false });
+    const torch = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Pine Torch",
+      arcane: false,
+      active: false,
+    });
+    expect(await itemsMarked(bram, characterId), "Aldric's items, the Amber Charm unequipped").toEqual([
+      ["Amber Charm", false],
+      ["Hooded Lantern", true],
+      ["Pine Torch", false],
+      ["Silk Rope", true],
+    ]);
+    await bram.setActive(id("aldric-lantern"), false);
+    await bram.setActive(torch.id, true);
+    await bram.updateEntry(rope.id, { active: false });
+    expect(await bram.entry(rope.id), "Silk Rope after an edit making it inactive").toMatchObject({ active: false });
+    expect(await itemsMarked(bram, characterId), "Aldric's items after the changes").toEqual([
+      ["Amber Charm", false],
+      ["Hooded Lantern", false],
+      ["Pine Torch", true],
+      ["Silk Rope", false],
+    ]);
+  },
+);
+
+rule(
+  { req: ["IN-17"], m: "M5" },
+  "an arcane item has no active setting: giving it one, or making it active, is refused, naming it",
+  async () => {
+    const { bram, characterId, id } = await bramWithAldric();
+    const added = bram.addEntry(characterId, { category: "items", name: "Owl Charm", arcane: true, active: true });
+    await expect(added, "adding an arcane Owl Charm marked active").rejects.toMatchObject({ field: "active" });
+    const edited = bram.updateEntry(id("aldric-charm"), { active: false });
+    await expect(edited, "editing the arcane Amber Charm to be inactive").rejects.toMatchObject({ field: "active" });
+    const made = bram.setActive(id("aldric-charm"), true);
+    await expect(made, "making the arcane Amber Charm active").rejects.toThrow(ValidationError);
+    await expect(made, "the refusal for the Amber Charm").rejects.toThrow(/Amber Charm/);
+    expect(await bram.entry(id("aldric-charm")), "the Amber Charm as stored").not.toHaveProperty("active");
+  },
+);
+
+rule(
+  { req: ["IN-17", "EQ-4"], m: "M5" },
+  "making an item arcane or not arcane sets it active: an equipped charm made plain is unequipped and active",
+  async () => {
+    const { bram, aldric, characterId, id } = await bramWithAldric({ full: true });
+    await bram.setActive(id("aldric-lantern"), false);
+    await bram.updateEntry(id("aldric-lantern"), { arcane: true });
+    expect(await bram.entry(id("aldric-lantern")), "the Hooded Lantern made arcane").not.toHaveProperty("active");
+    await bram.updateEntry(id("aldric-lantern"), { arcane: false });
+    await bram.updateEntry(id("aldric-charm"), { arcane: false });
+    const sheet = await bram.sheet(aldric.character.id);
+    expect(
+      sheet.equipped.some((q) => q.entryId === id("aldric-charm")),
+      "the Amber Charm still in an arcane slot",
+    ).toBe(false);
+    expect(await itemsMarked(bram, characterId), "Aldric's items, both made plain again").toEqual([
+      ["Amber Charm", true],
+      ["Hooded Lantern", true],
+    ]);
+  },
+);
+
+rule(
+  { req: ["IN-17", "IN-14"], m: "M5" },
+  "an active item is made inactive when part of it is given away",
+  async () => {
+    const { bram, characterId } = await bramWithAldric();
+    const ropes = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Silk Rope",
+      arcane: false,
+      quantity: 2,
+    });
+    await bram.markTraded(ropes.id, { kind: "given-away", quantity: 1 });
+    const item = (await bram.listEntries(characterId, "items")).find((i) => i.entry.id === ropes.id);
+    expect([item?.entry.quantity, item?.equipped], "Silk Rope left, and whether it's active").toEqual([1, false]);
   },
 );

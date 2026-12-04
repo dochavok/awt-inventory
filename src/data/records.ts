@@ -23,7 +23,7 @@ import {
   permissionMarks,
   slotState,
 } from "../rules";
-import { addsSlots, entryName as nameOf, titleApplies } from "../rules/grants";
+import { addsSlots, isActive, entryName as nameOf, titleApplies } from "../rules/grants";
 import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
 import type {
   CharacterSheet,
@@ -308,11 +308,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
   /** Whether losing these grants can take slots away, the only way a change raises an alert (EQ-8). */
   const losesSlots = (grants: SkillGrant[] | undefined) => grants?.some(addsSlots) === true;
 
-  /** Whether an entry's grants count now (GR-3): a skill's always, others while equipped or active. */
+  /** Whether an entry's grants count now (GR-3): a skill's always, others while equipped or active (IN-17). */
   function countsNow(entry: StoredEntry): boolean {
-    if (entry.category === "skills") return true;
-    if (entry.category === "allies") return entry.active;
-    return equippedAt(entry) !== undefined;
+    return entry.category === "skills" || isActive(entry) || equippedAt(entry) !== undefined;
   }
 
   /**
@@ -804,6 +802,10 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const { id: _id, characterId: _c, ...current } = entry;
       // A field left undefined is unchanged; empty text, or null for a number, clears an optional one.
       const merged: Record<string, unknown> = { ...current };
+      // IN-17: making an item arcane or not arcane sets it active (an arcane item has no setting).
+      if (patch.arcane !== undefined && entry.category === "items" && patch.arcane !== entry.arcane) {
+        delete merged.active;
+      }
       for (const [key, value] of Object.entries(patch)) if (value !== undefined) merged[key] = value;
       merged.category = entry.category;
       const fields = check.itemEntry(merged, ref, entry as unknown as Record<string, unknown>);
@@ -816,8 +818,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       if (gained !== 0) changes.push({ op: "add-quantity", entryId, by: gained });
       // Where it came from is checked, and kept, only with a gain (IN-11).
       if (gained > 0) changes.push(acquired(next, gained, gainOptions(options)).change);
-      // An ally made inactive by an edit stops granting, as with setActive (GR-3, EQ-8).
-      const deactivated = entry.category === "allies" && entry.active && next.category === "allies" && !next.active;
+      // An ally or item made inactive by an edit, or an active item made arcane, stops
+      // granting, as with setActive (GR-3, IN-17, EQ-8).
+      const deactivated = isActive(entry) && !isActive(next);
       // EQ-4: an edit to what an equipped entry fits unequips it.
       // The stored slot, not equippedAt: a slot left that no longer fits is cleared too (its
       // grants already didn't count, so losingFrom keeps no cause for it).
@@ -855,13 +858,10 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
     async listEntries(characterId, category, filter = {}) {
       await ownCharacter(characterId);
-      // IN-9: equipped, or active for an ally; SE-3 can filter on it.
+      // IN-9: equipped, or active for an ally or an item that isn't arcane (IN-17); SE-3 can filter on it.
       const items: EntryListItem[] = (await storedEntriesOf(characterId))
         .filter((e) => e.category === category && matchesFilter(e, filter))
-        .map((e) => ({
-          entry: plainEntry(e),
-          equipped: e.category === "allies" ? e.active : equippedAt(e) !== undefined,
-        }))
+        .map((e) => ({ entry: plainEntry(e), equipped: isActive(e) || equippedAt(e) !== undefined }))
         .filter((item) => filter.equipped === undefined || item.equipped === filter.equipped);
       return items.sort((a, b) => entryName(a.entry).localeCompare(entryName(b.entry)));
     },
@@ -951,13 +951,13 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         summary: `${kind === "traded" ? "Traded" : "Gave away"} ${quantity} × ${entry.name}`,
       });
       // At zero it leaves the inventory, but stays so a mistaken "used" can still be restored (IN-13).
-      // An equipped entry is unequipped, and an active ally made inactive, before it's traded or
-      // given away (IN-14); its grants stop counting at once (GR-5), which may raise an alert (EQ-8).
+      // An equipped entry is unequipped, and an active ally or item made inactive, before it's traded
+      // or given away (IN-14, IN-17); its grants stop counting at once (GR-5), which may raise an alert (EQ-8).
       await writeLosing(
         [
           traded.change,
           { op: "add-quantity", entryId, by: -quantity },
-          ...(entry.category === "allies" && entry.active ? update("entry", entryId, { active: false }) : []),
+          ...(isActive(entry) ? update("entry", entryId, { active: false }) : []),
           ...(stored.slot !== undefined ? update("entry", entryId, { slot: undefined }) : []),
         ],
         kind,
@@ -1163,12 +1163,21 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
     async setActive(entryId, active) {
       const entry = await ownEntry(entryId);
-      if (entry.category !== "allies") {
-        throw new ValidationError("category", `${entryName(entry)} isn't a familiar or ally, so it can't be active.`);
+      if (entry.category === "items" && entry.arcane) {
+        throw new ValidationError(
+          "active",
+          `${entryName(entry)} is arcane: it counts while it's equipped, so it can't be made active.`,
+        );
+      }
+      if (entry.category !== "allies" && entry.category !== "items") {
+        throw new ValidationError(
+          "category",
+          `${entryName(entry)} can't be active: only familiars, allies and items that aren't arcane can.`,
+        );
       }
       if (typeof active !== "boolean") throw new ValidationError("active", "Active is either on or off.");
-      if (entry.active === active) return;
-      // An ally made inactive stops granting (GR-3), like an unequipped entry.
+      if (isActive(entry) === active) return;
+      // An ally or item made inactive stops granting (GR-3, IN-17), like an unequipped entry.
       await writeLosing(update("entry", entryId, { active }), "unequipped", active ? [] : losingFrom(entry));
     },
 

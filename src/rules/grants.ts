@@ -78,9 +78,21 @@ export function equippedSlots(sheet: CharacterSheet): Map<Id, SlotTarget> {
 }
 
 /**
+ * Whether an entry is active: an ally that is (IN-6), or an item that isn't arcane and hasn't
+ * been made inactive, one stored before the setting existed included (IN-17). An arcane item
+ * never is, whatever it holds: it counts while it's equipped.
+ */
+export function isActive(entry: Entry): boolean {
+  if (entry.category === "allies") return entry.active;
+  if (entry.category === "items") return !entry.arcane && entry.active !== false;
+  return false;
+}
+
+/**
  * GR-3: the breakdown group of an entry whose grants count now, or undefined.
  * They count while it's equipped (weapons and armor in a slot, arcane items in
- * an arcane slot) or active (allies); consumables and components never.
+ * an arcane slot) or active (allies, and items that aren't arcane, IN-17);
+ * consumables and components never.
  */
 function countingGroup(entry: Entry, slot: SlotTarget | undefined): BreakdownGroup | undefined {
   switch (entry.category) {
@@ -88,9 +100,9 @@ function countingGroup(entry: Entry, slot: SlotTarget | undefined): BreakdownGro
     case "armor":
       return slot !== undefined && slot !== "arcane" ? entry.category : undefined;
     case "items":
-      return entry.arcane && slot === "arcane" ? "items" : undefined;
+      return (entry.arcane && slot === "arcane") || isActive(entry) ? "items" : undefined;
     case "allies":
-      return entry.active ? "ally" : undefined;
+      return isActive(entry) ? "ally" : undefined;
     default:
       return undefined;
   }

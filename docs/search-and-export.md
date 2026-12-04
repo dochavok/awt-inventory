@@ -14,7 +14,7 @@ Search works without signal too, on everything the app has stored on your phone.
 
 ## Filters
 
-A category's list can be filtered by rarity and by item family, and by what's equipped (**Equipped only**; for familiars and allies, **Active only**). The filters offer what that list has.
+A category's list can be filtered by rarity and by item family, and by what's equipped (**Equipped only**; for familiars and allies, **Active only**; for items, **Equipped or active only**). The filters offer what that list has.
 
 ## The printable sheet
 

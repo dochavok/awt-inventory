@@ -120,6 +120,8 @@ export interface Item extends EntryBase {
   category: "items";
   rarity?: Id;
   arcane: boolean;
+  /** IN-17: whether an item that isn't arcane is active; one without the setting is. Never on an arcane item. */
+  active?: boolean;
 }
 
 export interface Ally extends EntryBase {

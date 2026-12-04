@@ -16,11 +16,11 @@ Every entry has a name, a quantity (1 unless you say otherwise), a description (
 - Any entry outside Skills can have an **item family**, a group it belongs to by origin or theme. Type any family; the app suggests ones you've used before and common ones.
 - **Weapons** are one-handed or two-handed, melee or ranged, with a weapon group (such as Sword or Bow). A weapon's extra damage is a grant on it, added under **Grants** on its page ([Equipping and totals](equipping-and-totals.md)).
 - **Armor** has the paper-doll slot it fits. A shield fits the Off hand.
-- **Items** are arcane or not.
+- **Items** are arcane or not. An item that isn't arcane is **active** unless you untick it, and counts while it's active; an arcane item counts while it's equipped.
 - **Familiars and allies** have a type, their own hearts, and whether they're active.
 - **Components** have a tier, such as Minor or Major. Type any tier.
 
-You can change any field of an entry at any time. If you change what an equipped entry fits (an armor's slot, whether an item is arcane, or a weapon's hands), it's unequipped, so you can equip it where it now fits.
+You can change any field of an entry at any time. If you change what an equipped entry fits (an armor's slot, whether an item is arcane, or a weapon's hands), it's unequipped, so you can equip it where it now fits. An item made arcane, or not arcane, is made active again.
 
 ## Gaining, using and losing entries
 

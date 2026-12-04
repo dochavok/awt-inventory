@@ -704,6 +704,34 @@ rule(
   },
 );
 
+rule(
+  { req: ["IN-17", "GR-3"], m: "M5" },
+  "a plain item's grants count on the Items line unless it's inactive; an arcane item's only in an arcane slot",
+  () => {
+    const cmOf = (sheet: ReturnType<typeof fixtureSheet>) => {
+      const { value, lines } = computeTotals(sheet, testReferenceData()).cm;
+      return [value, lines.find((l) => l.group === "items")?.value];
+    };
+    // The Hooded Lantern, plain, has no active setting; the Amber Charm, arcane, is in an arcane slot.
+    const sheet = fixtureSheet("aldric");
+    grantOn(sheet, "aldric-lantern", { id: "g-x-lantern", kind: "cm", amount: 3 });
+    grantOn(sheet, "aldric-charm", { id: "g-x-charm", kind: "cm", amount: 2 });
+    expect(cmOf(sheet), "Aldric's CM and Items line, lantern and charm both counting").toEqual([175, 5]);
+    const lantern = sheet.entries.find((e) => e.id === "aldric-lantern")!;
+    Object.assign(lantern, { active: false });
+    expect(cmOf(sheet), "Aldric's CM and Items line, the lantern inactive").toEqual([172, 2]);
+    Object.assign(lantern, { active: true });
+    sheet.equipped = sheet.equipped.filter((q) => q.entryId !== "aldric-charm");
+    expect(cmOf(sheet), "Aldric's CM and Items line, the charm unequipped").toEqual([173, 3]);
+    // An arcane item stored as active (bad data) still counts only in an arcane slot.
+    Object.assign(
+      sheet.entries.find((e) => e.id === "aldric-charm")!,
+      { active: true },
+    );
+    expect(cmOf(sheet), "Aldric's CM and Items line, the unequipped charm marked active").toEqual([173, 3]);
+  },
+);
+
 rule({ req: ["GR-13", "GR-1"], m: "M4" }, "a manual grant's extra damage with no condition counts", () => {
   const sheet = fixtureSheet("aldric");
   sheet.manualGrants.push({
