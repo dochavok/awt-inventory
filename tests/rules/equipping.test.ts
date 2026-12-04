@@ -175,23 +175,28 @@ rule(
 
 rule(
   { req: ["EQ-9"], m: "M5" },
-  "equipping a weapon in the Main hand, with a one-handed weapon already in the Off hand, warns Needs Dual Wielding",
+  "a lone weapon in the Off hand needs Dual Wielding: Aldric's dagger is warned and marked, and Duskfang in the Main hand adds no warning",
   () => {
     const sheet = fixtureSheet("aldric");
     sheet.equipped = sheet.equipped.filter((q) => q.entryId !== "aldric-sword");
-    withEntry(sheet, DAGGER, "off-hand");
-    expect(marksOf(sheet), "Aldric's marks with only the dagger").toEqual([]);
-    const check = checkEquip(sheet, testReferenceData(), "aldric-sword", "main-hand");
+    withEntry(sheet, DAGGER);
+    const dagger = checkEquip(sheet, testReferenceData(), "x-dagger", "off-hand");
     expect(
-      [check.outcome, check.warnings.map((w) => [w.permission, w.message])],
-      "equipping Duskfang in Aldric's Main hand",
+      [dagger.outcome, dagger.warnings.map((w) => [w.permission, w.message])],
+      "equipping the dagger in Aldric's Off hand, the Main hand empty",
     ).toEqual(["allowed", [["dual-wielding", "Needs Dual Wielding"]]]);
+    sheet.equipped.push({ entryId: "x-dagger", slot: "off-hand" });
+    expect(marksOf(sheet), "Aldric's marks with only the dagger").toEqual([
+      ["x-dagger", "dual-wielding", "Needs Dual Wielding"],
+    ]);
+    const sword = checkEquip(sheet, testReferenceData(), "aldric-sword", "main-hand");
+    expect([sword.outcome, sword.warnings], "equipping Duskfang in Aldric's Main hand").toEqual(["allowed", []]);
   },
 );
 
 rule(
   { req: ["EQ-9", "EQ-1"], m: "M5" },
-  "with two Main hands, a weapon in the second makes Aldric's Off-hand dagger need Dual Wielding, as marked and warned",
+  "weapons in two Main hands need no Dual Wielding: Aldric's dagger in his second Main hand is neither warned about nor marked",
   () => {
     const sheet = fixtureSheet("aldric");
     sheet.manualGrants.push({
@@ -199,58 +204,50 @@ rule(
       reason: "DM ruling, made-up third arm",
       grants: [{ id: "g-x-hand", kind: "slots", slotKind: "main-hand", amount: 1 }],
     });
-    // Something that isn't a weapon in the first Main hand, Duskfang in the second.
-    withEntry(sheet, { id: "x-guard", category: "armor", name: "Wrist Guard", slotKind: "main-hand" });
-    sheet.equipped.unshift({ entryId: "x-guard", slot: "main-hand" });
-    sheet.manualGrants[0]!.grants.push({ id: "g-x-armor", kind: "permission", permission: "armor-use" });
-    withEntry(sheet, DAGGER, "off-hand");
-    expect(marksOf(sheet), "Aldric's marks with the guard, Duskfang and the dagger").toEqual([
-      ["x-dagger", "dual-wielding", "Needs Dual Wielding"],
-    ]);
-    sheet.equipped = sheet.equipped.filter((q) => q.entryId !== "aldric-sword");
-    expect(marksOf(sheet), "Aldric's marks with only the guard and the dagger").toEqual([]);
-    const check = checkEquip(sheet, testReferenceData(), "aldric-sword", "main-hand");
+    withEntry(sheet, DAGGER);
+    const check = checkEquip(sheet, testReferenceData(), "x-dagger", "main-hand");
     expect(
-      [check.outcome, check.warnings.map((w) => w.message)],
-      "equipping Duskfang in Aldric's second Main hand",
-    ).toEqual(["allowed", ["Needs Dual Wielding"]]);
+      [check.outcome, check.warnings],
+      "equipping the dagger in Aldric's second Main hand, Duskfang in the first",
+    ).toEqual(["allowed", []]);
+    sheet.equipped.push({ entryId: "x-dagger", slot: "main-hand" });
+    expect(marksOf(sheet), "Aldric's marks with Duskfang and the dagger in two Main hands").toEqual([]);
   },
 );
 
 rule(
   { req: ["EQ-9"], m: "M5" },
-  "the warnings name the entry's own permission first: Brin's new dagger warns Needs Weapon Use, then Needs Dual Wielding",
+  "a weapon in the Off hand without either permission warns both, in order: Brin's new dagger warns Needs Weapon Use, then Needs Dual Wielding",
   () => {
     const sheet = fixtureSheet("brin");
-    sheet.equipped = [{ entryId: "brin-dagger", slot: "off-hand" }];
+    sheet.equipped = [];
     withEntry(sheet, DAGGER);
-    const check = checkEquip(sheet, testReferenceData(), "x-dagger", "main-hand");
+    const check = checkEquip(sheet, testReferenceData(), "x-dagger", "off-hand");
     expect(
       [check.outcome, check.warnings.map((w) => w.message)],
-      "equipping the dagger in Brin's Main hand, Thornneedle in the Off hand",
+      "equipping the dagger in Brin's Off hand, nothing else equipped",
     ).toEqual(["allowed", ["Needs Weapon Use", "Needs Dual Wielding"]]);
   },
 );
 
 rule(
   { req: ["EQ-9", "EQ-1"], m: "M5" },
-  "a weapon in each of two Off hands marks both, but equipping the Main hand warns Needs Dual Wielding once",
+  "a weapon in each of two Off hands marks both, and the second is warned on its own",
   () => {
     const sheet = fixtureSheet("aldric");
-    sheet.equipped = sheet.equipped.filter((q) => q.entryId !== "aldric-sword");
     sheet.manualGrants.push({
       id: "m-x-hand",
       reason: "DM ruling, made-up third arm",
       grants: [{ id: "g-x-hand", kind: "slots", slotKind: "off-hand", amount: 1 }],
     });
     withEntry(sheet, DAGGER, "off-hand");
-    withEntry(sheet, { ...DAGGER, id: "x-dagger-2", name: "Bone Dagger" }, "off-hand");
-    const check = checkEquip(sheet, testReferenceData(), "aldric-sword", "main-hand");
+    withEntry(sheet, { ...DAGGER, id: "x-dagger-2", name: "Bone Dagger" });
+    const check = checkEquip(sheet, testReferenceData(), "x-dagger-2", "off-hand");
     expect(
       [check.outcome, check.warnings.map((w) => [w.permission, w.message])],
-      "equipping Duskfang in Aldric's Main hand, a dagger in each Off hand",
+      "equipping Bone Dagger in Aldric's second Off hand",
     ).toEqual(["allowed", [["dual-wielding", "Needs Dual Wielding"]]]);
-    sheet.equipped.push({ entryId: "aldric-sword", slot: "main-hand" });
+    sheet.equipped.push({ entryId: "x-dagger-2", slot: "off-hand" });
     expect(marksOf(sheet), "Aldric's marks with Duskfang and both daggers").toEqual([
       ["x-dagger", "dual-wielding", "Needs Dual Wielding"],
       ["x-dagger-2", "dual-wielding", "Needs Dual Wielding"],

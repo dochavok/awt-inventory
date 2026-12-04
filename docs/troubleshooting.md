@@ -54,7 +54,7 @@ A permission warning never stops you equipping: DMs sometimes allow it. The entr
 - **Needs Weapon Use:** any weapon needs Weapon Use.
 - **Needs Ranged Weapon Use:** a ranged weapon, such as a bow, needs it as well as Weapon Use.
 - **Needs Armor Use:** armor and shields need Armor Use.
-- **Needs Dual Wielding:** a one-handed weapon in each hand needs Dual Wielding; the one in the Off hand is marked. A two-handed weapon doesn't need it.
+- **Needs Dual Wielding:** a weapon in the Off hand needs Dual Wielding, even with nothing in the Main hand. If you hold only one weapon, unequip it and equip it in the Main hand. A two-handed weapon doesn't need it.
 - **A mark appeared without equipping anything:** the character lost the permission: a skill or grant was removed, or a title moved to another character. Adding it back clears the mark.
 
 ## Grants
