@@ -10,6 +10,7 @@ import { ValidationError } from "../../errors";
 import { equipTargets } from "../../rules/equipping";
 import {
   EFFECTS,
+  PERMISSION_NAMES,
   PERMISSIONS,
   type Effect,
   type EquipCheck,
@@ -19,7 +20,7 @@ import {
   type Permission,
   type ReferenceData,
 } from "../../rules/types";
-import { EFFECT_NAMES, grantText, KIND_NAMES, PERMISSION_NAMES } from "../grant-text";
+import { EFFECT_NAMES, grantText, KIND_NAMES } from "../grant-text";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";

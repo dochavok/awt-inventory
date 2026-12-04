@@ -13,10 +13,9 @@ import { go, href } from "../router";
 import type { Services } from "../services";
 import { offerUndo, UndoBar } from "../undo";
 import { Feedback, useAction } from "../useAction";
-import { BackTo, CharacterNotFound, DayField, Hinted, Loading, pickedDate, useScreenData } from "./common";
+import { BackTo, CharacterNotFound, DayField, Hinted, Loading, Marks, pickedDate, useScreenData } from "./common";
 import { equipTargets, slotTargetName } from "../../rules/equipping";
 import { equippedNotice, named } from "../grant-text";
-import { Marks } from "./Equipment";
 import { chooseable, equipIn, equipWherever, GrantsEditor } from "./grants";
 
 /** Only consumables and components can be marked used (IN-12). */

@@ -13,7 +13,16 @@ import {
   ValidationError,
 } from "../errors";
 import { localZone, sendMoreFrom, toStoredTime, utcDay } from "../platform/time";
-import { checkEquip, computeTotals, fitsSlot, overLimitAlerts, permissionMarks, slotState } from "../rules";
+import {
+  canNeedPermission,
+  checkEquip,
+  computeTotals,
+  fitsSlot,
+  marksOn,
+  overLimitAlerts,
+  permissionMarks,
+  slotState,
+} from "../rules";
 import { addsSlots, entryName as nameOf, titleApplies } from "../rules/grants";
 import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
 import type {
@@ -837,11 +846,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       if (entry?.characterId !== characterId) return { character, entry: null, marks: [] };
       const slot = equippedAt(entry);
       // EQ-9: only an equipped weapon or armor can need a permission, so only it reads the sheet (NF-5).
-      const marked = slot !== undefined && (entry.category === "weapons" || entry.category === "armor");
+      const marked = slot !== undefined && canNeedPermission(entry);
       const marks = marked
-        ? permissionMarks(await sheetFor(characterId, { characters: [stored] }), ref).filter(
-            (m) => m.entryId === entryId,
-          )
+        ? marksOn(permissionMarks(await sheetFor(characterId, { characters: [stored] }), ref), entryId)
         : [];
       return { character, entry: plainEntry(entry), slot, marks };
     },

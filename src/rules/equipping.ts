@@ -15,6 +15,7 @@ import {
 import {
   PERMISSION_NAMES,
   type ArcaneState,
+  type Armor,
   type Block,
   type BlockReason,
   type CharacterSheet,
@@ -34,6 +35,7 @@ import {
   type SlotState,
   type SlotTarget,
   type SourceRef,
+  type Weapon,
 } from "./types";
 
 const HANDS = ["main-hand", "off-hand"] as const;
@@ -358,13 +360,23 @@ export function checkEquip(sheet: CharacterSheet, ref: ReferenceData, entryId: I
  * needs no Dual Wielding until Q1 is answered.
  */
 function permissionsNeeded(entry: Entry, slot: SlotTarget, mainHand: Entry | undefined): Permission[] {
+  if (!canNeedPermission(entry)) return [];
   if (entry.category === "armor") return ["armor-use"];
-  if (entry.category !== "weapons") return [];
   const needs: Permission[] = ["weapon-use"];
   if (entry.range === "ranged") needs.push("ranged-weapon-use");
   // Only a one-handed weapon goes in one hand; a two-handed one is in both hands (EQ-3).
   if (slot === "off-hand" && mainHand?.category === "weapons") needs.push("dual-wielding");
   return needs;
+}
+
+/** Only weapons and armor (shields included) can need a permission (EQ-9). */
+export function canNeedPermission(entry: Entry): entry is Weapon | Armor {
+  return entry.category === "weapons" || entry.category === "armor";
+}
+
+/** The marks on one equipped entry (EQ-9). */
+export function marksOn(marks: PermissionMark[], entryId: Id | undefined): PermissionMark[] {
+  return marks.filter((m) => m.entryId === entryId);
 }
 
 /**
@@ -380,11 +392,12 @@ export function permissionMarks(sheet: CharacterSheet, ref: ReferenceData): Perm
   }
   const entries = new Map(sheet.entries.map((e) => [e.id, e]));
   const slots = equippedSlots(sheet);
-  const mainHand = [...slots].find(([, slot]) => slot === "main-hand")?.[0];
+  const mainHandId = [...slots].find(([, slot]) => slot === "main-hand")?.[0];
+  const mainHand = mainHandId === undefined ? undefined : entries.get(mainHandId);
   return [...slots].flatMap(([entryId, slot]) => {
     const entry = entries.get(entryId);
     if (!entry) return [];
-    return permissionsNeeded(entry, slot, mainHand === undefined ? undefined : entries.get(mainHand))
+    return permissionsNeeded(entry, slot, mainHand)
       .filter((p) => !held.has(p))
       .map((permission) => ({ entryId, permission, message: `Needs ${PERMISSION_NAMES[permission]}` }));
   });

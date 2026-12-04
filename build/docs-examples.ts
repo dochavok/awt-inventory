@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { arcaneCount, equippedNotice, slotLine, totalsView } from "../src/app/grant-text";
-import { permissionMarks, slotState } from "../src/rules/equipping";
+import { marksOn, permissionMarks, slotState } from "../src/rules/equipping";
 import { recordCheck } from "../src/rules/skills";
 import { SHOW_SKILL_TEXT } from "../src/app/settings";
 import { MemoryDatabase, createMemoryStore } from "../src/data/memory-store";
@@ -72,7 +72,7 @@ function equipmentExample(sheet: CharacterSheet, ref: ReferenceData): string {
   const marks = permissionMarks(sheet, ref);
   const slots = state.kinds.flatMap((k) => k.slots).filter((s) => s.occupant || s.source);
   const line = (slot: SlotView) => {
-    const its = marks.filter((m) => m.entryId === slot.occupant?.entryId).map((m) => m.message);
+    const its = marksOn(marks, slot.occupant?.entryId).map((m) => m.message);
     return its.length > 0 ? `${slotLine(slot)} · ${its.join(" · ")}` : slotLine(slot);
   };
   return ["```text", ...slots.map(line), arcaneCount(state.arcane), "```"].join("\n");

@@ -11,5 +11,7 @@ export {
   fitsSlot,
   equipTargets,
   slotTargetName,
+  canNeedPermission,
+  marksOn,
   permissionMarks,
 } from "./equipping";

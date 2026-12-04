@@ -15,6 +15,7 @@ import type {
   Title,
   Totals,
 } from "../rules/types";
+import { marksOn } from "../rules/equipping";
 import { totalRows } from "./totals-text";
 import type { PdfFile, PrintOptions, SheetDocument } from "./types";
 import { categoryName } from "./validate";
@@ -54,7 +55,7 @@ function sheetTotals(totals: Totals): NonNullable<SheetPage["totals"]> {
  */
 function sheetEquipped(slots: SlotState, marks: PermissionMark[]): SheetPage["equipped"] {
   const line = (slot: string, o: Occupant) => {
-    const its = marks.filter((m) => m.entryId === o.entryId).map((m) => m.message);
+    const its = marksOn(marks, o.entryId).map((m) => m.message);
     return its.length > 0 ? { slot, entry: o.name, marks: its } : { slot, entry: o.name };
   };
   return [

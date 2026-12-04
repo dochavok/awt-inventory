@@ -32,8 +32,6 @@ export const KIND_NAMES: Record<NewGrant["kind"], string> = {
   effect: "Effect",
 };
 
-export { PERMISSION_NAMES };
-
 /**
  * What the screen says once an entry is equipped: "<name> equipped.", and its permission
  * warnings with what to do, as the skill picker says its own (EQ-9, SK-3).
