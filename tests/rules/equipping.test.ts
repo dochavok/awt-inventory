@@ -191,7 +191,7 @@ rule(
 
 rule(
   { req: ["EQ-9", "EQ-1"], m: "M5" },
-  "with two Main hands, a weapon in either one makes Aldric's Off-hand dagger need Dual Wielding",
+  "with two Main hands, a weapon in the second makes Aldric's Off-hand dagger need Dual Wielding, as marked and warned",
   () => {
     const sheet = fixtureSheet("aldric");
     sheet.manualGrants.push({
@@ -207,6 +207,13 @@ rule(
     expect(marksOf(sheet), "Aldric's marks with the guard, Duskfang and the dagger").toEqual([
       ["x-dagger", "dual-wielding", "Needs Dual Wielding"],
     ]);
+    sheet.equipped = sheet.equipped.filter((q) => q.entryId !== "aldric-sword");
+    expect(marksOf(sheet), "Aldric's marks with only the guard and the dagger").toEqual([]);
+    const check = checkEquip(sheet, testReferenceData(), "aldric-sword", "main-hand");
+    expect(
+      [check.outcome, check.warnings.map((w) => w.message)],
+      "equipping Duskfang in Aldric's second Main hand",
+    ).toEqual(["allowed", ["Needs Dual Wielding"]]);
   },
 );
 
