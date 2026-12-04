@@ -208,6 +208,20 @@ rule(
 
 rule(
   { req: ["EQ-9"], m: "M5" },
+  "equipping warns only about what it adds: Brin, whose Thornneedle needs Weapon Use already, gets only Armor Use for a cap",
+  () => {
+    const sheet = fixtureSheet("brin");
+    withEntry(sheet, { id: "x-cap", category: "armor", name: "Felt Cap", slotKind: "head" });
+    const check = checkEquip(sheet, testReferenceData(), "x-cap", "head");
+    expect(
+      check.warnings.map((w) => [w.permission, w.message]),
+      "warnings equipping Felt Cap on Brin",
+    ).toEqual([["armor-use", "Needs Armor Use"]]);
+  },
+);
+
+rule(
+  { req: ["EQ-9"], m: "M5" },
   "a blocked equip carries no permission warnings: Isolde's second helm is blocked by the first",
   () => {
     const sheet = fixtureSheet("isolde");

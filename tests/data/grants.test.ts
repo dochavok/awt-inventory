@@ -1290,6 +1290,10 @@ rule(
       [bow.id, "weapon-use", "Needs Weapon Use"],
     ]);
     expect(await marks(cap.id), "Felt Cap's marks, not equipped").toEqual([]);
+    await bram.equip(cap.id, "head");
+    expect(await marks(cap.id), "Felt Cap's marks, equipped beside the bow").toEqual([
+      [cap.id, "armor-use", "Needs Armor Use"],
+    ]);
     await bram.addManualGrant(characterId, "DM ruling, made-up faire", [
       { kind: "permission", permission: "weapon-use" },
     ]);

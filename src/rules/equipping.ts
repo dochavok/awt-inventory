@@ -362,8 +362,8 @@ function permissionsNeeded(entry: Entry, slot: SlotTarget, mainHand: Entry | und
   if (entry.category !== "weapons") return [];
   const needs: Permission[] = ["weapon-use"];
   if (entry.range === "ranged") needs.push("ranged-weapon-use");
-  const twoWeapons = slot === "off-hand" && mainHand?.category === "weapons" && mainHand.hands === 1;
-  if (twoWeapons && entry.hands === 1) needs.push("dual-wielding");
+  // Only a one-handed weapon goes in one hand; a two-handed one is in both hands (EQ-3).
+  if (slot === "off-hand" && mainHand?.category === "weapons") needs.push("dual-wielding");
   return needs;
 }
 
