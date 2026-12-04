@@ -153,7 +153,7 @@ rule(
 
 rule(
   { req: ["EQ-9"], m: "M5" },
-  "with a one-handed weapon in each hand and no Dual Wielding, only the Off hand's is marked Needs Dual Wielding",
+  "without Dual Wielding, Aldric's dagger in the Off hand is marked Needs Dual Wielding, and Duskfang in the Main hand isn't",
   () => {
     const sheet = fixtureSheet("aldric");
     withEntry(sheet, DAGGER, "off-hand");
@@ -274,7 +274,7 @@ rule(
 
 rule(
   { req: ["EQ-9"], m: "M5" },
-  "equipping warns only about what it adds: Brin, whose Thornneedle needs Weapon Use already, gets only Armor Use for a cap",
+  "equipping warns only about the entry's own needs: Brin's cap warns Armor Use, not Thornneedle's Weapon Use",
   () => {
     const sheet = fixtureSheet("brin");
     withEntry(sheet, { id: "x-cap", category: "armor", name: "Felt Cap", slotKind: "head" });

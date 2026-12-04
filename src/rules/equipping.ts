@@ -401,8 +401,9 @@ export function permissionMarks(sheet: CharacterSheet, ref: ReferenceData): Perm
 
 /**
  * The warnings for equipping `entryId` in `target` (EQ-9): the marks it would have once
- * equipped, with its own grants counted. Each mark is on the entry that needs it, and
- * equipping only adds grants, so it never marks another entry.
+ * equipped, with its own grants counted. Equipping only adds grants, and an entry's needs
+ * depend only on it and its own slot, so it never marks another entry. If they ever depend
+ * on what else is equipped (Q1), compare every entry's marks before and after instead.
  */
 function newMarks(sheet: CharacterSheet, ref: ReferenceData, entryId: Id, target: SlotTarget): EquipCheck["warnings"] {
   const after = permissionMarks({ ...sheet, equipped: [...sheet.equipped, { entryId, slot: target }] }, ref);
