@@ -688,6 +688,20 @@ browserRule(
       "Mira's CM, the rope inactive",
     ).toBeVisible();
     await expect(totals, "Mira's totals, the rope inactive").not.toContainText("Items 2");
+
+    // An arcane item made not arcane starts active, and stays inactive if Active is unticked too.
+    await openFromCharacter(page, mira, /^Items/, "Items");
+    await addEntry(page, "Moon Charm", (form) => form.getByLabel("Arcane").check());
+    await openEntry(page, "Moon Charm");
+    await tap(page.getByRole("button", { name: "Edit" }), "Edit Moon Charm");
+    const charm = page.getByRole("form", { name: "Edit Moon Charm" });
+    await expect(charm.getByLabel("Active"), "Moon Charm's Active box while arcane").toHaveCount(0);
+    await charm.getByLabel("Arcane").uncheck();
+    await expect(charm.getByLabel("Active"), "Moon Charm's Active box once not arcane").toBeChecked();
+    await charm.getByLabel("Active").uncheck();
+    await charm.getByRole("button", { name: "Save" }).click();
+    await expect(charm, "Moon Charm's edit form, closed once saved").toBeHidden();
+    await expect(active, "Moon Charm's Active detail, made not arcane and unticked").toHaveText("No");
   },
 );
 

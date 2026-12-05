@@ -334,8 +334,9 @@ function fieldsOf(category: ItemCategory, entry: ItemEntry | undefined, ref: Ref
     arcane: e.arcane === true,
     allyType: text("allyType"),
     hearts: count("hearts"),
-    // An ally is inactive unless set; an item that isn't arcane is active unless set (IN-17).
-    active: category === "items" ? e.active !== false : e.active === true,
+    // An ally is inactive unless set. An item that isn't arcane is active unless set, and an
+    // arcane one made not arcane starts active, whatever it may hold (IN-17).
+    active: category === "items" ? e.arcane === true || e.active !== false : e.active === true,
     tier: text("tier"),
     source: "",
     link: "",
@@ -370,9 +371,11 @@ function entryFrom(category: ItemCategory, f: Fields, before?: ItemEntry): Recor
     case "armor":
       return { ...base, rarity: f.rarity, slotKind: f.slotKind };
     case "items": {
-      // IN-17: only an item that isn't arcane has an active setting. An edit sends it only if
-      // it changes, so an edit to other fields never overwrites another phone's change (NF-3).
-      const changed = !before || f.active !== isActive(before);
+      // IN-17: only an item that isn't arcane has an active setting. An edit sends it when the
+      // item is added, made not arcane, or the setting changes, so an edit to other fields keeps
+      // an active setting another phone changed (NF-3).
+      const wasArcane = before?.category === "items" && before.arcane;
+      const changed = !before || wasArcane || f.active !== isActive(before);
       return { ...base, rarity: f.rarity, arcane: f.arcane, ...(!f.arcane && changed ? { active: f.active } : {}) };
     }
     case "allies":

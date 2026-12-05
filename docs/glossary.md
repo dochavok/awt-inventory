@@ -16,7 +16,7 @@ The words the app uses, and what they mean in it.
 | **Paper doll** | The character's equipment slots: Head, Chest and the rest, plus Main hand and Off hand. Each piece of armor fits one kind of slot. |
 | **Arcane item / arcane slot** | An arcane item is in use only while it's in an arcane slot, and never takes a paper-doll slot. The number of arcane slots comes from class and level, plus grants. |
 | **Rarity** | An optional label on an item: Epic, Legendary, Divine or Mythic. Some rarities limit how many can be equipped or active at once. |
-| **Allowance** | How many items of a rarity a character may have equipped at once. |
+| **Allowance** | How many items of a rarity a character may have equipped or active at once. |
 | **Permission** | Whether a character may equip a kind of thing: Weapon Use, Ranged Weapon Use, Armor Use, Dual Wielding. |
 | **Grant** | Something a source adds to a character: CM, mitigation, hearts, an extra die, extra slots, an allowance, a permission, extra damage, or an effect such as a resistance. |
 | **Source** | What a grant comes from: an entry (only while equipped or active), a skill, a title, or a manual grant with a reason. |

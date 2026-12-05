@@ -435,7 +435,7 @@ The game's fixed lists are data files in the repository, not part of the code or
   - for each class: its starting number of arcane slots;
   - *source:* the AWT level chart (PDF).
 - **Paper-doll slot kinds,** including Main hand and Off hand.
-- **Rarities:** each with an optional equipped limit and an optional minimum level (EQ-10, EQ-11).
+- **Rarities:** each with an optional limit on how many are equipped or active, and an optional minimum level (EQ-10, EQ-11).
 - **Item families (suggestions only):** common families with other names players use (e.g. *Will Passion* for Passion, *hotdog* for Glizzy) and a short description. They're offered as suggestions; players can type any family.
 - **Component tiers and acquisition sources (suggestions only):** common values offered as suggestions (IN-7, IN-11). Players can type their own.
 - **Skill list:** each tree with its kind, the classes it's open to and its entry requirement; and each skill with its name, usage, tier, card text, how many times it can be taken, and *retired* or *replaced by* where they apply. A skill is in one tree, or in several when the same card is printed in several trees. In each of its trees it has its own prerequisites ("A and B", "A or B"), and it may be one of that tree's starting skills.
