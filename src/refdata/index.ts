@@ -114,7 +114,7 @@ function checkReferences(p: Partial<Parsed>): DataProblem[] {
   if (skillsFile) {
     const file = "skills.yaml";
     const trees = new Set(skillsFile.trees.map((t) => t.id));
-    const skills = new Set(skillsFile.skills.map((s) => s.id));
+    const skills = new Map(skillsFile.skills.map((s) => [s.id, s]));
     for (const skill of skillsFile.skills) {
       const seen = new Set<string>();
       for (const placement of placements(skill)) {
@@ -131,7 +131,7 @@ function checkReferences(p: Partial<Parsed>): DataProblem[] {
         problems.push(problem(file, "is replaced but not retired", skill.id));
       }
       for (const [i, replacement] of replacedBy.entries()) {
-        const by = skillsFile.skills.find((s) => s.id === replacement);
+        const by = skills.get(replacement);
         if (!by) problems.push(problem(file, `replaced by unknown skill ${replacement}`, skill.id));
         else if (replacement === skill.id) problems.push(problem(file, "replaced by itself", skill.id));
         else if (by.retired) problems.push(problem(file, `replaced by ${replacement}, which is retired`, skill.id));

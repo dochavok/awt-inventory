@@ -1227,8 +1227,10 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       );
       // The swap no longer explains an alert once the old skill is back.
       const undo = undoable(oldName, `accepting the replacement of ${oldName}`, causes, async () => {
-        // As deleting's Undo: refused if the character has gone meanwhile (CH-6), and NF-6.
-        checkCount((await sheetFor(characterId)).entries, 1 - added.length);
+        // As deleting's Undo: refused if the character has gone meanwhile (CH-6). NF-6 counts
+        // only what stays: the player may have removed what accepting added already.
+        const staying = (await sheetFor(characterId)).entries.filter((e) => !added.some((a) => a.id === e.id));
+        checkCount(staying);
         await write([
           { op: "set-entry", value: old },
           ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id })),

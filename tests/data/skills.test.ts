@@ -456,6 +456,35 @@ rule(
 );
 
 rule(
+  { req: ["SK-9", "NF-6", "IN-15"], m: "M5" },
+  "accepting a split, or undoing it, can't take a character past 1,000 entries",
+  async () => {
+    const { bram, id, entry } = await isoldeAfterListChange({ "quick-fingers": ["veil", "moonlit-step"] }, [
+      { skillId: "quick-fingers" },
+    ]);
+    const count = async () => (await bram.sheet(id)).entries.length;
+    const fill = async (to: number) => {
+      for (let n = await count(); n < to; n++) await bram.addEntry(id, { category: "consumables", name: `Tonic ${n}` });
+    };
+    await fill(1000);
+    const atLimit = bram.acceptReplacement(entry("quick-fingers"));
+    await expect(atLimit, "accepting the split with 1,000 entries").rejects.toThrow(/1,?000/);
+
+    const tonic = (await bram.listEntries(id, "consumables"))[0]!.entry.id;
+    await bram.deleteEntry(tonic);
+    const { added, undo } = await bram.acceptReplacement(entry("quick-fingers"));
+    expect(await count(), "Isolde's entries after accepting the split with 999").toBe(1000);
+    // The player removes what accepting added, and fills the room again.
+    for (const a of added) await bram.deleteEntry(a.id);
+    await fill(1000);
+    const attempt = undo();
+    await expect(attempt, "Undo with 1,000 entries again").rejects.toThrow(ValidationError);
+    await expect(attempt, "the refusal").rejects.toThrow(/1,?000/);
+    expect(await count(), "Isolde's entries after the refused Undo").toBe(1000);
+  },
+);
+
+rule(
   { req: ["SK-9", "IN-15", "CH-6"], m: "M5" },
   "Undo of accepting is refused once the character has been deleted, and writes nothing back",
   async () => {
