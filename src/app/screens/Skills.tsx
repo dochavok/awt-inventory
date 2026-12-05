@@ -173,6 +173,8 @@ function Picker({
   const [query, setQuery] = useState("");
   const [picker, setPicker] = useState<SkillPicker | null>(null);
   const [chosen, setChosen] = useState<SkillOption | null>(null);
+  // Whether the first look-up has finished, loaded or not (SK-5's link waits for it).
+  const [lookedUp, setLookedUp] = useState(false);
   const load = useAction();
 
   useEffect(() => {
@@ -181,10 +183,14 @@ function Picker({
     let current = true;
     const timer = setTimeout(
       () =>
-        void load.run(async () => {
-          const found = await store.skillPicker(character.id, { allTrees, ...(query.trim() ? { query } : {}) });
-          if (current) setPicker(found);
-        }),
+        void load
+          .run(async () => {
+            const found = await store.skillPicker(character.id, { allTrees, ...(query.trim() ? { query } : {}) });
+            if (current) setPicker(found);
+          })
+          .then(() => {
+            if (current) setLookedUp(true);
+          }),
       query ? SEARCH_PAUSE_MS : 0,
     );
     return () => {
@@ -246,9 +252,13 @@ function Picker({
           }}
         />
       )}
-      <p>
-        <a href={href("report/missing-skill")}>Not listed? Tell the maintainer</a>
-      </p>
+      {/* Shown once the list has loaded, so it doesn't move from under a finger as the list appears
+          above it; or once the list has failed to load, when a report is most needed. */}
+      {lookedUp && (
+        <p>
+          <a href={href("report/missing-skill")}>Not listed? Tell the maintainer</a>
+        </p>
+      )}
     </section>
   );
 }
