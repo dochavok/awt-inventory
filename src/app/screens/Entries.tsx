@@ -371,9 +371,9 @@ function entryFrom(category: ItemCategory, f: Fields, before?: ItemEntry): Recor
     case "armor":
       return { ...base, rarity: f.rarity, slotKind: f.slotKind };
     case "items": {
-      // IN-17: only an item that isn't arcane has an active setting. An edit sends it when the
-      // item is added, made not arcane, or the setting changes, so an edit to other fields keeps
-      // an active setting another phone changed (NF-3).
+      // IN-17: only an item that isn't arcane has an active setting. It's sent when the item is
+      // added, made not arcane (as the form opened), or the setting is changed, so an edit to
+      // other fields alone doesn't write it over another phone's change (NF-3).
       const wasArcane = before?.category === "items" && before.arcane;
       const changed = !before || wasArcane || f.active !== isActive(before);
       return { ...base, rarity: f.rarity, arcane: f.arcane, ...(!f.arcane && changed ? { active: f.active } : {}) };

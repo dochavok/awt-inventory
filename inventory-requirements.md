@@ -174,7 +174,7 @@ A character's inventory has seven categories. This section covers every category
 
 **IN-16 · Must · M2: Snapshots.** When an entry leaves the inventory (traded, given away, or used down to zero), its history record keeps a copy of the entry's details at that moment: name, category, description, notes, rarity, item family and the quantity. The record stays readable after the entry is gone.
 
-**IN-17 · Must · M5: Active items.** An item that isn't arcane has an **active** setting, as familiars and allies do (IN-6), on by default, including for items stored before it existed. Its grants count while it's active (GR-3). An arcane item has no active setting: its grants count while it's equipped in an arcane slot. Marking an item traded or given away (IN-14) makes it inactive, and making an item arcane or not arcane (EQ-4) unequips it and sets it active.
+**IN-17 · Must · M5: Active items.** An item that isn't arcane has an **active** setting, as familiars and allies do (IN-6), on by default, including for items stored before it existed. Its grants count while it's active (GR-3). An arcane item has no active setting: its grants count while it's equipped in an arcane slot. Marking an item traded or given away (IN-14) makes it inactive, and making an item arcane or not arcane (EQ-4) unequips it and sets it active, unless the same edit makes it inactive.
 
 Lost and broken entries are for later (section 18).
 
