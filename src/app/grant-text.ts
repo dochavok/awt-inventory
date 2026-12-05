@@ -45,11 +45,17 @@ export function equippedNotice(name: string, warnings: EquipWarning[]): string {
 
 /**
  * What the screen says once an entry is saved: "<name> added." for a new one (`name` given),
- * "Saved." for an edit, and for an item saved inactive because of its rarity, why (EQ-10, EQ-11).
+ * "Saved." for an edit, and if its rarity made the save leave it inactive or unequipped, why
+ * (EQ-10, EQ-11).
  */
-export function savedNotice(name: string | undefined, inactiveBecause: string | undefined): string {
+export function savedNotice(
+  name: string | undefined,
+  { inactiveBecause, unequippedBecause }: { inactiveBecause?: string; unequippedBecause?: string },
+): string {
   const done = name === undefined ? "Saved" : `${name} added`;
-  return inactiveBecause === undefined ? `${done}.` : `${done}, but inactive. ${inactiveBecause}`;
+  if (inactiveBecause !== undefined) return `${done}, but inactive. ${inactiveBecause}`;
+  if (unequippedBecause !== undefined) return `${done}, and unequipped. ${unequippedBecause}`;
+  return `${done}.`;
 }
 
 /** GR-6's effects, as the game names them. */

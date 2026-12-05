@@ -320,22 +320,26 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
   const losesLimit = (grants: SkillGrant[] | undefined) => grants?.some(raisesLimit) === true;
 
   /**
-   * Why an item can't count toward its rarity on its character (EQ-10, EQ-11, IN-17): the block's
-   * message, or undefined if it can. The item is checked as given (added, edited or stored), but
-   * inactive, so its own grants don't count yet, as an entry's don't when it's equipped (EQ-10).
-   * In `from.sheet` if the caller has read it, otherwise read only when the rarity has a limit
-   * or a minimum level, and only what the caller hasn't (`from.known`, NF-5).
+   * Why an entry can't count toward its rarity on its character (EQ-10, EQ-11, IN-17): the
+   * block's message, or undefined if it can. The entry is checked as given (added, edited or
+   * stored), but neither active nor equipped, so its own grants don't count yet, as when it's
+   * equipped (EQ-10). In `from.sheet` if the caller has read it, otherwise read only when the
+   * rarity has a limit or a minimum level, and only what the caller hasn't (`from.known`, NF-5).
    */
   async function rarityRefusal(
-    item: Entry & { characterId: Id },
+    entry: ItemEntry,
     from: { sheet?: CharacterSheet; known?: Known } = {},
   ): Promise<string | undefined> {
-    const rarity = "rarity" in item ? ref.rarities.find((r) => r.id === item.rarity) : undefined;
+    const rarity = "rarity" in entry ? ref.rarities.find((r) => r.id === entry.rarity) : undefined;
     if (rarity?.limit === undefined && rarity?.minLevel === undefined) return undefined;
-    const read = from.sheet ?? (await sheetFor(item.characterId, from.known));
-    const inactive = { ...item, active: false } as Entry;
-    const withIt = { ...read, entries: [...read.entries.filter((e) => e.id !== item.id), inactive] };
-    return rarityBlock(withIt, ref, item.id)?.block?.message;
+    const read = from.sheet ?? (await sheetFor(entry.characterId, from.known));
+    const uncounted = (entry.category === "items" ? { ...entry, active: false } : entry) as Entry;
+    const withIt = {
+      ...read,
+      entries: [...read.entries.filter((e) => e.id !== entry.id), uncounted],
+      equipped: read.equipped.filter((q) => q.entryId !== entry.id),
+    };
+    return rarityBlock(withIt, ref, entry.id)?.block?.message;
   }
 
   /** Whether an entry's grants count now (GR-3), where it's stored as equipped, if it still fits there. */
@@ -878,12 +882,20 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       // The stored slot, not equippedAt: a slot left that no longer fits is cleared too (its
       // grants already didn't count, so losingFrom keeps no cause for it).
       const refitted = stored.slot !== undefined && PLACEMENT.some((f) => f in edited);
+      // EQ-10, EQ-11: an equipped entry given a rarity it can't be held with is unequipped, saying why.
+      const unequippedBecause =
+        !refitted && equippedAt(stored) !== undefined && "rarity" in edited ? await rarityRefusal(next) : undefined;
+      const unequip = refitted || unequippedBecause !== undefined;
       await writeLosing(
-        [...update("entry", entryId, refitted ? { ...edited, slot: undefined } : edited), ...changes],
+        [...update("entry", entryId, unequip ? { ...edited, slot: undefined } : edited), ...changes],
         "unequipped",
-        deactivated || refitted ? losingFrom(stored) : [],
+        deactivated || unequip ? losingFrom(stored) : [],
       );
-      return inactiveBecause === undefined ? next : { ...next, inactiveBecause };
+      return {
+        ...next,
+        ...(inactiveBecause ? { inactiveBecause } : {}),
+        ...(unequippedBecause ? { unequippedBecause } : {}),
+      };
     },
 
     entry: ownEntry,
@@ -1053,7 +1065,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
             if (checkEquip(withIt, ref, entry.id, slot).outcome === "allowed") back.slot = slot;
           }
           if (back.category === "items" && isActive(back)) {
-            const item = { ...plainEntry(back), characterId: entry.characterId };
+            const item = { ...plainEntry(back), characterId: entry.characterId } as ItemEntry;
             if ((await rarityRefusal(item, { sheet })) !== undefined) back.active = false;
           }
           await write([

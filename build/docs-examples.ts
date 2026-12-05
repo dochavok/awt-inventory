@@ -102,7 +102,7 @@ async function sampleAccount(root: string): Promise<SampleAccount> {
     if (used) await store.markUsed(saved.id, used);
     // EQ-10: the first entry added inactive because of its rarity, as the screen says it.
     if (inactive === undefined && saved.inactiveBecause !== undefined) {
-      inactive = `> ${savedNotice(saved.name, saved.inactiveBecause)}`;
+      inactive = `> ${savedNotice(saved.name, saved)}`;
     }
   }
   if (inactive === undefined) throw new Error("docs/sample: the rarity example needs an item added inactive (EQ-10)");

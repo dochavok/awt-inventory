@@ -579,7 +579,7 @@ function EntryForm({
       const saved = entry
         ? await store.updateEntry(entry.id, fields as EntryPatch, gain)
         : await store.addEntry(character.id, fields as unknown as NewEntry, gain);
-      const message = savedNotice(entry ? undefined : saved.name, saved.inactiveBecause);
+      const message = savedNotice(entry ? undefined : saved.name, saved);
       // A source is recorded only with a gain: an entry added, or its quantity raised (IN-11). This
       // compares with the quantity the page read; the store compares with its own latest copy, so
       // if another phone changed it meanwhile, this session's suggestions can differ from what's kept.

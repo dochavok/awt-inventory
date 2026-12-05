@@ -33,6 +33,7 @@ Every refusal and warning the app shows, and what to do about it.
 - **"That use … was restored already":** each use can be restored once.
 - **"… is no longer in the inventory":** a use can't be restored once the rest of the entry was deleted. Add it again instead.
 - **"… added, but inactive"** or **"Saved, but inactive":** an item that isn't arcane counts toward its rarity's limit while it's active, and that limit is reached, or the character is below the rarity's minimum level. The app gives the reason. Untick **Active** on another item of that rarity, or unequip one, then tick **Active** on this one. See [Permissions and rarity](permissions-and-rarity.md).
+- **"Saved, and unequipped":** you changed the rarity of something equipped, and the character can't hold another of that rarity: its limit is reached, or the character is below the rarity's minimum level. The edit is kept. Equip it again once there's room, as above.
 - **"… can't be made active":** ticking **Active** on an item would go over its rarity's limit, or the character is below the rarity's minimum level. The reason follows; free the limit first, as above.
 
 ## Equipping

@@ -34,7 +34,7 @@ What counts toward a rarity's limit:
 - weapons, armor and arcane items with that rarity, while they're equipped;
 - items that aren't arcane with that rarity, while they're active.
 
-Unlike a permission, a rarity's limit is never just a warning. Equipping one more, or ticking **Active** on one more, is refused, and the app names what's using the limit up. An item that isn't arcane is added inactive when its rarity's limit is already reached, and the app says why. So is one edited to that rarity, or made not arcane. For the guide's made-up sample character, whose Sunfire Charm is already active:
+Unlike a permission, a rarity's limit is never just a warning. Equipping one more, or ticking **Active** on one more, is refused, and the app names what's using the limit up. An item that isn't arcane is added inactive when its rarity's limit is already reached, and the app says why. So is one edited to that rarity, or made not arcane. Something equipped that you edit to a rarity whose limit is reached is unequipped, and the app says why. For the guide's made-up sample character, whose Sunfire Charm is already active:
 
 <!-- generated: inactive-example -->
 > Heartwood Idol added, but inactive. Legendary allows 1 equipped or active at once, and Sunfire Charm is.
@@ -42,4 +42,4 @@ Unlike a permission, a rarity's limit is never just a warning. Equipping one mor
 
 To use the Heartwood Idol instead, untick **Active** on the Sunfire Charm, then tick it on the Idol. If what uses the limit up is equipped, unequip it instead. If the character later loses an allowance, for example by removing the skill that gave it, nothing is unequipped or made inactive: the equipment page shows an over-limit alert, such as "Legendary: 2 equipped or active, 1 allowed", until you unequip or make inactive enough.
 
-A rarity may also need a minimum character level. No rarity has one today, until the DMs decide; once one does, a lower-level character can't equip an item of that rarity or make it active, and one added is added inactive.
+A rarity may also need a minimum character level. No rarity has one today, until the DMs decide; once one does, a lower-level character can't equip an item of that rarity or make it active, one added is added inactive, and one equipped and edited to that rarity is unequipped.

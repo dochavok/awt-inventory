@@ -951,6 +951,46 @@ rule(
 );
 
 rule(
+  { req: ["EQ-10", "EQ-4"], m: "M5" },
+  "an equipped helm edited to Legendary while Duskfang is equipped is unequipped, saying why; an edit keeping Duskfang's rarity leaves it equipped",
+  async () => {
+    const { bram, aldric, characterId, id } = await bramWithAldric({ full: true });
+    const equippedIds = async () => (await bram.sheet(characterId)).equipped.map((q) => q.entryId);
+    const helm = await bram.updateEntry(id("aldric-helm"), { rarity: "legendary" });
+    expect([helm.unequippedBecause, helm.inactiveBecause], "why the Hawkeye Helm was unequipped").toEqual([
+      "Legendary allows 1 equipped or active at once, and Duskfang is.",
+      undefined,
+    ]);
+    expect(await bram.entry(id("aldric-helm")), "the Hawkeye Helm as stored").toMatchObject({ rarity: "legendary" });
+    expect(await equippedIds(), "Aldric's equipped entries").not.toContain(id("aldric-helm"));
+    expect(await bram.alerts(aldric.character.id), "Aldric's alerts").toEqual([]);
+    const sword = await bram.updateEntry(id("aldric-sword"), { notes: "Oiled" });
+    expect(sword.unequippedBecause, "Duskfang after an edit to its notes").toBeUndefined();
+    expect(await equippedIds(), "Aldric's equipped entries after editing Duskfang").toContain(id("aldric-sword"));
+  },
+);
+
+rule(
+  { req: ["EQ-11", "EQ-4"], q: ["Q5"], m: "M5" },
+  "an equipped dagger edited to a rarity above Brin's level is unequipped, saying why",
+  async () => {
+    const w = world();
+    const bram = w.as("bram");
+    await seedProfile(bram, "bram");
+    const brin = await seedCharacter(bram, "brin", { full: true });
+    const dagger = brin.entries.get("brin-dagger")!.id;
+    const edited = await bram.updateEntry(dagger, { rarity: "cursed" });
+    expect(edited.unequippedBecause, "why Thornneedle was unequipped").toBe(
+      "Cursed items need level 10, and Brin is level 8.",
+    );
+    expect(
+      (await bram.sheet(brin.character.id)).equipped.map((q) => q.entryId),
+      "Brin's equipped entries",
+    ).not.toContain(dagger);
+  },
+);
+
+rule(
   { req: ["EQ-10", "EQ-8", "SK-7"], m: "M5" },
   "losing Warden's Oath with a Legendary item active raises a Legendary alert naming it, and the item can still be edited",
   async () => {
