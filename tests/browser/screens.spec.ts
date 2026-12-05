@@ -561,6 +561,7 @@ browserRule(
 
 interface ContrastAudit {
   texts: number;
+  placeholders: number;
   edges: number;
   failures: string[];
 }
@@ -569,7 +570,7 @@ interface ContrastAudit {
  * NF-9 (WCAG 2.2 AA): every piece of text on the screen against its background
  * (4.5:1), fields' own text and placeholders included, and the edge of every field
  * and button that draws a box against what's around it (3:1). Disabled controls
- * and the browser's own checkboxes are exempt. Counts what it checked, so a screen
+ * and the browser's own checkboxes and radio buttons are exempt. Counts what it checked, so a screen
  * that checked nothing can't pass.
  */
 async function auditContrast(page: Page): Promise<ContrastAudit> {
@@ -603,35 +604,47 @@ async function auditContrast(page: Page): Promise<ContrastAudit> {
     };
     const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
     const disabled = (el: Element) => el.closest(":disabled") !== null;
-    const what = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
+    /** Text that's the element's own, not its children's: a label's words without its select's options. */
+    const ownWords = (el: Element) =>
+      [...el.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent)
+        .join("")
+        .trim();
+    const what = (el: Element) => {
+      const label = "labels" in el ? (el as HTMLInputElement).labels?.[0] : undefined;
+      const words = label ? ownWords(label) : (el.textContent ?? "").trim();
+      return `${el.tagName.toLowerCase()} "${words.slice(0, 40)}"`;
+    };
 
     const failures: string[] = [];
     let texts = 0;
     for (const el of document.body.querySelectorAll("*")) {
-      const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== "");
-      if (!ownText || !shown(el) || disabled(el)) continue;
+      if (ownWords(el) === "" || !shown(el) || disabled(el)) continue;
       texts++;
       const bg = behind(el);
       const r = ratio(over(parse(getComputedStyle(el).color), bg), bg);
       if (r < 4.5) failures.push(`text ${what(el)}: ${r.toFixed(2)}:1`);
     }
 
-    // A field's own text (what's typed or chosen), and its placeholder while it's empty.
+    // What a field shows: its text (typed or chosen), or its placeholder while it's empty.
+    let placeholders = 0;
     const fields = "input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea";
     for (const el of document.body.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       fields,
     )) {
       if (!shown(el) || disabled(el)) continue;
-      const name = `${el.tagName.toLowerCase()} "${el.labels?.[0]?.textContent?.trim() ?? ""}"`;
-      const own: [string, string][] = [[`text in ${name}`, getComputedStyle(el).color]];
-      if (!(el instanceof HTMLSelectElement) && el.placeholder !== "" && el.value === "") {
-        own.push([`placeholder of ${name}`, getComputedStyle(el, "::placeholder").color]);
-      }
+      const placeholder = !(el instanceof HTMLSelectElement) && el.placeholder !== "" && el.value === "";
+      if (el.value === "" && !placeholder) continue; // shows nothing
+      const style = getComputedStyle(el, placeholder ? "::placeholder" : null);
+      const [r, g, b, a] = parse(style.color);
+      const shade: Rgba = [r, g, b, a * parseFloat(style.opacity)];
+      texts++;
+      if (placeholder) placeholders++;
       const bg = behind(el);
-      for (const [label, colour] of own) {
-        texts++;
-        const r = ratio(over(parse(colour), bg), bg);
-        if (r < 4.5) failures.push(`${label}: ${r.toFixed(2)}:1`);
+      const contrast = ratio(over(shade, bg), bg);
+      if (contrast < 4.5) {
+        failures.push(`${placeholder ? "placeholder of" : "text in"} ${what(el)}: ${contrast.toFixed(2)}:1`);
       }
     }
 
@@ -651,7 +664,7 @@ async function auditContrast(page: Page): Promise<ContrastAudit> {
       );
       if (r < 3) failures.push(`edge of ${what(el)}: ${r.toFixed(2)}:1`);
     }
-    return { texts, edges, failures };
+    return { texts, placeholders, edges, failures };
   });
 }
 
@@ -661,12 +674,14 @@ browserRule(
   async ({ page, context }) => {
     const player = await signUp(page);
     const id = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    let placeholders = 0;
     /** Checks the screen as it stands in both colour schemes: switching needs no reload. */
     const checkBoth = async (screen: string) => {
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         const where = `on ${screen} in ${scheme} mode`;
         const audit = await auditContrast(page);
+        placeholders += audit.placeholders;
         expect(audit.texts, `the texts checked ${where}`).toBeGreaterThan(3);
         expect(audit.edges, `the fields and buttons checked ${where}`).toBeGreaterThan(0);
         expect(audit.failures, `what falls short ${where}`).toEqual([]);
@@ -707,5 +722,6 @@ browserRule(
     await context.setOffline(true);
     await expect(connection(page), "the connection bar offline").toContainText(/offline/i, { timeout: 10_000 });
     await checkBoth("Wren's page offline");
+    expect(placeholders, "the placeholders checked (the die field's, in each mode)").toBeGreaterThan(0);
   },
 );
