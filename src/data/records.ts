@@ -1,9 +1,6 @@
 // The data layer's logic (TF-2), shared by every store: what each action
 // checks, reads and changes. Where the records live is the backend's job
 // (backend.ts): the in-memory database in tests, Firestore in the app.
-//
-// A method a later milestone builds throws NotImplementedError naming the
-// milestone, through `later` in store.ts (none waits for one just now).
 
 import {
   AccessDeniedError,
@@ -64,7 +61,17 @@ import type {
   Title,
   TitleScope,
 } from "../rules/types";
-import type { Backend, Change, NotMine, StoredCharacter, StoredEntry, StoredRecord } from "./backend";
+import { FILE_FORMAT_VERSION } from "../rules/import";
+import {
+  plainEntry,
+  type Backend,
+  type Change,
+  type NotMine,
+  type StoredCharacter,
+  type StoredEntry,
+  type StoredRecord,
+} from "./backend";
+import { importedRecord, planImport, readImportFile, type ImportPlan } from "./import";
 import { matchesFilter, searchEntries } from "./search";
 import { buildSheet, byName, renderPdf } from "./sheet";
 import { requireUid, type InventoryStore, type StoreContext } from "./store";
@@ -86,18 +93,7 @@ import * as check from "./validate";
 /** IN-15: how long Undo works after a hard delete. */
 export const UNDO_SECONDS = 10;
 
-/** EX-4: the JSON export's format version. */
-const EXPORT_FORMAT_VERSION = 1;
-
-/**
- * An entry or character as the app sees it: without what only the store keeps (backend.ts),
- * nor a weapon's earlier extra damage field, which is no longer used (IN-3).
- */
-function plainEntry(stored: StoredEntry): Entry {
-  const { slot: _slot, extraDamage: _earlier, ...entry } = stored as StoredEntry & { extraDamage?: unknown };
-  return entry as Entry;
-}
-
+/** A character as the app sees it: without what only the store keeps (backend.ts). */
 function plainCharacter(stored: StoredCharacter): Character {
   const { manualGrants: _manual, ...character } = stored;
   return character;
@@ -287,7 +283,57 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
 
   /** Grants for a new source, checked and given their IDs. */
   function newGrants(input: unknown): Grant[] {
-    return check.grantList(input, ref).map((g) => ({ ...g, id: backend.newId("grant") }) as Grant);
+    return withIds(check.grantList(input, ref));
+  }
+
+  /** Checked grants given their IDs. */
+  function withIds(grants: NewGrant[]): Grant[] {
+    return grants.map((g) => ({ ...g, id: backend.newId("grant") }) as Grant);
+  }
+
+  // ---------------------------------------------------------------- import (IM-1)
+
+  /** What importing `text` would do, against the account as it is now; stores nothing. */
+  async function importPlan(text: string): Promise<ImportPlan> {
+    uid();
+    const file = readImportFile(text);
+    const [characters, titles] = await Promise.all([storedCharacters(), myTitles()]);
+    // Only the characters the file names are merged into, so only theirs are read.
+    const named = new Set(
+      (Array.isArray(file.characters) ? file.characters : []).flatMap((part: unknown) => {
+        const name = (part as { character?: { name?: unknown } } | null)?.character?.name;
+        return typeof name === "string" ? [check.characterNameKey(name.trim())] : [];
+      }),
+    );
+    const withEntries = await Promise.all(
+      characters.map(async (stored) => ({
+        stored,
+        entries: named.has(check.characterNameKey(stored.name)) ? await storedEntriesOf(stored.id) : [],
+      })),
+    );
+    return planImport(file, { characters: withEntries, titles, now: now() }, ref);
+  }
+
+  /**
+   * A new character's history from a file, as it is, given new IDs: links to the file's
+   * entries and records follow them, and the order it was made in is kept (HI-1). The
+   * file lists it newest first, so its last record is given the first place.
+   */
+  function importedHistory(characterId: Id, given: Record<string, unknown>[], entries: Map<string, Id>): Change[] {
+    const records = new Map<string, Id>();
+    const ids = given.map((raw) => {
+      const id = backend.newId("history", characterId);
+      if (typeof raw.id === "string") records.set(raw.id, id);
+      return id;
+    });
+    const seqs = given.map(() => backend.nextSeq()).reverse();
+    return given.map((raw, i) => ({
+      op: "set-history",
+      value: {
+        seq: seqs[i]!,
+        record: tidy<HistoryRecord>({ ...importedRecord(raw, { entries, records }), id: ids[i]!, characterId }),
+      },
+    }));
   }
 
   /** One more grant on a source that has `existing`, checked (GR-1) and within the limit (NF-6). */
@@ -1419,7 +1465,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const profile = await ownProfile();
       const [characters, titles] = await Promise.all([storedCharacters(), myTitles()]);
       const file: ExportFile = {
-        formatVersion: EXPORT_FORMAT_VERSION,
+        formatVersion: FILE_FORMAT_VERSION,
         exportedAt: now(),
         profile: { displayName: profile.displayName },
         characters: await Promise.all(
@@ -1439,6 +1485,85 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         todo: [],
       };
       return file;
+    },
+
+    // ---------------------------------------------------------------- import (IM-1)
+    async previewImport(text) {
+      return (await importPlan(text)).preview;
+    },
+
+    async importFile(text) {
+      const plan = await importPlan(text);
+      const count = plan.preview.problems.length;
+      if (count > 0) {
+        throw new ValidationError(
+          "file",
+          `The file has ${count === 1 ? "a problem" : `${count} problems`}: fix ${count === 1 ? "it" : "them"} and import it again.`,
+        );
+      }
+      const changes: Change[] = [];
+      const gain = { date: now(), note: "Import", source: undefined, link: undefined };
+      const characterIds = plan.characters.map((c) => c.existing?.id ?? backend.newId("character"));
+      plan.characters.forEach((c, index) => {
+        const characterId = characterIds[index]!;
+        const manual: ManualGrant[] = c.manualGrants.map((m) => ({
+          id: backend.newId("grant"),
+          reason: m.reason,
+          grants: withIds(m.grants),
+        }));
+        if (c.character) {
+          const value: StoredCharacter = { id: characterId, ...c.character };
+          if (manual.length > 0) value.manualGrants = manual;
+          changes.push({ op: "set-character", value });
+        } else if (manual.length > 0) {
+          changes.push(
+            ...update("character", characterId, { manualGrants: [...(c.existing!.manualGrants ?? []), ...manual] }),
+          );
+        }
+        const entryIds = new Map<string, Id>();
+        for (const planned of c.entries) {
+          const entry = { ...planned.fields, id: backend.newId("entry", characterId), characterId } as Entry;
+          const grants = withIds(planned.grants);
+          if (grants.length > 0) (entry as ItemEntry).grants = grants;
+          changes.push({ op: "set-entry", value: entry });
+          if (planned.fileId !== undefined) entryIds.set(planned.fileId, entry.id);
+          // A new character's history comes from the file, as it is (IM-1).
+          if (!c.history) changes.push(acquired(entry, entry.quantity, gain).change);
+        }
+        if (c.history) changes.push(...importedHistory(characterId, c.history, entryIds));
+        for (const { entry, by } of c.quantities) {
+          const plain = plainEntry(entry);
+          const made =
+            by > 0
+              ? acquired(plain, by, gain)
+              : record(characterId, {
+                  event: "used",
+                  date: gain.date,
+                  ...aboutEntry(plain),
+                  quantity: -by,
+                  note: gain.note,
+                  summary: `Used ${-by} × ${entryName(plain)}`,
+                });
+          changes.push(made.change, { op: "add-quantity", entryId: entry.id, by });
+        }
+      });
+      for (const t of plan.titles) {
+        const scope: TitleScope =
+          t.character === undefined
+            ? { level: "player" }
+            : {
+                level: "character",
+                characterId: "planned" in t.character ? characterIds[t.character.planned]! : t.character.id,
+              };
+        const title: Title = { id: backend.newId("title"), name: t.fields.name, scope };
+        const grants = withIds(t.fields.grants);
+        if (grants.length > 0) title.grants = grants;
+        if (t.fields.description !== undefined) title.description = t.fields.description;
+        if (t.fields.earned !== undefined) title.earned = t.fields.earned;
+        changes.push({ op: "set-title", value: title });
+      }
+      await write(changes);
+      return plan.preview;
     },
 
     // ---------------------------------------------------------------- reports (SP)

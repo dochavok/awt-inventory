@@ -1,6 +1,6 @@
 # Search and export
 
-reviewed: 2026-11-27
+reviewed: 2026-12-05
 
 ## Search
 
@@ -26,7 +26,7 @@ Save the PDF to your phone's files (on iPhone, the Files app) to open it later w
 
 ## The JSON export
 
-On the same screen, tap **Create JSON file** and **Save** to download one file with everything in your account: characters, entries, grants, titles and history. Keep a copy: the app may change or shut down.
+On the same screen, tap **Create JSON file** and **Save** to download one file with everything in your account: characters, entries, grants, titles and history. Keep a copy: the app may change or shut down. A JSON export can be imported again, into this account or another: see [Importing](importing.md).
 
 The file's `formatVersion` says which version of the format it uses. Field names are stable and readable, so tools such as Excel's Power Query can load it. If a field is ever renamed, `formatVersion` changes too.
 

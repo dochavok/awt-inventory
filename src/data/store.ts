@@ -40,6 +40,7 @@ import type {
   GrantTarget,
   HistoryFilter,
   HistoryRecord,
+  ImportPreview,
   ListFilter,
   NewCharacter,
   NewEntry,
@@ -212,6 +213,17 @@ export interface InventoryStore {
   printableSheet(options: PrintOptions): Promise<SheetDocument>;
   printablePdf(options: PrintOptions): Promise<PdfFile>;
   exportJson(): Promise<ExportFile>;
+  /**
+   * IM-1: checks a file's text against the account and says what importing it would do, storing
+   * nothing. A file over 5 MB, that isn't JSON, or from a newer format is refused as a whole
+   * (ValidationError on "file"), quoting none of it.
+   */
+  previewImport(text: string): Promise<ImportPreview>;
+  /**
+   * IM-1: imports the file, checking it again first; refused as a whole (ValidationError on "file")
+   * while it has problems. Returns what was done, as the preview said it.
+   */
+  importFile(text: string): Promise<ImportPreview>;
 
   // ---------------------------------------------------------------- reports (SP)
   sendReport(input: NewReport): Promise<Report>;
