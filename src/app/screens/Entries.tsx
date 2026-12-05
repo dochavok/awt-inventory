@@ -16,7 +16,7 @@ import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, DayField, Hinted, Loading, Marks, pickedDate, useScreenData } from "./common";
 import { equipTargets, slotTargetName } from "../../rules/equipping";
 import { hasActiveSetting, isActive } from "../../rules/grants";
-import { equippedNotice, named } from "../grant-text";
+import { equippedNotice, named, savedNotice } from "../grant-text";
 import { chooseable, equipIn, equipWherever, GrantsEditor } from "./grants";
 
 /** Only consumables and components can be marked used (IN-12). */
@@ -576,9 +576,10 @@ function EntryForm({
       const date = pickedDate(f.gained);
       if (date) gain.date = date;
       const fields = entryFrom(category, f, entry);
-      let message = "Saved.";
-      if (entry) await store.updateEntry(entry.id, fields as EntryPatch, gain);
-      else message = `${(await store.addEntry(character.id, fields as unknown as NewEntry, gain)).name} added.`;
+      const saved = entry
+        ? await store.updateEntry(entry.id, fields as EntryPatch, gain)
+        : await store.addEntry(character.id, fields as unknown as NewEntry, gain);
+      const message = savedNotice(entry ? undefined : saved.name, saved);
       // A source is recorded only with a gain: an entry added, or its quantity raised (IN-11). This
       // compares with the quantity the page read; the store compares with its own latest copy, so
       // if another phone changed it meanwhile, this session's suggestions can differ from what's kept.

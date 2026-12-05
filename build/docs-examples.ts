@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { arcaneCount, equippedNotice, slotLine, totalsView } from "../src/app/grant-text";
+import { arcaneCount, equippedNotice, savedNotice, slotLine, totalsView } from "../src/app/grant-text";
 import { marksOn, permissionMarks, slotState } from "../src/rules/equipping";
 import { recordCheck } from "../src/rules/skills";
 import { SHOW_SKILL_TEXT } from "../src/app/settings";
@@ -53,7 +53,8 @@ const Sample = z.strictObject({
 
 /**
  * The sample account's store, its one character's ID, its equipment before anything was
- * traded, and what the screen said for the first equip with a permission warning (EQ-9).
+ * traded, what the screen said for the first equip with a permission warning (EQ-9), and
+ * for the first entry added inactive because of its rarity (EQ-10).
  */
 interface SampleAccount {
   store: InventoryStore;
@@ -61,6 +62,7 @@ interface SampleAccount {
   ref: ReferenceData;
   equipment: string;
   warning: string;
+  inactive: string;
 }
 
 /**
@@ -93,11 +95,17 @@ async function sampleAccount(root: string): Promise<SampleAccount> {
   await store.createProfile({ displayName: sample.displayName, email: "sample@example.com" });
   const character = await store.createCharacter(sample.character);
   const added: { id: string; equip?: string; trade?: (typeof sample.entries)[number]["trade"] }[] = [];
+  let inactive: string | undefined;
   for (const { entry, gain, used, equip, trade } of sample.entries) {
-    const { id } = await store.addEntry(character.id, entry as unknown as NewEntry, gain as GainOptions | undefined);
-    added.push({ id, ...(equip === undefined ? {} : { equip }), ...(trade ? { trade } : {}) });
-    if (used) await store.markUsed(id, used);
+    const saved = await store.addEntry(character.id, entry as unknown as NewEntry, gain as GainOptions | undefined);
+    added.push({ id: saved.id, ...(equip === undefined ? {} : { equip }), ...(trade ? { trade } : {}) });
+    if (used) await store.markUsed(saved.id, used);
+    // EQ-10: the first entry added inactive because of its rarity, as the screen says it.
+    if (inactive === undefined && saved.inactiveBecause !== undefined) {
+      inactive = `> ${savedNotice(saved.name, saved)}`;
+    }
   }
+  if (inactive === undefined) throw new Error("docs/sample: the rarity example needs an item added inactive (EQ-10)");
   for (const skill of sample.skills) await store.addSkill(character.id, skill as unknown as NewSkill);
   for (const title of sample.titles) await store.addTitle(title as unknown as NewTitle);
   for (const { reason, grants } of sample.manualGrants) {
@@ -121,7 +129,7 @@ async function sampleAccount(root: string): Promise<SampleAccount> {
   for (const { id, trade } of added) {
     if (trade) await store.markTraded(id, trade);
   }
-  return { store, characterId: character.id, ref, equipment, warning };
+  return { store, characterId: character.id, ref, equipment, warning, inactive };
 }
 
 /** DOC-4: the record check on the sample character's Skills page (SK-6). */
@@ -173,6 +181,7 @@ export async function docsExamples(root: string): Promise<Record<string, string>
     "alert-example": await alertExample(account),
     "equipment-example": account.equipment,
     "warning-example": account.warning,
+    "inactive-example": account.inactive,
     "record-check-example": await recordCheckExample(account),
   };
 }

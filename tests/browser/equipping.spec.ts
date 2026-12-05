@@ -6,12 +6,15 @@
 // (GR-7 to GR-12), effects such as an immunity listed there (GR-6), the
 // damage with where it comes from (GR-13), the
 // record check on the Skills page (SK-6), the permission warnings and
-// "Needs …" marks (EQ-9), and items that count while active (IN-17). Each test
+// "Needs …" marks (EQ-9), items that count while active (IN-17), and a rarity's
+// limit counting them (EQ-10). Each test
 // signs up its own made-up player. The build uses the real reference data in
 // data/: what a test needs from it, such as a class bonus, it reads from there
 // and never names (TF-13).
 
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { parse } from "yaml";
 import { addCharacter, signUp } from "../support/browser-account";
 import { arcaneSlots, chartRow, firstLevelWithBonusDice, skillLevels, slotKindNames } from "../support/browser-data";
 import { browserRule } from "../support/browser-rule";
@@ -702,6 +705,88 @@ browserRule(
     await charm.getByRole("button", { name: "Save" }).click();
     await expect(charm, "Moon Charm's edit form, closed once saved").toBeHidden();
     await expect(active, "Moon Charm's Active detail, made not arcane and unticked").toHaveText("No");
+  },
+);
+
+/**
+ * A rarity in data/ with a limit, and the limit (EQ-10), read rather than named (TF-13). Its
+ * minimum level, if any, is at most `level`, so only the limit blocks (EQ-11).
+ */
+function limitedRarity(level: number): { name: string; limit: number } {
+  const rarities = parse(readFileSync(new URL("../../data/rarities.yaml", import.meta.url), "utf8")) as {
+    name: string;
+    limit?: number;
+    minLevel?: number;
+    retired?: boolean;
+  }[];
+  const rarity = rarities.find(
+    (r) =>
+      !r.retired &&
+      r.limit !== undefined &&
+      r.limit >= 1 &&
+      r.limit <= 3 &&
+      (r.minLevel === undefined || r.minLevel <= level),
+  );
+  if (!rarity) {
+    throw new Error(`data/rarities.yaml needs a rarity with a limit from 1 to 3 open to level ${level}, for this test`);
+  }
+  return { name: rarity.name, limit: rarity.limit! };
+}
+
+browserRule(
+  { req: ["EQ-10", "IN-17"], m: "M5" },
+  "an item added beyond its rarity's limit is added inactive, and armor edited to that rarity unequipped, each saying why; ticking Active on the item is refused",
+  async ({ page }) => {
+    const { name: rarity, limit } = limitedRarity(13);
+    await signUp(page);
+    const mira = await addCharacter(page, { name: "Mira", className: "Mage", level: 13 });
+    await openFromCharacter(page, mira, /^Items/, "Items");
+    const withRarity = (form: Locator) =>
+      form
+        .getByLabel("Rarity")
+        .selectOption({ label: rarity })
+        .then(() => undefined);
+    const held = Array.from({ length: limit }, (_, i) => `Sun Idol ${i + 1}`);
+    for (const idol of held) {
+      await addEntry(page, idol, withRarity);
+      await expect(rowFor(page, idol), `${idol} in the list`).toContainText("Active");
+    }
+    await addEntry(page, "Moon Idol", withRarity);
+    // What holds the limit is named in order of name.
+    const names = held.length === 1 ? held[0]! : `${held.slice(0, -1).join(", ")} and ${held.at(-1)}`;
+    await expect(page.getByRole("status").filter({ hasText: "Moon Idol" }), "the notice adding Moon Idol").toHaveText(
+      `Moon Idol added, but inactive. ${rarity} allows ${limit} equipped or active at once, and ${names} ${held.length === 1 ? "is" : "are"}.`,
+    );
+    await expect(rowFor(page, "Moon Idol"), "Moon Idol in the list").not.toContainText("Active");
+
+    // Something equipped, edited to that rarity, is unequipped, and the app says why (EQ-10).
+    const slot = slotKindNames()[0]!;
+    await openFromCharacter(page, mira, /^Armor/, "Armor");
+    await addArmor(page, "Star Crown", slot);
+    await tap(rowFor(page, "Star Crown").getByRole("button", { name: "Equip Star Crown" }), "Equip Star Crown");
+    await expect(rowFor(page, "Star Crown"), "Star Crown once equipped").toContainText("Equipped");
+    await openEntry(page, "Star Crown");
+    await expect(page.getByRole("main"), "Star Crown's page, equipped").toContainText(`Equipped in ${slot}`);
+    await tap(page.getByRole("button", { name: "Edit" }), "Edit Star Crown");
+    const crown = page.getByRole("form", { name: "Edit Star Crown" });
+    await withRarity(crown);
+    await crown.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "unequipped" }), "the notice saving Star Crown").toHaveText(
+      `Saved, and unequipped. ${rarity} allows ${limit} equipped or active at once, and ${names} ${held.length === 1 ? "is" : "are"}.`,
+    );
+    await expect(page.getByRole("main"), "Star Crown's page once saved").not.toContainText(`Equipped in ${slot}`);
+
+    await openFromCharacter(page, mira, /^Items/, "Items");
+    await openEntry(page, "Moon Idol");
+    await tap(page.getByRole("button", { name: "Edit" }), "Edit Moon Idol");
+    const edit = page.getByRole("form", { name: "Edit Moon Idol" });
+    await expect(edit.getByLabel("Active"), "Moon Idol's Active box").not.toBeChecked();
+    await edit.getByLabel("Active").check();
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(edit.getByRole("alert"), "the refusal ticking Active on Moon Idol").toContainText(
+      `Moon Idol can't be made active: ${rarity} allows ${limit}`,
+    );
+    await expect(edit, "Moon Idol's edit form, still open").toBeVisible();
   },
 );
 

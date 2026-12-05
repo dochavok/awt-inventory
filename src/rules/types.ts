@@ -229,9 +229,9 @@ export interface SlotKind extends Retirable {
 export interface Rarity extends Retirable {
   id: Id;
   name: string;
-  /** How many may be equipped at once; absent means no limit (EQ-10). */
+  /** How many may be equipped or active at once; absent means no limit (EQ-10, IN-17). */
   limit?: number;
-  /** Lowest character level that may equip it (EQ-11). */
+  /** Lowest character level that may equip it, or make it active (EQ-11). */
   minLevel?: number;
 }
 
@@ -460,7 +460,10 @@ export interface RarityState {
   name: string;
   /** null means no limit. */
   allowed: number | null;
+  /** How many count toward it: equipped, or active items that aren't arcane (EQ-10, IN-17). */
   equipped: number;
+  /** What counts toward it. */
+  occupants: Occupant[];
 }
 
 export interface SlotState {

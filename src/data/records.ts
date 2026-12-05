@@ -21,9 +21,17 @@ import {
   marksOn,
   overLimitAlerts,
   permissionMarks,
+  rarityBlock,
   slotState,
 } from "../rules";
-import { addsSlots, grantsCount, hasActiveSetting, isActive, entryName as nameOf, titleApplies } from "../rules/grants";
+import {
+  raisesLimit,
+  grantsCount,
+  hasActiveSetting,
+  isActive,
+  entryName as nameOf,
+  titleApplies,
+} from "../rules/grants";
 import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
 import type {
   CharacterSheet,
@@ -305,8 +313,34 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
     return ownGrants(entry);
   }
 
-  /** Whether losing these grants can take slots away, the only way a change raises an alert (EQ-8). */
-  const losesSlots = (grants: SkillGrant[] | undefined) => grants?.some(addsSlots) === true;
+  /**
+   * Whether losing these grants can lower a limit (slots, arcane slots or a rarity allowance),
+   * the only way a change raises an alert (EQ-8, EQ-10).
+   */
+  const losesLimit = (grants: SkillGrant[] | undefined) => grants?.some(raisesLimit) === true;
+
+  /**
+   * Why an entry can't count toward its rarity on its character (EQ-10, EQ-11, IN-17): the
+   * block's message, or undefined if it can. The entry is checked as given (added, edited or
+   * stored), but neither active nor equipped, so its own grants don't count yet, as when it's
+   * equipped (EQ-10). In `from.sheet` if the caller has read it, otherwise read only when the
+   * rarity has a limit or a minimum level, and only what the caller hasn't (`from.known`, NF-5).
+   */
+  async function rarityRefusal(
+    entry: ItemEntry,
+    from: { sheet?: CharacterSheet; known?: Known } = {},
+  ): Promise<string | undefined> {
+    const rarity = "rarity" in entry ? ref.rarities.find((r) => r.id === entry.rarity) : undefined;
+    if (rarity?.limit === undefined && rarity?.minLevel === undefined) return undefined;
+    const read = from.sheet ?? (await sheetFor(entry.characterId, from.known));
+    const uncounted = (entry.category === "items" ? { ...entry, active: false } : entry) as Entry;
+    const withIt = {
+      ...read,
+      entries: [...read.entries.filter((e) => e.id !== entry.id), uncounted],
+      equipped: read.equipped.filter((q) => q.entryId !== entry.id),
+    };
+    return rarityBlock(withIt, ref, entry.id)?.block?.message;
+  }
 
   /** Whether an entry's grants count now (GR-3), where it's stored as equipped, if it still fits there. */
   const countsNow = (entry: StoredEntry): boolean => grantsCount(entry, equippedAt(entry));
@@ -322,7 +356,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
   /** The character an entry's change can take slots from: its own, if the entry's slot grants count now. */
   const losingFrom = (entry: StoredEntry): Id[] =>
-    countsNow(entry) && losesSlots(grantsOf(entry)) ? [entry.characterId] : [];
+    countsNow(entry) && losesLimit(grantsOf(entry)) ? [entry.characterId] : [];
 
   /**
    * Writes `changes`. For each of `characterIds` (the characters the change can take
@@ -431,13 +465,19 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
     };
   }
 
-  /** sheetOf, read: only what the caller doesn't already have in `known` (NF-5). */
+  /**
+   * sheetOf, read: only what the caller doesn't already have in `known` (NF-5). What it reads is
+   * kept in `known` where that had none, so the caller's next step can reuse it.
+   */
   async function sheetFor(characterId: Id, known: Known = {}): Promise<CharacterSheet> {
     const [stored, entries, titles] = await Promise.all([
       known.characters?.find((c) => c.id === characterId) ?? storedCharacter(characterId),
       known.entries?.get(characterId) ?? storedEntriesOf(characterId),
       known.titles ?? myTitles(),
     ]);
+    known.characters ??= [stored];
+    known.entries ??= new Map([[characterId, entries]]);
+    known.titles ??= titles;
     return sheetOf(stored, entries, titles);
   }
 
@@ -491,7 +531,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
     if (!grant) throw new NotFoundError("grant", grantId);
     let losing: Id[] = [];
     let characters: StoredCharacter[] | undefined;
-    if (losesSlots([grant])) {
+    if (losesLimit([grant])) {
       if (source.kind === "title") {
         characters = await storedUnder(source.title.scope);
         losing = ids(characters);
@@ -734,7 +774,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const title = await ownTitle(titleId);
       const checked = await checkScope(scope);
       // EQ-8: the characters it no longer applies to lose its slots.
-      const losing = losesSlots(title.grants)
+      const losing = losesLimit(title.grants)
         ? (await storedUnder(title.scope)).filter((c) => !titleApplies(checked, c.id))
         : [];
       await writeLosing(update("title", titleId, { scope: checked }), "title-moved", ids(losing), {
@@ -745,7 +785,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
     async removeTitle(titleId) {
       const title = await ownTitle(titleId);
-      const losing = losesSlots(title.grants) ? await storedUnder(title.scope) : [];
+      const losing = losesLimit(title.grants) ? await storedUnder(title.scope) : [];
       await writeLosing([{ op: "delete", kind: "title", id: titleId }], "title-removed", ids(losing), {
         characters: losing,
       });
@@ -771,17 +811,25 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
     // ---------------------------------------------------------------- entries (IN)
     async addEntry(characterId, input, options = {}) {
-      await ownCharacter(characterId);
+      const character = await storedCharacter(characterId);
       const fields = check.itemEntry(input as unknown as Record<string, unknown>, ref);
       const given = (input as { grants?: unknown }).grants;
       if (Array.isArray(given) && given.length > 0) check.grantsAllowed(fields.category);
       const grants = newGrants(given);
-      checkCount(await entriesOf(characterId));
+      const stored = await storedEntriesOf(characterId);
+      checkCount(stored.map(plainEntry));
       const gain = gainOptions(options);
       const entry = { ...fields, id: backend.newId("entry", characterId), characterId } as ItemEntry;
       if (grants.length > 0) entry.grants = grants;
+      // EQ-10, EQ-11: an item that would count beyond its rarity's rules is added inactive, saying why.
+      let inactiveBecause: string | undefined;
+      if (entry.category === "items" && isActive(entry)) {
+        const known = { characters: [character], entries: new Map([[characterId, stored]]) };
+        inactiveBecause = await rarityRefusal(entry, { known });
+        if (inactiveBecause !== undefined) entry.active = false;
+      }
       await write([{ op: "set-entry", value: entry }, acquired(entry, entry.quantity, gain).change]);
-      return entry;
+      return inactiveBecause === undefined ? entry : { ...entry, inactiveBecause };
     },
 
     async updateEntry(entryId, patch, options = {}) {
@@ -811,6 +859,23 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const fields = check.itemEntry(merged, ref, entry as unknown as Record<string, unknown>);
       const next = { ...fields, id: entry.id, characterId: entry.characterId } as ItemEntry;
       if (entry.grants !== undefined) next.grants = entry.grants;
+      // EQ-10, EQ-11: an item that starts counting toward a rarity here (made active, given a
+      // rarity while active, or made not arcane) must be allowed to. Ticking Active is refused;
+      // otherwise the item is saved inactive, saying why. One already counting toward the same
+      // rarity isn't checked again, so an unrelated edit goes through even while over a limit.
+      // The sheet as it was, read once if a rarity check needs it, and reused by the write (NF-5).
+      const known: Known = {};
+      let inactiveBecause: string | undefined;
+      const countedAs = entry.category === "items" && isActive(entry) ? entry.rarity : undefined;
+      if (next.category === "items" && isActive(next) && countedAs !== next.rarity) {
+        inactiveBecause = await rarityRefusal(next, { known });
+        if (inactiveBecause !== undefined) {
+          const ticked = patch.active === true && hasActiveSetting(entry) && !isActive(entry);
+          if (ticked)
+            throw new ValidationError("active", `${entryName(next)} can't be made active: ${inactiveBecause}`);
+          next.active = false;
+        }
+      }
       const gained = next.quantity - entry.quantity;
       const edited = changedFields(entry, next, ["id", "characterId", "quantity"]);
       const changes: Change[] = [];
@@ -825,12 +890,23 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       // The stored slot, not equippedAt: a slot left that no longer fits is cleared too (its
       // grants already didn't count, so losingFrom keeps no cause for it).
       const refitted = stored.slot !== undefined && PLACEMENT.some((f) => f in edited);
+      // EQ-10, EQ-11: an equipped entry given a rarity it can't be held with is unequipped, saying why.
+      const unequippedBecause =
+        !refitted && equippedAt(stored) !== undefined && "rarity" in edited
+          ? await rarityRefusal(next, { known })
+          : undefined;
+      const unequip = refitted || unequippedBecause !== undefined;
       await writeLosing(
-        [...update("entry", entryId, refitted ? { ...edited, slot: undefined } : edited), ...changes],
+        [...update("entry", entryId, unequip ? { ...edited, slot: undefined } : edited), ...changes],
         "unequipped",
-        deactivated || refitted ? losingFrom(stored) : [],
+        deactivated || unequip ? losingFrom(stored) : [],
+        known,
       );
-      return next;
+      return {
+        ...next,
+        ...(inactiveBecause ? { inactiveBecause } : {}),
+        ...(unequippedBecause ? { unequippedBecause } : {}),
+      };
     },
 
     entry: ownEntry,
@@ -989,7 +1065,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
             throw new ValidationError("undo", `It's too late to undo deleting ${entryName(entry)}.`);
           }
           // NF-6: Undo can't take the character past its entries, and the entry comes back where it
-          // was equipped only if that's still allowed (EQ-2, EQ-7); otherwise unequipped.
+          // was equipped only if that's still allowed (EQ-2, EQ-7, EQ-10); otherwise unequipped. An
+          // active item comes back active only if its rarity still allows it (EQ-10, EQ-11, IN-17).
           const sheet = await sheetFor(entry.characterId);
           checkCount(sheet.entries);
           const { slot, ...unequipped } = entry;
@@ -997,6 +1074,10 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
           if (slot !== undefined) {
             const withIt = { ...sheet, entries: [...sheet.entries, plainEntry(back)] };
             if (checkEquip(withIt, ref, entry.id, slot).outcome === "allowed") back.slot = slot;
+          }
+          if (back.category === "items" && isActive(back)) {
+            const item = { ...plainEntry(back), characterId: entry.characterId } as ItemEntry;
+            if ((await rarityRefusal(item, { sheet })) !== undefined) back.active = false;
           }
           await write([
             { op: "set-entry", value: back },
@@ -1112,7 +1193,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         if (!grant) continue;
         // A manual grant left with nothing in it goes too.
         const kept = manual.map((m) => ({ ...m, grants: without(m.grants) })).filter((m) => m.grants.length > 0);
-        const losing = losesSlots([grant]) ? [character.id] : [];
+        const losing = losesLimit([grant]) ? [character.id] : [];
         return void (await writeLosing(
           update("character", character.id, { manualGrants: kept }),
           "grant-removed",
@@ -1142,7 +1223,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       await writeLosing(
         update("character", characterId, { manualGrants: manual.filter((m) => m !== removed) }),
         "grant-removed",
-        losesSlots(removed.grants) ? [characterId] : [],
+        losesLimit(removed.grants) ? [characterId] : [],
         { characters: [character] },
       );
     },
@@ -1177,6 +1258,10 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       }
       if (typeof active !== "boolean") throw new ValidationError("active", "Active is either on or off.");
       if (isActive(entry) === active) return;
+      // EQ-10, EQ-11: an item made active must be allowed to count toward its rarity.
+      const refused = active && entry.category === "items" ? await rarityRefusal(entry) : undefined;
+      if (refused !== undefined)
+        throw new ValidationError("active", `${entryName(entry)} can't be made active: ${refused}`);
       // An ally or item made inactive stops granting (GR-3, IN-17), like an unequipped entry.
       await writeLosing(update("entry", entryId, { active }), "unequipped", active ? [] : losingFrom(entry));
     },

@@ -43,6 +43,21 @@ export function equippedNotice(name: string, warnings: EquipWarning[]): string {
   return `${name} equipped. DMs sometimes allow this, but note: ${notes} Add ${what}, or a manual grant if a DM allows it.`;
 }
 
+/**
+ * What the screen says once an entry is saved: "<name> added." for a new one (`name` given),
+ * "Saved." for an edit, and if its rarity made the save leave it inactive or unequipped, why
+ * (EQ-10, EQ-11).
+ */
+export function savedNotice(
+  name: string | undefined,
+  { inactiveBecause, unequippedBecause }: { inactiveBecause?: string; unequippedBecause?: string },
+): string {
+  const done = name === undefined ? "Saved" : `${name} added`;
+  if (inactiveBecause !== undefined) return `${done}, but inactive. ${inactiveBecause}`;
+  if (unequippedBecause !== undefined) return `${done}, and unequipped. ${unequippedBecause}`;
+  return `${done}.`;
+}
+
 /** GR-6's effects, as the game names them. */
 export const EFFECT_NAMES: Record<Effect, string> = {
   resistance: "Resistance",

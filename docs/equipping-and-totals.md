@@ -15,7 +15,7 @@ In a category's list, **Equip** puts an entry where it fits, in one tap: armor i
 
 If there's no room, nothing changes and the app says which slot is full and what's in it. [Troubleshooting](troubleshooting.md) lists every reason equipping can be refused.
 
-Weapons and armor also need a permission, such as Weapon Use or Armor Use. Without it they're still equipped, with a warning, and stay marked "Needs …" until the character has it: see [Permissions and rarity](permissions-and-rarity.md).
+Weapons and armor also need a permission, such as Weapon Use or Armor Use. Without it they're still equipped, with a warning, and stay marked "Needs …" until the character has it. Some rarities limit how many a character may have equipped or active at once, such as one Legendary: equipping beyond that is refused. See [Permissions and rarity](permissions-and-rarity.md).
 
 ## The equipment page
 

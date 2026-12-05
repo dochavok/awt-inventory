@@ -60,6 +60,18 @@ entries:
       name: Grey Cloak
       slotKind: back
     equip: back
+  # Two Legendary items that aren't arcane: the first is active, so the
+  # second is added inactive (EQ-10), the rarity example.
+  - entry:
+      category: items
+      name: Sunfire Charm
+      rarity: legendary
+      arcane: false
+  - entry:
+      category: items
+      name: Heartwood Idol
+      rarity: legendary
+      arcane: false
   - entry:
       category: consumables
       name: Ember Tonic

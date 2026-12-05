@@ -44,8 +44,8 @@ AWT terms shared with the other AWT projects (Faire day, Class, Hearts, CM, CR, 
 | **Equipped / in use** | A weapon or piece of armor in a slot, or an arcane item in an arcane slot. An *active* ally counts the same way. Only equipped entries (and skills and titles) give grants. |
 | **Paper doll** | The character's equipment slots: the standard slots (Head, Chest… Relic) plus Main hand and Off hand. Each piece of armor fits one kind of slot. |
 | **Arcane item / arcane slot** | An arcane item (normally from Items) is in use only while it's in an arcane slot. Arcane items never take a paper-doll slot. A character's number of arcane slots comes from class and level, plus grants. |
-| **Rarity** | An optional label on an item: Epic, Legendary, Divine or Mythic. Some rarities limit how many items can be equipped at once (Legendary: one, unless allowances are granted). Arcane items usually have none. |
-| **Allowance** | The number of items of a rarity that a character may have equipped at once. |
+| **Rarity** | An optional label on an item: Epic, Legendary, Divine or Mythic. Some rarities limit how many items can be equipped or active at once (Legendary: one, unless allowances are granted). Arcane items usually have none. |
+| **Allowance** | The number of items of a rarity that a character may have equipped or active at once. |
 | **Permission** | Whether a character may equip a kind of thing: Weapon Use, Ranged Weapon Use, Armor Use, Dual Wielding. It comes from the character's skills, or from a manual grant. |
 | **Grant** | Something a source adds to a character: CM, mitigation, hearts, an extra die, extra slots of some kind, a rarity allowance, a permission, or a resistance, immunity or CR bonus. |
 | **Source** | What a grant comes from: an entry (counted only while equipped or active), a skill, a title, or a manual grant with a reason. |
@@ -337,9 +337,9 @@ Nothing more can be equipped in that slot kind until the user unequips enough to
 
 A two-handed weapon gives no Dual Wielding warning until Q1 is answered. The warning is shown when the entry is equipped, and the equipped entry stays marked with it (e.g. "Needs Weapon Use") while the character lacks that permission, so a permission lost later shows too. Nothing is unequipped because of it.
 
-**EQ-10 · Should · M5: Rarity allowances.** Each rarity in the reference data can have a limit on how many items of it a character may have equipped or active at once (today: Legendary 1, the others unlimited until Q7 is answered). Allowance grants raise the limit. Equipping beyond it, or making an item active beyond it (IN-17), is **blocked**, and losing an allowance raises an over-limit alert (EQ-8). Arcane items count if they have a rarity, and so do active items that aren't arcane. An item that isn't arcane, added with a rarity whose limit is already reached, is added inactive, and the app says why.
+**EQ-10 · Should · M5: Rarity allowances.** Each rarity in the reference data can have a limit on how many items of it a character may have equipped or active at once (today: Legendary 1, the others unlimited until Q7 is answered). Allowance grants raise the limit. Equipping beyond it, or making an item active beyond it (IN-17), is **blocked**, and losing an allowance raises an over-limit alert (EQ-8). Arcane items count if they have a rarity, and so do active items that aren't arcane. An item that isn't arcane, added with a rarity whose limit is already reached, or edited so that it would count beyond the limit (its rarity changed, or made not arcane), is saved inactive, and the app says why. An equipped entry whose rarity is changed so that it would count beyond the limit is unequipped, and the app says why.
 
-**EQ-11 · Should · M5: Rarity level requirement.** When the reference data gives a minimum level for a rarity (Q5), equipping an item of that rarity on a lower-level character is **blocked**. Until Q5 is answered, there's no check.
+**EQ-11 · Should · M5: Rarity level requirement.** When the reference data gives a minimum level for a rarity (Q5), equipping an item of that rarity on a lower-level character, or making one active (IN-17), is **blocked**. An item that isn't arcane, added or edited so that it would count on a lower-level character, is saved inactive, and an equipped entry changed to that rarity is unequipped; the app says why, as with EQ-10. Until Q5 is answered, there's no check.
 
 ## 10. Search and Export
 

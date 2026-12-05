@@ -78,11 +78,11 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
           "category": "consumables",
           "name": "Ember Tonic",
           "quantity": 1,
-          "id": "e22",
+          "id": "e28",
           "characterId": "c1"
         },
         {
-          "id": "e27",
+          "id": "e33",
           "characterId": "c1",
           "category": "skills",
           "skillId": "find-familiar",
@@ -97,6 +97,16 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
           "slotKind": "back",
           "id": "e19",
           "characterId": "c1"
+        },
+        {
+          "category": "items",
+          "name": "Heartwood Idol",
+          "quantity": 1,
+          "rarity": "legendary",
+          "arcane": false,
+          "id": "e25",
+          "characterId": "c1",
+          "active": false
         },
         {
           "category": "items",
@@ -141,6 +151,15 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
               "id": "g8"
             }
           ]
+        },
+        {
+          "category": "items",
+          "name": "Sunfire Charm",
+          "quantity": 1,
+          "rarity": "legendary",
+          "arcane": false,
+          "id": "e22",
+          "characterId": "c1"
         }
       ],
       "equipped": [
@@ -163,26 +182,26 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
       ],
       "manualGrants": [
         {
-          "id": "g35",
+          "id": "g41",
           "reason": "DM ruling, made-up faire",
           "grants": [
             {
               "kind": "hearts",
               "amount": 1,
-              "id": "g33"
+              "id": "g39"
             },
             {
               "kind": "extra-damage",
               "amount": 2,
               "condition": "vs Undead",
-              "id": "g34"
+              "id": "g40"
             }
           ]
         }
       ],
       "history": [
         {
-          "id": "h36",
+          "id": "h42",
           "characterId": "c1",
           "enteredAt": "2026-05-02T18:00:00.000Z",
           "event": "traded",
@@ -200,29 +219,53 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
           "summary": "Traded 1 × Wayfarer's Sash"
         },
         {
-          "id": "h28",
+          "id": "h34",
           "characterId": "c1",
           "enteredAt": "2026-05-02T18:00:00.000Z",
           "event": "acquired",
           "date": "2026-05-02T18:00:00.000Z",
-          "entryId": "e27",
+          "entryId": "e33",
           "entryName": "Find Familiar",
           "category": "skills",
           "quantity": 1,
           "summary": "Acquired 1 × Find Familiar"
         },
         {
-          "id": "h25",
+          "id": "h31",
           "characterId": "c1",
           "enteredAt": "2026-05-02T18:00:00.000Z",
           "event": "used",
           "date": "2026-05-02T18:00:00.000Z",
-          "entryId": "e22",
+          "entryId": "e28",
           "entryName": "Ember Tonic",
           "category": "consumables",
           "quantity": 1,
           "note": "At the made-up river crossing",
           "summary": "Used 1 × Ember Tonic"
+        },
+        {
+          "id": "h29",
+          "characterId": "c1",
+          "enteredAt": "2026-05-02T18:00:00.000Z",
+          "event": "acquired",
+          "date": "2026-05-02T18:00:00.000Z",
+          "entryId": "e28",
+          "entryName": "Ember Tonic",
+          "category": "consumables",
+          "quantity": 2,
+          "summary": "Acquired 2 × Ember Tonic"
+        },
+        {
+          "id": "h26",
+          "characterId": "c1",
+          "enteredAt": "2026-05-02T18:00:00.000Z",
+          "event": "acquired",
+          "date": "2026-05-02T18:00:00.000Z",
+          "entryId": "e25",
+          "entryName": "Heartwood Idol",
+          "category": "items",
+          "quantity": 1,
+          "summary": "Acquired 1 × Heartwood Idol"
         },
         {
           "id": "h23",
@@ -231,10 +274,10 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
           "event": "acquired",
           "date": "2026-05-02T18:00:00.000Z",
           "entryId": "e22",
-          "entryName": "Ember Tonic",
-          "category": "consumables",
-          "quantity": 2,
-          "summary": "Acquired 2 × Ember Tonic"
+          "entryName": "Sunfire Charm",
+          "category": "items",
+          "quantity": 1,
+          "summary": "Acquired 1 × Sunfire Charm"
         },
         {
           "id": "h20",
@@ -304,7 +347,7 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
   ],
   "titles": [
     {
-      "id": "t30",
+      "id": "t36",
       "name": "Keeper of the Lanterns",
       "scope": {
         "level": "player"
@@ -313,13 +356,13 @@ The export of a made-up character, Mirela, with a lantern found on a quest, one 
         {
           "kind": "cm",
           "amount": 1,
-          "id": "g31"
+          "id": "g37"
         },
         {
           "kind": "extra-damage",
           "amount": 1,
           "damageType": "fire",
-          "id": "g32"
+          "id": "g38"
         }
       ],
       "description": "Made-up title for the guide.",

@@ -65,9 +65,12 @@ export function titleApplies(scope: TitleScope, characterId: Id): boolean {
   return scope.level === "player" || scope.characterId === characterId;
 }
 
-/** A grant that adds slots, to a slot kind or the arcane slots: the only kind whose loss can raise an alert (EQ-8). */
-export function addsSlots(grant: SkillGrant): boolean {
-  return grant.kind === "slots" || grant.kind === "arcane-slots";
+/**
+ * A grant that raises a limit: slots of a kind, arcane slots or a rarity allowance. The only
+ * kinds whose loss can raise an alert (EQ-8, EQ-10).
+ */
+export function raisesLimit(grant: SkillGrant): boolean {
+  return grant.kind === "slots" || grant.kind === "arcane-slots" || grant.kind === "allowance";
 }
 
 /** Where each equipped entry is, by entry ID (the first place listed, EQ-4). */

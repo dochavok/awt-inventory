@@ -14,4 +14,5 @@ export {
   canNeedPermission,
   marksOn,
   permissionMarks,
+  rarityBlock,
 } from "./equipping";

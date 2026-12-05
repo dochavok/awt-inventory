@@ -46,6 +46,14 @@ export type NewEntry = Distribute<ItemEntry>;
 
 export type EntryPatch = Partial<Omit<ItemEntry, "id" | "characterId" | "category">> & Record<string, unknown>;
 
+/**
+ * An entry as added or edited, with why, as the app says it, if its rarity's limit or minimum
+ * level (EQ-10, EQ-11) made the save change it: `inactiveBecause` for an item that isn't arcane
+ * saved inactive, `unequippedBecause` for an equipped entry unequipped by an edit to its rarity.
+ * Neither is stored.
+ */
+export type SavedEntry = ItemEntry & { inactiveBecause?: string; unequippedBecause?: string };
+
 export interface GainOptions {
   /** When it happened, if not now (HI-3). */
   date?: string;
