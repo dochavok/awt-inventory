@@ -113,9 +113,10 @@ function checkReferences(p: Partial<Parsed>): DataProblem[] {
   const skillsFile = p["skills.yaml"];
   if (skillsFile) {
     const file = "skills.yaml";
-    const trees = new Set(skillsFile.trees.map((t) => t.id));
+    const trees = new Map(skillsFile.trees.map((t) => [t.id, t]));
     const skills = new Map(skillsFile.skills.map((s) => [s.id, s]));
-    const treeById = new Map(skillsFile.trees.map((t) => [t.id, t]));
+    // Retired as the app sees it (RD-3): marked so, or in no tree that isn't.
+    const retired = (s: (typeof skillsFile.skills)[number]) => retiredSkill(s, (id) => trees.get(id));
     for (const skill of skillsFile.skills) {
       const seen = new Set<string>();
       for (const placement of placements(skill)) {
@@ -126,9 +127,7 @@ function checkReferences(p: Partial<Parsed>): DataProblem[] {
           if (!skills.has(needed)) problems.push(problem(file, `unknown prerequisite ${needed}`, skill.id));
         }
       }
-      // SK-9: a replaced skill is retired, and what replaces it can be added, once. Retired as
-      // the app sees it (RD-3): marked so, or in no tree that isn't.
-      const retired = (s: typeof skill) => retiredSkill(s, (id) => treeById.get(id));
+      // SK-9: a replaced skill is retired, and what replaces it can be added, once.
       const replacedBy = skill.replacedBy ?? [];
       if (replacedBy.length > 0 && !retired(skill)) {
         problems.push(problem(file, "is replaced but not retired", skill.id));

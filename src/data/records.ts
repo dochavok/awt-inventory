@@ -1228,20 +1228,21 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       );
       // The swap no longer explains an alert once the old skill is back.
       const undo = undoable(oldName, `accepting the replacement of ${oldName}`, causes, async () => {
-        // As deleting's Undo: refused if the character has gone meanwhile (CH-6). NF-6 counts
-        // only what stays.
+        // As deleting's Undo: refused if the character has gone meanwhile (CH-6).
         const { entries } = await sheetFor(characterId);
-        checkCount(entries.filter((e) => !added.some((a) => a.id === e.id)));
         // A replacement removed since took its records with it (IN-15), and its own Undo could
-        // bring it back beside the old skill: undoing the swap is refused then.
+        // bring it back beside the old skill: undoing the swap waits until it's back. Best-effort:
+        // a delete from another phone at the same moment isn't seen.
         const gone = added.filter((a) => !entries.some((e) => e.id === a.id));
         if (gone.length > 0) {
           const names = gone.map(entryName);
           throw new ValidationError(
             "undo",
-            `${listNames(names)} ${names.length === 1 ? "was" : "were"} removed since, so accepting can't be undone.`,
+            `${listNames(names)} ${names.length === 1 ? "was" : "were"} removed since: bring ${names.length === 1 ? "it" : "them"} back first to undo accepting.`,
           );
         }
+        // NF-6 counts only what stays, so this refuses only when accepting added nothing.
+        checkCount(entries.filter((e) => !added.some((a) => a.id === e.id)));
         await write([
           { op: "set-entry", value: old },
           ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id })),

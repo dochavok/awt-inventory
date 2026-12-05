@@ -457,10 +457,12 @@ rule(
 
 rule(
   { req: ["SK-9", "NF-6", "IN-15"], m: "M5" },
-  "accepting a split, or undoing it, can't take a character past 1,000 entries",
+  "accepting a split, or undoing a merge that added nothing, can't take a character past 1,000 entries",
   async () => {
     const { bram, id, entry } = await isoldeAfterListChange({ "quick-fingers": ["veil", "moonlit-step"] }, [
       { skillId: "quick-fingers" },
+      { skillId: "glimmer" },
+      { skillId: "flicker" },
     ]);
     const count = async () => (await bram.sheet(id)).entries.length;
     const fill = async (to: number) => {
@@ -474,7 +476,7 @@ rule(
     expect(
       (await bram.skills(id)).map((s) => s.name),
       "Isolde's skills after the refused accept",
-    ).toEqual(["Quick Fingers", "Spark", "Ward"]);
+    ).toEqual(["Flicker", "Glimmer", "Quick Fingers", "Spark", "Ward"]);
 
     const tonic = (await bram.listEntries(id, "consumables"))[0]!.entry.id;
     await bram.deleteEntry(tonic);
@@ -484,12 +486,13 @@ rule(
     await first.undo();
     expect(await count(), "Isolde's entries after undoing the split").toBe(999);
 
-    const { added, undo } = await bram.acceptReplacement(entry("quick-fingers"));
-    // The player removes what accepting added, and fills the room again.
-    for (const a of added) await bram.deleteEntry(a.id);
+    // Flicker's accept adds nothing (Glimmer's brought Radiance), so its Undo adds an entry.
+    await bram.acceptReplacement(entry("glimmer"));
+    const flicker = await bram.acceptReplacement(entry("flicker"));
+    expect(flicker.added, "what accepting Flicker added").toEqual([]);
     await fill(1000);
-    const attempt = undo();
-    await expect(attempt, "Undo with 1,000 entries again").rejects.toThrow(ValidationError);
+    const attempt = flicker.undo();
+    await expect(attempt, "undoing Flicker's accept with 1,000 entries").rejects.toThrow(ValidationError);
     await expect(attempt, "the refusal").rejects.toThrow(/1,?000/);
     expect(await count(), "Isolde's entries after the refused Undo").toBe(1000);
   },
@@ -503,15 +506,20 @@ rule(
       { skillId: "quick-fingers" },
     ]);
     const accepted = await bram.acceptReplacement(entry("quick-fingers"));
-    const veil = accepted.added.find((a) => a.skillId === "veil")!;
-    const deleted = await bram.deleteEntry(veil.id);
-    const attempt = accepted.undo();
-    await expect(attempt, "undoing the accept after Veil was removed").rejects.toThrow(ValidationError);
-    await expect(attempt, "the refusal").rejects.toThrow(/Veil/);
-    await deleted.undo();
+    const added = (skillId: string) => accepted.added.find((a) => a.skillId === skillId)!.id;
+    const veilDeleted = await bram.deleteEntry(added("veil"));
+    const one = accepted.undo();
+    await expect(one, "undoing the accept after Veil was removed").rejects.toThrow(ValidationError);
+    await expect(one, "the refusal").rejects.toThrow(/^Veil was removed since: bring it back first/);
+    const stepDeleted = await bram.deleteEntry(added("moonlit-step"));
+    await expect(accepted.undo(), "the refusal with both removed").rejects.toThrow(
+      /^Veil and Moonlit Step were removed since: bring them back first/,
+    );
+    await stepDeleted.undo();
+    await veilDeleted.undo();
     expect(
       (await bram.skills(id)).map((s) => s.name),
-      "Isolde's skills after both Undos",
+      "Isolde's skills after the deletes' Undos",
     ).toEqual(["Moonlit Step", "Spark", "Veil", "Ward"]);
   },
 );
