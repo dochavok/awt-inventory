@@ -1,5 +1,6 @@
-# Item rarities (IN-2, EQ-10, EQ-11). `limit` is how many may be equipped at once
-# (absent: no limit); `minLevel` is the lowest level that may equip it.
+# Item rarities (IN-2, EQ-10, EQ-11). `limit` is how many may be equipped or active
+# at once (absent: no limit); `minLevel` is the lowest level that may equip it or
+# make it active.
 # Legendary's limit of 1 is in the requirements. Divine and Mythic have no limit
 # until Q7 is answered, and no rarity has a minimum level until Q5 is.
 - { id: epic, name: Epic }

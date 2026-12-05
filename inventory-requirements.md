@@ -44,8 +44,8 @@ AWT terms shared with the other AWT projects (Faire day, Class, Hearts, CM, CR, 
 | **Equipped / in use** | A weapon or piece of armor in a slot, or an arcane item in an arcane slot. An *active* ally counts the same way. Only equipped entries (and skills and titles) give grants. |
 | **Paper doll** | The character's equipment slots: the standard slots (Head, Chest… Relic) plus Main hand and Off hand. Each piece of armor fits one kind of slot. |
 | **Arcane item / arcane slot** | An arcane item (normally from Items) is in use only while it's in an arcane slot. Arcane items never take a paper-doll slot. A character's number of arcane slots comes from class and level, plus grants. |
-| **Rarity** | An optional label on an item: Epic, Legendary, Divine or Mythic. Some rarities limit how many items can be equipped at once (Legendary: one, unless allowances are granted). Arcane items usually have none. |
-| **Allowance** | The number of items of a rarity that a character may have equipped at once. |
+| **Rarity** | An optional label on an item: Epic, Legendary, Divine or Mythic. Some rarities limit how many items can be equipped or active at once (Legendary: one, unless allowances are granted). Arcane items usually have none. |
+| **Allowance** | The number of items of a rarity that a character may have equipped or active at once. |
 | **Permission** | Whether a character may equip a kind of thing: Weapon Use, Ranged Weapon Use, Armor Use, Dual Wielding. It comes from the character's skills, or from a manual grant. |
 | **Grant** | Something a source adds to a character: CM, mitigation, hearts, an extra die, extra slots of some kind, a rarity allowance, a permission, or a resistance, immunity or CR bonus. |
 | **Source** | What a grant comes from: an entry (counted only while equipped or active), a skill, a title, or a manual grant with a reason. |

@@ -1,6 +1,8 @@
 // Inventory entries (section 5: IN-1 to IN-17), through the data layer. Skills
 // are in tests/data/skills.test.ts; what entries grant, in grants.test.ts.
-// A weapon's earlier extra damage field is no longer used (IN-3).
+// A weapon's earlier extra damage field is no longer used (IN-3). Active items
+// count toward their rarity's limit and level (EQ-10, EQ-11), when added, edited,
+// made active or brought back by Undo.
 
 import { expect } from "vitest";
 import { NotFoundError, ValidationError } from "../../src/errors";
@@ -824,5 +826,205 @@ rule(
     await bram.markTraded(ropes.id, { kind: "given-away", quantity: 1 });
     const item = (await bram.listEntries(characterId, "items")).find((i) => i.entry.id === ropes.id);
     expect([item?.entry.quantity, item?.equipped], "Silk Rope left, and whether it's active").toEqual([1, false]);
+  },
+);
+
+// ---------------------------------------------------------------- active items and rarity (EQ-10, EQ-11)
+
+rule(
+  { req: ["EQ-10", "IN-17"], m: "M5" },
+  "a Legendary item that isn't arcane, added while Duskfang is equipped, is added inactive, saying why; an Epic one is active",
+  async () => {
+    const { bram, characterId } = await bramWithAldric({ full: true });
+    const idol = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Sun Idol",
+      rarity: "legendary",
+      arcane: false,
+    });
+    expect(idol.inactiveBecause, "why the Sun Idol was added inactive").toBe(
+      "Legendary allows 1 equipped or active at once, and Duskfang is.",
+    );
+    expect(await bram.entry(idol.id), "the Sun Idol as stored").toMatchObject({ active: false });
+    expect(await bram.entry(idol.id), "the Sun Idol as stored").not.toHaveProperty("inactiveBecause");
+    const rope = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Silk Rope",
+      rarity: "epic",
+      arcane: false,
+    });
+    expect(rope.inactiveBecause, "the Epic Silk Rope's reason to be inactive").toBeUndefined();
+    expect(await itemsMarked(bram, characterId), "Aldric's items").toEqual([
+      ["Amber Charm", true],
+      ["Hooded Lantern", true],
+      ["Silk Rope", true],
+      ["Sun Idol", false],
+    ]);
+  },
+);
+
+rule(
+  { req: ["EQ-10", "IN-17"], m: "M5" },
+  "making a Legendary item active while Duskfang is equipped is refused, naming both, by an edit or the switch; once Duskfang is unequipped it's allowed",
+  async () => {
+    const { bram, characterId, id } = await bramWithAldric({ full: true });
+    const idol = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Sun Idol",
+      rarity: "legendary",
+      arcane: false,
+      active: false,
+    });
+    expect(idol.inactiveBecause, "the Sun Idol added inactive by choice").toBeUndefined();
+    const refusal = "Sun Idol can't be made active: Legendary allows 1 equipped or active at once, and Duskfang is.";
+    const edited = bram.updateEntry(idol.id, { active: true });
+    await expect(edited, "ticking Active on the Sun Idol").rejects.toThrow(ValidationError);
+    await expect(edited, "ticking Active on the Sun Idol").rejects.toMatchObject({ field: "active", message: refusal });
+    const switched = bram.setActive(idol.id, true);
+    await expect(switched, "making the Sun Idol active").rejects.toMatchObject({ field: "active", message: refusal });
+    expect(await bram.entry(idol.id), "the Sun Idol after both refusals").toMatchObject({ active: false });
+    await bram.unequip(id("aldric-sword"));
+    await bram.setActive(idol.id, true);
+    expect(await bram.entry(idol.id), "the Sun Idol once Duskfang is unequipped").toMatchObject({ active: true });
+    const blocked = await bram.equip(id("aldric-sword"), "main-hand");
+    expect([blocked.outcome, blocked.block?.reason], "equipping Duskfang with the Sun Idol active").toEqual([
+      "blocked",
+      "rarity-limit",
+    ]);
+    expect(blocked.block?.message, "the block names the Sun Idol").toContain("Sun Idol");
+  },
+);
+
+rule(
+  { req: ["EQ-10", "IN-17"], m: "M5" },
+  "an edit that would make an item count beyond the limit saves it inactive, saying why: a rarity changed to Legendary, or an arcane one made plain",
+  async () => {
+    const { bram, characterId } = await bramWithAldric({ full: true });
+    const rope = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Silk Rope",
+      rarity: "epic",
+      arcane: false,
+    });
+    const why = "Legendary allows 1 equipped or active at once, and Duskfang is.";
+    const relabelled = await bram.updateEntry(rope.id, { rarity: "legendary" });
+    expect(relabelled.inactiveBecause, "why the Silk Rope made Legendary was saved inactive").toBe(why);
+    expect(await bram.entry(rope.id), "the Silk Rope as stored").toMatchObject({ rarity: "legendary", active: false });
+    const orb = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Star Orb",
+      rarity: "legendary",
+      arcane: true,
+    });
+    expect(orb.inactiveBecause, "the arcane Star Orb, unequipped, added").toBeUndefined();
+    // The form sends Active ticked when an item is made not arcane (IN-17).
+    const plain = await bram.updateEntry(orb.id, { arcane: false, active: true });
+    expect(plain.inactiveBecause, "why the Star Orb made not arcane was saved inactive").toBe(why);
+    expect(await bram.entry(orb.id), "the Star Orb as stored").toMatchObject({ arcane: false, active: false });
+  },
+);
+
+rule(
+  { req: ["EQ-10", "EQ-8", "SK-7"], m: "M5" },
+  "losing Warden's Oath with a Legendary item active raises a Legendary alert naming it, and the item can still be edited",
+  async () => {
+    const { bram, characterId } = await bramWithAldric({ full: true });
+    const oath = await bram.addSkill(characterId, { skillId: "wardens-oath", howGained: "quest", levelGained: 22 });
+    const idol = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Sun Idol",
+      rarity: "legendary",
+      arcane: false,
+    });
+    expect(idol.inactiveBecause, "the Sun Idol added with Warden's Oath's allowance").toBeUndefined();
+    await bram.deleteEntry(oath.entry.id);
+    expect(
+      (await bram.alerts(characterId)).map((a) => a.message),
+      "Aldric's alerts",
+    ).toEqual([
+      "Legendary: 2 equipped or active, 1 allowed. The extra allowance came from Warden's Oath, which you deleted.",
+    ]);
+    const edited = await bram.updateEntry(idol.id, { notes: "Kept on the mantel" });
+    expect([edited.notes, edited.inactiveBecause], "the Sun Idol after an edit to its notes").toEqual([
+      "Kept on the mantel",
+      undefined,
+    ]);
+    expect(await bram.entry(idol.id), "the Sun Idol as stored").not.toHaveProperty("active", false);
+  },
+);
+
+rule(
+  { req: ["EQ-10", "EQ-8"], m: "M5" },
+  "while a rarity is over its limit, equipping another of it is refused as over the limit, saying how many to clear",
+  async () => {
+    const { bram, characterId } = await bramWithAldric({ full: true });
+    const oath = await bram.addSkill(characterId, { skillId: "wardens-oath", howGained: "quest", levelGained: 22 });
+    await bram.addEntry(characterId, { category: "items", name: "Sun Idol", rarity: "legendary", arcane: false });
+    await bram.deleteEntry(oath.entry.id);
+    const crown = await bram.addEntry(characterId, {
+      category: "armor",
+      name: "Sun Crown",
+      slotKind: "neck",
+      rarity: "legendary",
+    });
+    const check = await bram.equip(crown.id, "neck");
+    expect([check.outcome, check.block?.reason, check.block?.about], "equipping the Sun Crown").toEqual([
+      "blocked",
+      "over-limit",
+      "legendary",
+    ]);
+    expect(check.block?.message, "the over-limit block").toBe(
+      "Legendary: 2 equipped or active, 1 allowed. Unequip or make inactive 1 to clear the alert.",
+    );
+  },
+);
+
+rule(
+  { req: ["EQ-11", "IN-17"], q: ["Q5"], m: "M5" },
+  "below a rarity's minimum level, an item that isn't arcane is added inactive, saying why, and can't be made active, even with no limit",
+  async () => {
+    const w = world();
+    // Cursed with a minimum level and no limit, as a rarity may be once Q5 is answered.
+    delete w.ref.rarities.find((r) => r.id === "cursed")!.limit;
+    const bram = w.as("bram");
+    await seedProfile(bram, "bram");
+    const brin = await seedCharacter(bram, "brin");
+    const ring = await bram.addEntry(brin.character.id, {
+      category: "items",
+      name: "Bitter Charm",
+      rarity: "cursed",
+      arcane: false,
+    });
+    expect(ring.inactiveBecause, "why Brin's Bitter Charm was added inactive").toBe(
+      "Cursed items need level 10, and Brin is level 8.",
+    );
+    expect(await bram.entry(ring.id), "the Bitter Charm as stored").toMatchObject({ active: false });
+    await expect(bram.setActive(ring.id, true), "making the Bitter Charm active").rejects.toMatchObject({
+      field: "active",
+      message: "Bitter Charm can't be made active: Cursed items need level 10, and Brin is level 8.",
+    });
+    await bram.updateCharacter(brin.character.id, { level: 10 });
+    await bram.setActive(ring.id, true);
+    expect(await bram.entry(ring.id), "the Bitter Charm at level 10").toMatchObject({ active: true });
+  },
+);
+
+rule(
+  { req: ["EQ-10", "IN-15"], m: "M5" },
+  "undoing the delete of an active Legendary item brings it back inactive if Duskfang has taken the limit meanwhile",
+  async () => {
+    const { bram, characterId, id } = await bramWithAldric({ full: true });
+    await bram.unequip(id("aldric-sword"));
+    const idol = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Sun Idol",
+      rarity: "legendary",
+      arcane: false,
+    });
+    const deleted = await bram.deleteEntry(idol.id);
+    expect((await bram.equip(id("aldric-sword"), "main-hand")).outcome, "equipping Duskfang again").toBe("allowed");
+    await deleted.undo();
+    expect(await bram.entry(idol.id), "the Sun Idol brought back").toMatchObject({ active: false });
+    expect(await bram.alerts(characterId), "Aldric's alerts").toEqual([]);
   },
 );

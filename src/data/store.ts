@@ -26,13 +26,13 @@ import type {
   Totals,
   CharacterSheet,
   Entry,
-  ItemEntry,
   SkillEntry,
 } from "../rules/types";
 import type {
   ClassCorrectionNotice,
   EntryListItem,
   EntryPatch,
+  SavedEntry,
   EventOptions,
   ExportFile,
   GainOptions,
@@ -113,10 +113,17 @@ export interface InventoryStore {
   charactersFor(titleId: Id): Promise<Character[]>;
 
   // ---------------------------------------------------------------- entries (IN)
-  /** Adds an entry outside Skills; recorded as acquired (IN-10, IN-11). */
-  addEntry(characterId: Id, entry: NewEntry, options?: GainOptions): Promise<ItemEntry>;
-  /** Any field (IN-8). Raising the quantity is recorded as acquired; other edits aren't recorded. */
-  updateEntry(entryId: Id, patch: EntryPatch, options?: GainOptions): Promise<ItemEntry>;
+  /**
+   * Adds an entry outside Skills; recorded as acquired (IN-10, IN-11). An item that isn't arcane
+   * and would count beyond its rarity's rules is added inactive, saying why (EQ-10, EQ-11).
+   */
+  addEntry(characterId: Id, entry: NewEntry, options?: GainOptions): Promise<SavedEntry>;
+  /**
+   * Any field (IN-8). Raising the quantity is recorded as acquired; other edits aren't recorded.
+   * Making an item active beyond its rarity's rules is refused; an edit that would make it count
+   * so otherwise (its rarity changed, or made not arcane) saves it inactive, saying why (EQ-10, EQ-11).
+   */
+  updateEntry(entryId: Id, patch: EntryPatch, options?: GainOptions): Promise<SavedEntry>;
   entry(entryId: Id): Promise<Entry>;
   /**
    * The entry page's read (EQ-5, NF-5): the character, the entry, where it's equipped, and
@@ -172,6 +179,7 @@ export interface InventoryStore {
    */
   equipFirst(characterId: Id, entryId: Id, targets: SlotTarget[]): Promise<EquipCheck[]>;
   unequip(entryId: Id): Promise<void>;
+  /** IN-6, IN-17. Making an item active beyond its rarity's rules is refused (EQ-10, EQ-11). */
   setActive(entryId: Id, active: boolean): Promise<void>;
   totals(characterId: Id): Promise<Totals>;
   /** Current over-limit alerts, naming the grant lost where known (EQ-8). */

@@ -32,6 +32,8 @@ Every refusal and warning the app shows, and what to do about it.
 - **"It's too late to undo":** **Undo** is offered for about 10 seconds after deleting an entry. After that, add the entry again.
 - **"That use … was restored already":** each use can be restored once.
 - **"… is no longer in the inventory":** a use can't be restored once the rest of the entry was deleted. Add it again instead.
+- **"… added, but inactive"** or **"Saved, but inactive":** an item that isn't arcane counts toward its rarity's limit while it's active, and that limit is reached, or the character is below the rarity's minimum level. The app gives the reason. Untick **Active** on another item of that rarity, or unequip one, then tick **Active** on this one. See [Permissions and rarity](permissions-and-rarity.md).
+- **"… can't be made active":** ticking **Active** on an item would go over its rarity's limit, or the character is below the rarity's minimum level. The reason follows; free the limit first, as above.
 
 ## Equipping
 
@@ -43,7 +45,9 @@ When equipping is refused, nothing changes, and the app says why. See [Equipping
 - **Two shields** ("a character can't hold two shields"): until the DMs answer, a character holds one shield at most.
 - **Not arcane** ("… isn't arcane, so it can't go in an arcane slot"): only arcane items go in arcane slots. If the item is arcane, edit it and tick **Arcane**.
 - **Arcane full** ("Arcane slots are full: 4 of 4 used"): unequip another arcane item first. A character gains arcane slots from the level chart and from grants.
-- **Over limit** ("Back: 2 equipped, 1 allowed. Unequip 1 to clear the alert."): the character lost a grant, or two of your phones equipped the same slot without signal, so more is equipped there than it's now allowed. Nothing more goes in until you unequip enough.
+- **Over limit** ("Back: 2 equipped, 1 allowed. Unequip 1 to clear the alert."): the character lost a grant, or two of your phones equipped the same slot without signal, so more is equipped there than it's now allowed. Nothing more goes in until you unequip enough. For a rarity it reads "Legendary: 2 equipped or active, 1 allowed. Unequip or make inactive 1 to clear the alert.": unequip one, or untick **Active** on one.
+- **Rarity limit** ("Legendary allows 1 equipped or active at once, and … is"): the character already has as many of that rarity equipped or active as it's allowed. Unequip one, or untick **Active** on one, first. An allowance grant, such as from a skill, raises the limit. See [Permissions and rarity](permissions-and-rarity.md).
+- **Rarity level** ("… items need level …, and … is level …"): the character's level is below the rarity's minimum. It can be equipped once the character reaches that level.
 - **Cannot equip** ("… can't be equipped"): consumables, components, skills and items that aren't arcane are never equipped. Familiars, allies and items that aren't arcane are made active instead, in their own form.
 - **Already equipped** ("… is already equipped in …"): an entry is in one place at a time. Unequip it first to move it.
 
