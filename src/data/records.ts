@@ -332,19 +332,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
   ): Promise<string | undefined> {
     const rarity = "rarity" in entry ? ref.rarities.find((r) => r.id === entry.rarity) : undefined;
     if (rarity?.limit === undefined && rarity?.minLevel === undefined) return undefined;
-    let read = from.sheet;
-    if (!read) {
-      // What's read is kept in `from.known`, so the caller's write can reuse it (NF-5).
-      const known = from.known ?? {};
-      const id = entry.characterId;
-      const [characters, entries, titles] = await Promise.all([
-        known.characters ?? storedCharacter(id).then((c) => [c]),
-        known.entries ?? storedEntriesOf(id).then((list) => new Map([[id, list]])),
-        known.titles ?? myTitles(),
-      ]);
-      Object.assign(known, { characters, entries, titles });
-      read = await sheetFor(id, known);
-    }
+    const read = from.sheet ?? (await sheetFor(entry.characterId, from.known));
     const uncounted = (entry.category === "items" ? { ...entry, active: false } : entry) as Entry;
     const withIt = {
       ...read,
@@ -477,13 +465,19 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
     };
   }
 
-  /** sheetOf, read: only what the caller doesn't already have in `known` (NF-5). */
+  /**
+   * sheetOf, read: only what the caller doesn't already have in `known` (NF-5). What it reads is
+   * kept in `known` where that had none, so the caller's next step can reuse it.
+   */
   async function sheetFor(characterId: Id, known: Known = {}): Promise<CharacterSheet> {
     const [stored, entries, titles] = await Promise.all([
       known.characters?.find((c) => c.id === characterId) ?? storedCharacter(characterId),
       known.entries?.get(characterId) ?? storedEntriesOf(characterId),
       known.titles ?? myTitles(),
     ]);
+    known.characters ??= [stored];
+    known.entries ??= new Map([[characterId, entries]]);
+    known.titles ??= titles;
     return sheetOf(stored, entries, titles);
   }
 

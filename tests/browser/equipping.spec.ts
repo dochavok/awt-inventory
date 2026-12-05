@@ -708,15 +708,28 @@ browserRule(
   },
 );
 
-/** A rarity in data/ with a limit, and the limit (EQ-10), read rather than named (TF-13). */
-function limitedRarity(): { name: string; limit: number } {
+/**
+ * A rarity in data/ with a limit, and the limit (EQ-10), read rather than named (TF-13). Its
+ * minimum level, if any, is at most `level`, so only the limit blocks (EQ-11).
+ */
+function limitedRarity(level: number): { name: string; limit: number } {
   const rarities = parse(readFileSync(new URL("../../data/rarities.yaml", import.meta.url), "utf8")) as {
     name: string;
     limit?: number;
+    minLevel?: number;
     retired?: boolean;
   }[];
-  const rarity = rarities.find((r) => !r.retired && r.limit !== undefined && r.limit >= 1 && r.limit <= 3);
-  if (!rarity) throw new Error("data/rarities.yaml needs a rarity with a limit from 1 to 3, for this test");
+  const rarity = rarities.find(
+    (r) =>
+      !r.retired &&
+      r.limit !== undefined &&
+      r.limit >= 1 &&
+      r.limit <= 3 &&
+      (r.minLevel === undefined || r.minLevel <= level),
+  );
+  if (!rarity) {
+    throw new Error(`data/rarities.yaml needs a rarity with a limit from 1 to 3 open to level ${level}, for this test`);
+  }
   return { name: rarity.name, limit: rarity.limit! };
 }
 
@@ -724,7 +737,7 @@ browserRule(
   { req: ["EQ-10", "IN-17"], m: "M5" },
   "an item added beyond its rarity's limit is added inactive, and armor edited to that rarity unequipped, each saying why; ticking Active on the item is refused",
   async ({ page }) => {
-    const { name: rarity, limit } = limitedRarity();
+    const { name: rarity, limit } = limitedRarity(13);
     await signUp(page);
     const mira = await addCharacter(page, { name: "Mira", className: "Mage", level: 13 });
     await openFromCharacter(page, mira, /^Items/, "Items");
@@ -753,6 +766,7 @@ browserRule(
     await tap(rowFor(page, "Star Crown").getByRole("button", { name: "Equip Star Crown" }), "Equip Star Crown");
     await expect(rowFor(page, "Star Crown"), "Star Crown once equipped").toContainText("Equipped");
     await openEntry(page, "Star Crown");
+    await expect(page.getByRole("main"), "Star Crown's page, equipped").toContainText(`Equipped in ${slot}`);
     await tap(page.getByRole("button", { name: "Edit" }), "Edit Star Crown");
     const crown = page.getByRole("form", { name: "Edit Star Crown" });
     await withRarity(crown);
