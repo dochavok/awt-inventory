@@ -138,6 +138,14 @@ rule(
         /skills\.yaml glimmer: replaced by old-chant, which is retired/,
       ],
       [
+        "a skill replaced by one whose only tree is retired",
+        edited("skills.yaml", (d) => {
+          d.trees.find((t: any) => t.id === "warden").retired = true;
+          skill(d, "glimmer").replacedBy = ["wardens-oath"];
+        }),
+        /skills\.yaml glimmer: replaced by wardens-oath, which is retired/,
+      ],
+      [
         "a skill replaced by the same one twice",
         edited("skills.yaml", (d) => (skill(d, "glimmer").replacedBy = ["radiance", "radiance"])),
         /skills\.yaml glimmer: replaced by radiance twice/,

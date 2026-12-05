@@ -106,7 +106,7 @@ function ranked(c: Context, skill: Skill): { placement: SkillPlacement; tree: Sk
 }
 
 /** RD-3: a skill that's retired, or whose trees all are, isn't newly offered or added. */
-function retiredSkill(skill: Skill, tree: (id: Id) => SkillTree | undefined): boolean {
+export function retiredSkill(skill: Skill, tree: (id: Id) => Pick<SkillTree, "retired"> | undefined): boolean {
   return skill.retired === true || placements(skill).every((p) => tree(p.tree)?.retired);
 }
 

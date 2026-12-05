@@ -81,9 +81,10 @@ A skill changes in one of two ways (SK-9):
   on a skill that isn't retired, or naming the skill itself, a retired skill,
   or one skill twice (RD-4): when a replacement is itself replaced later,
   point the older links to the newest card. If a replacement is retired with
-  nothing replacing it, remove the older skills' `replacedBy`: characters
-  still holding them lose the notice, and the skills show "No longer in the
-  list".
+  nothing replacing it (or its trees are), take it out of the older skills'
+  `replacedBy`, and remove the field only when nothing is left: characters
+  still holding such a skill then lose the notice, and it shows "No longer in
+  the list".
 
 Card text is shown in the app while `SHOW_SKILL_TEXT` is `true` in
 `src/app/settings.ts`. To turn it off (for example, if the owner withdraws

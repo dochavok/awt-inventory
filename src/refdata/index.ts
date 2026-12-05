@@ -6,7 +6,7 @@
 import { parse } from "yaml";
 import type { z } from "zod";
 import { highestLevel, levelCap } from "../rules/levels";
-import { placements, prerequisiteSkillIds } from "../rules/skills";
+import { placements, prerequisiteSkillIds, retiredSkill } from "../rules/skills";
 import { CLASS_NAMES, type ReferenceData } from "../rules/types";
 import { FILES, type FileName, type Parsed } from "./schema";
 
@@ -115,6 +115,7 @@ function checkReferences(p: Partial<Parsed>): DataProblem[] {
     const file = "skills.yaml";
     const trees = new Set(skillsFile.trees.map((t) => t.id));
     const skills = new Map(skillsFile.skills.map((s) => [s.id, s]));
+    const treeById = new Map(skillsFile.trees.map((t) => [t.id, t]));
     for (const skill of skillsFile.skills) {
       const seen = new Set<string>();
       for (const placement of placements(skill)) {
@@ -125,16 +126,18 @@ function checkReferences(p: Partial<Parsed>): DataProblem[] {
           if (!skills.has(needed)) problems.push(problem(file, `unknown prerequisite ${needed}`, skill.id));
         }
       }
-      // SK-9: a replaced skill is retired, and what replaces it can be added, once.
+      // SK-9: a replaced skill is retired, and what replaces it can be added, once. Retired as
+      // the app sees it (RD-3): marked so, or in no tree that isn't.
+      const retired = (s: typeof skill) => retiredSkill(s, (id) => treeById.get(id));
       const replacedBy = skill.replacedBy ?? [];
-      if (replacedBy.length > 0 && !skill.retired) {
+      if (replacedBy.length > 0 && !retired(skill)) {
         problems.push(problem(file, "is replaced but not retired", skill.id));
       }
       for (const [i, replacement] of replacedBy.entries()) {
         const by = skills.get(replacement);
         if (!by) problems.push(problem(file, `replaced by unknown skill ${replacement}`, skill.id));
         else if (replacement === skill.id) problems.push(problem(file, "replaced by itself", skill.id));
-        else if (by.retired) problems.push(problem(file, `replaced by ${replacement}, which is retired`, skill.id));
+        else if (retired(by)) problems.push(problem(file, `replaced by ${replacement}, which is retired`, skill.id));
         if (replacedBy.indexOf(replacement) !== i) {
           problems.push(problem(file, `replaced by ${replacement} twice`, skill.id));
         }
