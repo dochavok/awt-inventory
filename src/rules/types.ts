@@ -576,3 +576,6 @@ export interface ReplacementNotice {
   replacedBy: Id[];
   message: string;
 }
+
+/** SK-9: what replaced a skill in the list, and the notice naming the change. */
+export type Replacement = Pick<ReplacementNotice, "replacedBy" | "message">;

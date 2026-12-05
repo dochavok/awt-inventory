@@ -12,6 +12,7 @@ import type {
   MissingSkillLevel,
   Prerequisite,
   ReferenceData,
+  Replacement,
   ReplacementNotice,
   Skill,
   SkillOption,
@@ -251,13 +252,13 @@ export function missingSkillLevels(
  * merged into (with every skill replaced by the same one card) or split into. Undefined if
  * nothing replaced it.
  */
-export function replacementOf(skillId: Id, ref: ReferenceData): { replacedBy: Id[]; message: string } | undefined {
+export function replacementOf(skillId: Id, ref: ReferenceData): Replacement | undefined {
   const skill = ref.skills.find((s) => s.id === skillId);
-  const replacedBy = skill?.replacedBy;
-  if (!skill || !replacedBy?.length) return undefined;
-  const name = (id: Id) => ref.skills.find((s) => s.id === id)?.name ?? id;
+  const replacedBy = skill?.replacedBy ?? [];
   const [only] = replacedBy;
-  if (replacedBy.length > 1 || only === undefined) {
+  if (!skill || only === undefined) return undefined;
+  const name = (id: Id) => skillName(id, ref);
+  if (replacedBy.length > 1) {
     return { replacedBy, message: `${skill.name} was split into ${listNames(replacedBy.map(name))}` };
   }
   const merged = ref.skills.filter((s) => s.id !== skill.id && s.replacedBy?.length === 1 && s.replacedBy[0] === only);
@@ -268,16 +269,37 @@ export function replacementOf(skillId: Id, ref: ReferenceData): { replacedBy: Id
   return { replacedBy, message };
 }
 
+/** A skill's name in the list, or its ID if the list doesn't have it. */
+export function skillName(skillId: Id, ref: ReferenceData): string {
+  return ref.skills.find((s) => s.id === skillId)?.name ?? skillId;
+}
+
 /** SK-9: the character's skills that the list has replaced, by the old skill's name. */
 export function replacementNotices(sheet: CharacterSheet, ref: ReferenceData): ReplacementNotice[] {
-  const name = (id: Id) => ref.skills.find((s) => s.id === id)?.name ?? id;
   return sheet.entries
     .flatMap((entry) => {
       if (entry.category !== "skills") return [];
       const replacement = replacementOf(entry.skillId, ref);
       return replacement ? [{ entryId: entry.id, skillId: entry.skillId, ...replacement }] : [];
     })
-    .sort((a, b) => name(a.skillId).localeCompare(name(b.skillId)));
+    .sort((a, b) => skillName(a.skillId, ref).localeCompare(skillName(b.skillId, ref)));
+}
+
+/**
+ * SK-9: what accepting the replacement of `oldId` did, for the Undo bar: what it added, or
+ * that it only removed the old skill, which `characterName` already has the replacement of.
+ */
+export function acceptedMessage(
+  oldId: Id,
+  replacement: Replacement,
+  added: Id[],
+  characterName: string,
+  ref: ReferenceData,
+): string {
+  const name = (id: Id) => skillName(id, ref);
+  return added.length > 0
+    ? `${name(oldId)} replaced by ${listNames(added.map(name))}.`
+    : `${name(oldId)} removed: ${characterName} already has ${listNames(replacement.replacedBy.map(name))}.`;
 }
 
 /**

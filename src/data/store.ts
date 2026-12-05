@@ -163,9 +163,10 @@ export interface InventoryStore {
   skillReplacements(characterId: Id): Promise<ReplacementNotice[]>;
   /**
    * SK-9: swaps a replaced skill for what replaced it, keeping its own fields; returns what
-   * was added (nothing already held as often as allowed), with Undo for about 10 seconds.
+   * was added (nothing already held as often as allowed), a message saying so for the Undo
+   * bar, and Undo for about 10 seconds.
    */
-  acceptReplacement(entryId: Id): Promise<{ added: SkillEntry[]; undo(): Promise<void> }>;
+  acceptReplacement(entryId: Id): Promise<{ added: SkillEntry[]; message: string; undo(): Promise<void> }>;
 
   // ---------------------------------------------------------------- grants and equipping (GR, EQ)
   addGrant(target: GrantTarget, grant: NewGrant): Promise<Grant>;

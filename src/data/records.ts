@@ -2,7 +2,8 @@
 // checks, reads and changes. Where the records live is the backend's job
 // (backend.ts): the in-memory database in tests, Firestore in the app.
 //
-// Methods for later milestones throw NotImplementedError naming the milestone.
+// A method a later milestone builds throws NotImplementedError naming the
+// milestone (`later` in store.ts).
 
 import {
   AccessDeniedError,
@@ -33,6 +34,7 @@ import {
   titleApplies,
 } from "../rules/grants";
 import {
+  acceptedMessage,
   placements,
   skillPicker as pickSkills,
   replacementNotices,
@@ -399,6 +401,24 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       throw error;
     }
     return kept.map((k) => k.mine);
+  }
+
+  /**
+   * An Undo for about 10 seconds (IN-15), once only: `restore` puts things back, and then the
+   * `causes` the change kept no longer explain an alert (EQ-8). `name` is what's brought back.
+   */
+  function undoable(name: string, action: string, causes: SheetChange[], restore: () => Promise<void>) {
+    const doneAt = clock.now().getTime();
+    let undone = false;
+    return async (): Promise<void> => {
+      if (undone) throw new ValidationError("undo", `${name} was brought back already.`);
+      if (clock.now().getTime() - doneAt > UNDO_SECONDS * 1000) {
+        throw new ValidationError("undo", `It's too late to undo ${action}.`);
+      }
+      await restore();
+      causes.forEach(forget);
+      undone = true;
+    };
   }
 
   /** Forgets `change` as its character's cause, if it still is (a later change keeps its own). */
@@ -1065,14 +1085,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         "deleted",
         losingFrom(entry),
       );
-      const deletedAt = clock.now().getTime();
-      let undone = false;
       return {
-        async undo() {
-          if (undone) throw new ValidationError("undo", `${entryName(entry)} was brought back already.`);
-          if (clock.now().getTime() - deletedAt > UNDO_SECONDS * 1000) {
-            throw new ValidationError("undo", `It's too late to undo deleting ${entryName(entry)}.`);
-          }
+        // The deletion no longer explains an alert once the entry is back.
+        undo: undoable(entryName(entry), `deleting ${entryName(entry)}`, causes, async () => {
           // NF-6: Undo can't take the character past its entries, and the entry comes back where it
           // was equipped only if that's still allowed (EQ-2, EQ-7, EQ-10); otherwise unequipped. An
           // active item comes back active only if its rarity still allows it (EQ-10, EQ-11, IN-17).
@@ -1092,10 +1107,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
             { op: "set-entry", value: back },
             ...records.map((h): Change => ({ op: "set-history", value: h })),
           ]);
-          // The deletion no longer explains an alert: the entry is back.
-          causes.forEach(forget);
-          undone = true;
-        },
+        }),
       };
     },
 
@@ -1171,9 +1183,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         throw new ValidationError("entryId", `${entryName(old)} isn't a skill, so nothing replaces it.`);
       }
       const oldName = entryName(old);
-      if (!replacementOf(old.skillId, ref)) {
-        throw new ValidationError("entryId", `${oldName} hasn't been replaced in the skill list.`);
-      }
+      const replacement = replacementOf(old.skillId, ref);
+      if (!replacement) throw new ValidationError("entryId", `${oldName} hasn't been replaced in the skill list.`);
       const { characterId } = old;
       const known: Known = {};
       const sheet = await sheetFor(characterId, known);
@@ -1207,26 +1218,23 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         losingFrom(old),
         known,
       );
-      const acceptedAt = clock.now().getTime();
-      let undone = false;
-      return {
-        added,
-        async undo() {
-          if (undone) throw new ValidationError("undo", `${oldName} was brought back already.`);
-          if (clock.now().getTime() - acceptedAt > UNDO_SECONDS * 1000) {
-            throw new ValidationError("undo", `It's too late to undo accepting the replacement of ${oldName}.`);
-          }
-          checkCount((await sheetFor(characterId)).entries, 1 - added.length);
-          await write([
-            { op: "set-entry", value: old },
-            ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id })),
-            ...records.map((r): Change => ({ op: "delete", kind: "history", id: r.record.id })),
-          ]);
-          // The swap no longer explains an alert: the old skill is back.
-          causes.forEach(forget);
-          undone = true;
-        },
-      };
+      const message = acceptedMessage(
+        old.skillId,
+        replacement,
+        added.map((e) => e.skillId),
+        sheet.character.name,
+        ref,
+      );
+      // The swap no longer explains an alert once the old skill is back.
+      const undo = undoable(oldName, `accepting the replacement of ${oldName}`, causes, async () => {
+        checkCount(await storedEntriesOf(characterId), 1 - added.length);
+        await write([
+          { op: "set-entry", value: old },
+          ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id })),
+          ...records.map((r): Change => ({ op: "delete", kind: "history", id: r.record.id })),
+        ]);
+      });
+      return { added, message, undo };
     },
 
     // ---------------------------------------------------------------- grants and equipping (GR, EQ)

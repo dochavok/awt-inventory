@@ -416,6 +416,24 @@ rule(
 );
 
 rule(
+  { req: ["SK-9"], m: "M5" },
+  "accepting says what replaced the skill, or that it was only removed since the character has the replacement",
+  async () => {
+    const { bram, entry } = await isoldeAfterListChange({ "quick-fingers": ["veil", "moonlit-step"] }, [
+      { skillId: "glimmer" },
+      { skillId: "flicker" },
+      { skillId: "quick-fingers" },
+    ]);
+    const said = async (skillId: string) => (await bram.acceptReplacement(entry(skillId))).message;
+    expect(await said("glimmer"), "accepting Glimmer").toBe("Glimmer replaced by Radiance.");
+    expect(await said("flicker"), "accepting Flicker").toBe("Flicker removed: Isolde already has Radiance.");
+    expect(await said("quick-fingers"), "accepting Quick Fingers").toBe(
+      "Quick Fingers replaced by Veil and Moonlit Step.",
+    );
+  },
+);
+
+rule(
   { req: ["SK-9", "IN-15"], m: "M5" },
   "Undo within 10 seconds puts the old skill back and takes the replacement and its record away; later it's refused",
   async () => {
