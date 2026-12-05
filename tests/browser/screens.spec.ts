@@ -613,7 +613,7 @@ async function auditContrast(page: Page): Promise<ContrastAudit> {
         .trim();
     const what = (el: Element) => {
       const label = "labels" in el ? (el as HTMLInputElement).labels?.[0] : undefined;
-      const words = label ? ownWords(label) : (el.textContent ?? "").trim();
+      const words = (label ? ownWords(label) || label.textContent : el.textContent)?.trim() ?? "";
       return `${el.tagName.toLowerCase()} "${words.slice(0, 40)}"`;
     };
 
@@ -627,24 +627,26 @@ async function auditContrast(page: Page): Promise<ContrastAudit> {
       if (r < 4.5) failures.push(`text ${what(el)}: ${r.toFixed(2)}:1`);
     }
 
-    // What a field shows: its text (typed or chosen), or its placeholder while it's empty.
+    // A field's own text (what's typed or chosen, empty or not), and its placeholder while it's empty.
     let placeholders = 0;
     const fields = "input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea";
     for (const el of document.body.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       fields,
     )) {
       if (!shown(el) || disabled(el)) continue;
-      const placeholder = !(el instanceof HTMLSelectElement) && el.placeholder !== "" && el.value === "";
-      if (el.value === "" && !placeholder) continue; // shows nothing
-      const style = getComputedStyle(el, placeholder ? "::placeholder" : null);
-      const [r, g, b, a] = parse(style.color);
-      const shade: Rgba = [r, g, b, a * parseFloat(style.opacity)];
-      texts++;
-      if (placeholder) placeholders++;
       const bg = behind(el);
-      const contrast = ratio(over(shade, bg), bg);
-      if (contrast < 4.5) {
-        failures.push(`${placeholder ? "placeholder of" : "text in"} ${what(el)}: ${contrast.toFixed(2)}:1`);
+      const weigh = (style: CSSStyleDeclaration, label: string) => {
+        const [r, g, b, a] = parse(style.color);
+        const opacity = parseFloat(style.opacity);
+        if (Number.isNaN(opacity)) throw new Error(`an opacity the audit can't read: ${style.opacity}`);
+        texts++;
+        const contrast = ratio(over([r, g, b, a * opacity], bg), bg);
+        if (contrast < 4.5) failures.push(`${label} ${what(el)}: ${contrast.toFixed(2)}:1`);
+      };
+      weigh(getComputedStyle(el), "text in");
+      if (!(el instanceof HTMLSelectElement) && el.placeholder !== "" && el.value === "") {
+        placeholders++;
+        weigh(getComputedStyle(el, "::placeholder"), "placeholder of");
       }
     }
 
@@ -674,54 +676,60 @@ browserRule(
   async ({ page, context }) => {
     const player = await signUp(page);
     const id = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
-    let placeholders = 0;
     /** Checks the screen as it stands in both colour schemes: switching needs no reload. */
-    const checkBoth = async (screen: string) => {
+    const checkBoth = async (screen: string, placeholders: number) => {
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         const where = `on ${screen} in ${scheme} mode`;
         const audit = await auditContrast(page);
-        placeholders += audit.placeholders;
         expect(audit.texts, `the texts checked ${where}`).toBeGreaterThan(3);
+        expect(audit.placeholders, `the placeholders checked ${where}`).toBe(placeholders);
         expect(audit.edges, `the fields and buttons checked ${where}`).toBeGreaterThan(0);
         expect(audit.failures, `what falls short ${where}`).toEqual([]);
       }
     };
 
-    const screens: [string, string, string, (() => Promise<void>)?][] = [
-      ["the characters screen", "/#/characters", "Your characters"],
-      ["the new character form", "/#/characters/new", "New character"],
-      [
-        "the account page, delete button ready",
-        "/#/account",
-        "Your account",
-        async () => {
+    const screens: {
+      screen: string;
+      address: string;
+      title: string;
+      placeholders: number;
+      prepare?: () => Promise<void>;
+    }[] = [
+      { screen: "the characters screen", address: "/#/characters", title: "Your characters", placeholders: 0 },
+      { screen: "the new character form", address: "/#/characters/new", title: "New character", placeholders: 0 },
+      {
+        screen: "the account page, delete button ready",
+        address: "/#/account",
+        title: "Your account",
+        placeholders: 0,
+        prepare: async () => {
           await page.getByLabel(/to confirm/).fill(player.displayName);
           await expect(page.getByRole("button", { name: "Delete my account" }), "the delete button").toBeEnabled();
         },
-      ],
-      [
-        "Wren's page, with a die field and its placeholder",
-        `/#/characters/${id}`,
-        "Wren",
-        async () => {
+      },
+      {
+        screen: "Wren's page, with the die field's placeholder",
+        address: `/#/characters/${id}`,
+        title: "Wren",
+        placeholders: 1,
+        prepare: async () => {
           const grant = page.getByRole("form", { name: "Add a manual grant" });
           await grant.getByRole("combobox", { name: "Kind", exact: true }).selectOption({ label: "Extra die" });
           await expect(grant.getByLabel("Die"), "the empty die field").toHaveValue("");
         },
-      ],
+      },
     ];
-    for (const [screen, address, title, prepare] of screens) {
+    for (const { screen, address, title, placeholders, prepare } of screens) {
       await page.goto(address);
       await expect(page.getByRole("heading", { level: 1, name: title, exact: true }), screen).toBeVisible();
       await prepare?.();
-      await checkBoth(screen);
+      await checkBoth(screen, placeholders);
     }
 
-    // Last, on Wren's page: the offline bar.
+    // Last, on Wren's page as it was left: the offline bar.
     await context.setOffline(true);
     await expect(connection(page), "the connection bar offline").toContainText(/offline/i, { timeout: 10_000 });
-    await checkBoth("Wren's page offline");
-    expect(placeholders, "the placeholders checked (the die field's, in each mode)").toBeGreaterThan(0);
+    await checkBoth("Wren's page offline", 1);
   },
 );
