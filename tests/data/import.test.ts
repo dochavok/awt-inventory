@@ -1317,6 +1317,23 @@ rule(
   },
 );
 
+rule(
+  { req: ["IM-1"], ...M5 },
+  "the JSON Schema's title names the format version; a copy saved from the app also names the app's version and the day",
+  () => {
+    const { ref } = world();
+    const plain = importSchema(ref) as { title?: string; $comment?: string };
+    expect(plain.title, "the guide's schema title").toBe("AWT Inventory import file, format 1");
+    expect(plain.$comment, "the guide's schema comment").toBeUndefined();
+    const saved = importSchema(ref, { appVersion: "9.8.7", day: "2026-06-13" }) as {
+      title?: string;
+      $comment?: string;
+    };
+    expect(saved.title, "the saved schema's title").toBe("AWT Inventory import file, format 1 (app 9.8.7)");
+    expect(saved.$comment, "the saved schema's comment").toMatch(/9\.8\.7 on 2026-06-13/);
+  },
+);
+
 /**
  * Where a value doesn't fit a JSON Schema as importSchema builds it: a field the schema
  * doesn't list, or a value outside its enum or const. An entry's schema is the one for its category.

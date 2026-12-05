@@ -85,11 +85,19 @@ export function importTemplate(ref: ReferenceData): string {
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 
+/** Who made a copy of the schema, and when: the app's version and the day (UTC), as YYYY-MM-DD. */
+export interface SchemaStamp {
+  appVersion: string;
+  day: string;
+}
+
 /**
  * A JSON Schema describing the format (EX-4), as a file to import can use it: everything the
- * JSON export holds, so a backup fits it too.
+ * JSON export holds, so a backup fits it too. Its title names the format version (IM-1); a copy
+ * saved from the app is stamped with the app's version and the day, so an old copy can be told
+ * apart. The guide's copy isn't stamped, so it changes only when the schema does.
  */
-export function importSchema(ref: ReferenceData): Record<string, unknown> {
+export function importSchema(ref: ReferenceData, stamp?: SchemaStamp): Record<string, unknown> {
   const text = { type: "string", minLength: 1 };
   const count = (minimum: number) => ({ type: "integer", minimum });
   const id = { type: "string", description: "Set by the export; not needed in a new file." };
@@ -225,7 +233,12 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
   };
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    title: "AWT Inventory import file",
+    title: `AWT Inventory import file, format ${FILE_FORMAT_VERSION}${stamp ? ` (app ${stamp.appVersion})` : ""}`,
+    ...(stamp
+      ? {
+          $comment: `Saved from AWT Inventory ${stamp.appVersion} on ${stamp.day}. The allowed values follow the app's reference data, so save the schema again from the app for the current ones.`,
+        }
+      : {}),
     type: "object",
     required: ["characters"],
     additionalProperties: false,

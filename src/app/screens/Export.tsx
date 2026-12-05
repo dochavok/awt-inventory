@@ -206,7 +206,12 @@ function helperFiles(ref: ReferenceData) {
     const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
     files = [
       { label: "Save the template", name: "AWT inventory template.json", text: importTemplate(ref) },
-      { label: "Save the JSON Schema", name: "AWT inventory schema.json", text: json(importSchema(ref)) },
+      {
+        label: "Save the JSON Schema",
+        name: "AWT inventory schema.json",
+        // Stamped, so a saved copy says which app made it, and when (IM-1).
+        text: json(importSchema(ref, { appVersion: __APP_VERSION__, day: new Date().toISOString().slice(0, 10) })),
+      },
       { label: "Save the skill list", name: "AWT inventory skills.json", text: json(importSkillNames(ref)) },
     ];
     helperTexts.set(ref, files);

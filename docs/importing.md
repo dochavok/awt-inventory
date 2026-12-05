@@ -58,7 +58,7 @@ A skill is listed once for each time it's taken. `rarity` and `slotKind` take th
 The **Import** section offers three files to save:
 
 - **The template**: a file with one made-up example character, to change into your own.
-- **The JSON Schema**: the format in a form programs and AI assistants read, listing every allowed value. It covers everything a JSON export holds, so a backup fits it too.
+- **The JSON Schema**: the format in a form programs and AI assistants read, listing every allowed value. It covers everything a JSON export holds, so a backup fits it too. Its title names the format version, and a copy you save says which version of the app made it and on what day: the allowed values change as the game does, so save a fresh copy rather than reusing an old one.
 - **The skill list**: the name of every skill a file can name, with its trees, the classes those trees are open to, and how many times it can be taken.
 
 ### The template
@@ -151,7 +151,7 @@ The **Import** section offers three files to save:
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AWT Inventory import file",
+  "title": "AWT Inventory import file, format 1",
   "type": "object",
   "required": [
     "characters"
