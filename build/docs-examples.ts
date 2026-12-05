@@ -16,6 +16,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { arcaneCount, equippedNotice, savedNotice, slotLine, totalsView } from "../src/app/grant-text";
 import { marksOn, permissionMarks, slotState } from "../src/rules/equipping";
+import { importSchema, importSkillNames, importTemplate } from "../src/rules/import";
 import { recordCheck } from "../src/rules/skills";
 import { SHOW_SKILL_TEXT } from "../src/app/settings";
 import { MemoryDatabase, createMemoryStore } from "../src/data/memory-store";
@@ -183,5 +184,21 @@ export async function docsExamples(root: string): Promise<Record<string, string>
     "warning-example": account.warning,
     "inactive-example": account.inactive,
     "record-check-example": await recordCheckExample(account),
+    // IM-1: the files offered for importing, from the reference data.
+    "import-template": ["```json", importTemplate(account.ref).trimEnd(), "```"].join("\n"),
+    "import-schema": ["```json", JSON.stringify(importSchema(account.ref), null, 2), "```"].join("\n"),
+    "import-skills": importSkillsTable(account.ref),
   };
+}
+
+/** IM-1: the skills a file can name, as a table. */
+function importSkillsTable(ref: ReferenceData): string {
+  const cell = (text: string) => text.replaceAll("|", "\\|");
+  return [
+    "| Skill | Trees | Classes | Times it can be taken |",
+    "|---|---|---|---|",
+    ...importSkillNames(ref).map(
+      (s) => `| ${cell(s.name)} | ${cell(s.trees.join(", "))} | ${s.classes.join(", ")} | ${s.maxTimes} |`,
+    ),
+  ].join("\n");
 }
