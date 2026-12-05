@@ -5,6 +5,7 @@
 
 import { ValidationError } from "../errors";
 import { rarityBlock } from "../rules";
+import { fitsSlot } from "../rules/equipping";
 import { isActive, titleApplies } from "../rules/grants";
 import { FILE_FORMAT_VERSION } from "../rules/import";
 import { replacementOf, skillRetired, skillWarnings } from "../rules/skills";
@@ -152,7 +153,7 @@ function short(text: string): string {
   return one.length > 40 ? `${one.slice(0, 40)}…` : one;
 }
 
-/** A name as entries are matched by it: ignoring case and accents (IM-1). */
+/** A name as entries, titles and manual grants are matched by it: ignoring case and accents (IM-1). */
 export function nameKey(name: string): string {
   return name
     .toLowerCase()
@@ -375,7 +376,10 @@ function planEntries(
   const sheet: CharacterSheet = {
     character,
     entries: [...own],
-    equipped: (existing?.entries ?? []).flatMap((e) => (e.slot === undefined ? [] : [{ entryId: e.id, slot: e.slot }])),
+    // Equipped where it still fits, as the app counts it (EQ-4).
+    equipped: (existing?.entries ?? []).flatMap((e) =>
+      e.slot !== undefined && fitsSlot(e, e.slot) ? [{ entryId: e.id, slot: e.slot }] : [],
+    ),
     titles: account.titles.filter((t) => titleApplies(t.scope, character.id)),
     manualGrants: existing?.stored.manualGrants ?? [],
   };
@@ -611,7 +615,7 @@ function planManualGrants(
       return;
     }
     const reason = String(raw.reason).trim();
-    const key = reason.toLowerCase();
+    const key = nameKey(reason);
     const first = seen.get(key);
     if (first !== undefined) {
       if (!reported.has(key)) problem(at, `the file has the manual grant "${short(first)}" more than once.`);
@@ -623,7 +627,7 @@ function planManualGrants(
       problem(`${at}, ${short(reason)}`, `a manual grant doesn't have a ${short(extra[0]!)}.`);
       return;
     }
-    const matches = own.filter((m) => m.reason.toLowerCase() === key);
+    const matches = own.filter((m) => nameKey(m.reason) === key);
     if (matches.length > 1) {
       problem(
         `${at}, ${short(reason)}`,
@@ -700,7 +704,7 @@ function planTitles(
   ref: ReferenceData,
   problem: Problem,
 ): { planned: PlannedTitle[]; preview: ImportPreview["titles"] } {
-  const own = new Set(account.titles.map((t) => t.name.toLowerCase()));
+  const own = new Set(account.titles.map((t) => nameKey(t.name)));
   const seen = new Map<string, string>();
   const reported = new Set<string>();
   const out: PlannedTitle[] = [];
@@ -718,7 +722,7 @@ function planTitles(
     }
     const name = String(raw.name).trim();
     const at = `Title ${short(name)}`;
-    const key = name.toLowerCase();
+    const key = nameKey(name);
     const first = seen.get(key);
     if (first !== undefined) {
       if (!reported.has(key)) problem("", `The file has the title ${short(first)} more than once.`);

@@ -19,8 +19,8 @@ Importing needs signal, as it stores everything at once. Choosing a file without
 - **Entries** match by category and name, ignoring capitals and accents. A matching entry takes the file's quantity and keeps everything else; the change is recorded in its history as acquired or used, noted "Import". An entry that isn't there yet is added, unequipped, and recorded as acquired, noted "Import". Two or more of your entries matching one in the file is a problem, as the app can't tell which is meant.
 - **Skills** are counted: a skill you have once and the file lists twice is added once more. The preview shows beside each skill the warnings adding it by hand would give (such as a missing prerequisite); they never stop the import. A retired skill is accepted and marked, naming what replaced it if anything did.
 - **Items** beyond a rarity's limit, or below its level, are saved inactive, in the file's order, and the preview says why.
-- **Manual grants** match by reason, ignoring capitals; a matching one isn't repeated and keeps its own grants. A new one needs at least one grant, as in the app.
-- **Titles** match by name, ignoring capitals; a matching one isn't repeated.
+- **Manual grants** match by reason, ignoring capitals and accents; a matching one isn't repeated and keeps its own grants. A new one needs at least one grant, as in the app.
+- **Titles** match by name, ignoring capitals and accents; a matching one isn't repeated.
 - A new character's **history** from the file (as in a backup) is imported as it is. Otherwise the history only gains the "Import" records above.
 
 Importing the same file twice changes nothing the second time. A file listing one thing twice (two characters, entries, titles or manual grants with the same name) is a problem.

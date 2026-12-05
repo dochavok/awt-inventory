@@ -695,6 +695,30 @@ rule({ req: ["IM-1", "GR-2"], ...M5 }, "a new manual grant with no grants is a p
   ]);
 });
 
+rule(
+  { req: ["IM-1", "TI-1", "GR-2"], ...M5 },
+  "titles and manual grants match ignoring accents as well as capitals, as entries do",
+  async () => {
+    const { bram, id } = await bramWithAldric();
+    await bram.addManualGrant(id, "Guild boon", [{ kind: "cm", amount: 1 }]);
+    await bram.addTitle({ name: "Warden of the Fén", scope: { level: "player" } });
+    // The accent in the file for the manual grant, and in the account for the title.
+    const file = {
+      characters: [
+        {
+          character: { name: "Aldric" },
+          manualGrants: [{ reason: "GUILD BÓON", grants: [{ kind: "cm", amount: 2 }] }],
+        },
+      ],
+      titles: [{ name: "warden of the fen" }],
+    };
+    const preview = await bram.previewImport(json(file));
+    expect(preview.problems, "problems in the file").toEqual([]);
+    expect(previewOf(preview, "Aldric")?.manualGrants, "manual grants the preview adds to Aldric").toEqual([]);
+    expect(preview.titles, "titles the preview adds").toEqual([]);
+  },
+);
+
 rule({ req: ["IM-1", "TI-1"], ...M5 }, "a title matching one by name isn't repeated", async () => {
   const { bram } = await bramWithAldric();
   const file = { titles: [{ name: "friend of the forest", description: "From the file" }] };
@@ -753,6 +777,34 @@ rule(
     await bram.importFile(json(file));
     const items = await bram.listEntries(id, "items");
     expect(items.find((i) => nameOf(i.entry) === "Sun Idol")?.equipped, "the imported Sun Idol, active").toBe(false);
+  },
+);
+
+rule(
+  { req: ["IM-1", "EQ-10", "EQ-4"], ...M5 },
+  "an entry stored in a slot it no longer fits doesn't count toward a rarity's limit on import, as in the app",
+  async () => {
+    const { w, bram, id } = await bramWithAldric();
+    const helm = await bram.addEntry(id, {
+      category: "armor",
+      name: "Gilded Circlet",
+      slotKind: "neck",
+      rarity: "legendary",
+    });
+    expect((await bram.equip(helm.id, "neck")).outcome, "equipping the Gilded Circlet in Neck").toBe("allowed");
+    // Changed to fit Back on another phone while this one had it in Neck: both changes kept (NF-3).
+    Object.assign(w.db.entries.get(helm.id)!, { slotKind: "back" });
+    const file = {
+      characters: [
+        { character: { name: "Aldric" }, entries: [{ category: "items", name: "Sun Idol", rarity: "legendary" }] },
+      ],
+    };
+    const preview = await bram.previewImport(json(file));
+    const idol = previewOf(preview, "Aldric")?.added.find((a) => a.name === "Sun Idol");
+    expect(idol?.notes, "the Sun Idol's notes in the preview").toEqual([]);
+    await bram.importFile(json(file));
+    const items = await bram.listEntries(id, "items");
+    expect(items.find((i) => nameOf(i.entry) === "Sun Idol")?.equipped, "the imported Sun Idol, active").toBe(true);
   },
 );
 
