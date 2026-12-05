@@ -758,94 +758,6 @@ The **Import** section offers three files to save:
                     },
                     "itemFamily": {
                       "type": "string"
-                    },
-                    "grants": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "kind"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "description": "Set by the export; not needed in a new file."
-                          },
-                          "kind": {
-                            "enum": [
-                              "cm",
-                              "mitigation",
-                              "hearts",
-                              "die",
-                              "slots",
-                              "arcane-slots",
-                              "allowance",
-                              "permission",
-                              "extra-damage",
-                              "effect"
-                            ]
-                          },
-                          "amount": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "die": {
-                            "type": "string",
-                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
-                          },
-                          "slotKind": {
-                            "enum": [
-                              "head",
-                              "chest",
-                              "shoulder",
-                              "neck",
-                              "back",
-                              "glove-arm",
-                              "ring-right",
-                              "ring-left",
-                              "pants",
-                              "belt",
-                              "boot",
-                              "relic",
-                              "main-hand",
-                              "off-hand"
-                            ]
-                          },
-                          "rarity": {
-                            "enum": [
-                              "epic",
-                              "legendary",
-                              "divine",
-                              "mythic"
-                            ]
-                          },
-                          "permission": {
-                            "enum": [
-                              "weapon-use",
-                              "ranged-weapon-use",
-                              "armor-use",
-                              "dual-wielding"
-                            ]
-                          },
-                          "damageType": {
-                            "type": "string"
-                          },
-                          "effect": {
-                            "enum": [
-                              "resistance",
-                              "immunity",
-                              "cr-bonus"
-                            ]
-                          },
-                          "text": {
-                            "type": "string"
-                          },
-                          "condition": {
-                            "type": "string"
-                          }
-                        }
-                      }
                     }
                   }
                 },
@@ -1028,94 +940,6 @@ The **Import** section offers three files to save:
                     },
                     "itemFamily": {
                       "type": "string"
-                    },
-                    "grants": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "kind"
-                        ],
-                        "additionalProperties": false,
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "description": "Set by the export; not needed in a new file."
-                          },
-                          "kind": {
-                            "enum": [
-                              "cm",
-                              "mitigation",
-                              "hearts",
-                              "die",
-                              "slots",
-                              "arcane-slots",
-                              "allowance",
-                              "permission",
-                              "extra-damage",
-                              "effect"
-                            ]
-                          },
-                          "amount": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "die": {
-                            "type": "string",
-                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
-                          },
-                          "slotKind": {
-                            "enum": [
-                              "head",
-                              "chest",
-                              "shoulder",
-                              "neck",
-                              "back",
-                              "glove-arm",
-                              "ring-right",
-                              "ring-left",
-                              "pants",
-                              "belt",
-                              "boot",
-                              "relic",
-                              "main-hand",
-                              "off-hand"
-                            ]
-                          },
-                          "rarity": {
-                            "enum": [
-                              "epic",
-                              "legendary",
-                              "divine",
-                              "mythic"
-                            ]
-                          },
-                          "permission": {
-                            "enum": [
-                              "weapon-use",
-                              "ranged-weapon-use",
-                              "armor-use",
-                              "dual-wielding"
-                            ]
-                          },
-                          "damageType": {
-                            "type": "string"
-                          },
-                          "effect": {
-                            "enum": [
-                              "resistance",
-                              "immunity",
-                              "cr-bonus"
-                            ]
-                          },
-                          "text": {
-                            "type": "string"
-                          },
-                          "condition": {
-                            "type": "string"
-                          }
-                        }
-                      }
                     },
                     "tier": {
                       "type": "string"
@@ -1310,7 +1134,46 @@ The **Import** section offers three files to save:
                 },
                 "snapshot": {
                   "type": "object",
-                  "description": "The entry as it was when it left the inventory."
+                  "description": "The entry as it was when it left the inventory.",
+                  "required": [
+                    "name",
+                    "category",
+                    "quantity"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "category": {
+                      "enum": [
+                        "weapons",
+                        "armor",
+                        "skills",
+                        "allies",
+                        "consumables",
+                        "items",
+                        "components"
+                      ]
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "rarity": {
+                      "type": "string"
+                    },
+                    "itemFamily": {
+                      "type": "string"
+                    }
+                  }
                 },
                 "quantity": {
                   "type": "integer",
@@ -1332,6 +1195,11 @@ The **Import** section offers three files to save:
                 },
                 "change": {
                   "type": "object",
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false,
                   "properties": {
                     "from": {
                       "type": [
@@ -1349,7 +1217,8 @@ The **Import** section offers three files to save:
                 },
                 "summary": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "maxLength": 500
                 }
               }
             }
@@ -1471,6 +1340,7 @@ The **Import** section offers three files to save:
           },
           "scope": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
               "level": {
                 "enum": [

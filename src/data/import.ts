@@ -12,12 +12,14 @@ import { replacementOf, skillRetired, skillWarnings } from "../rules/skills";
 import {
   CATEGORIES,
   CLASS_NAMES,
+  HISTORY_EVENTS,
   HOW_GAINED_NAMES,
   type Category,
   type Character,
   type CharacterSheet,
   type ClassName,
   type Entry,
+  type Grant,
   type HowGained,
   type ItemEntry,
   type ManualGrant,
@@ -28,7 +30,8 @@ import {
   type Title,
 } from "../rules/types";
 import { plainEntry, type StoredCharacter, type StoredEntry } from "./backend";
-import { HISTORY_EVENT_NAMES, type HistoryRecord, type ImportCharacterPreview, type ImportPreview } from "./types";
+import { toStoredTime } from "../platform/time";
+import type { HistoryRecord, ImportCharacterPreview, ImportPreview } from "./types";
 import * as check from "./validate";
 
 /** IM-1: the largest file the app imports. */
@@ -225,8 +228,24 @@ function refusal(attempt: () => unknown): string | undefined {
 
 /** Checks the whole file against the account and works out what importing it would do (IM-1). */
 export function planImport(file: Record<string, unknown>, account: ImportAccount, ref: ReferenceData): ImportPlan {
-  const problems: string[] = [];
-  const problem = (where: string, message: string) => problems.push(where === "" ? message : `${where}: ${message}`);
+  // Problems in the file's order. A character's entries are planned last, once its manual
+  // grants and the file's titles are known, so their problems go in a place kept for them.
+  const sections: string[][] = [[]];
+  const reporter =
+    (section: string[]): Problem =>
+    (where, message) =>
+      section.push(where === "" ? message : `${where}: ${message}`);
+  let problem = reporter(sections[0]!);
+  const keepPlace = (): Problem => {
+    const kept: string[] = [];
+    const after: string[] = [];
+    sections.push(kept, after);
+    problem = reporter(after);
+    return reporter(kept);
+  };
+  /** The titles that count for a character: the account's and the file's. */
+  type TitlesFor = (plannedIndex: number, characterId: string) => Title[];
+  const laterEntries: ((titlesFor: TitlesFor) => void)[] = [];
 
   for (const field of unknownFields(file, TOP)) {
     problem("", `The file has a field the format doesn't have: ${short(field)}.`);
@@ -289,29 +308,38 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
       if (className !== undefined && className !== own.className) {
         problem(at, `the file says ${className}, but ${own.name} is a ${own.className}`);
       }
-      sheetCharacter = { id: own.id, name: own.name, className: own.className, level: own.level };
     } else {
       if (given.className === undefined) problem(at, "a new character needs its class (Warrior, Mage or Rogue).");
-      let level = 1;
       if (given.level === undefined) problem(at, "a new character needs its level.");
-      else {
-        const levelProblem = refusal(() => check.level(given.level, ref));
-        if (levelProblem !== undefined) problem(at, levelProblem);
-        else level = given.level as number;
-      }
+    }
+    // Checked for every character, though a merged one keeps its own (IM-1): so for one of
+    // those, the level need only be a whole number.
+    let level: number | undefined;
+    if (given.level !== undefined) {
+      const levelProblem = existing
+        ? typeof given.level === "number" && Number.isInteger(given.level)
+          ? undefined
+          : "the level must be a whole number."
+        : refusal(() => check.level(given.level, ref));
+      if (levelProblem !== undefined) problem(at, levelProblem);
+      else level = given.level as number;
+    }
+    let notes: string | undefined;
+    const notesProblem = refusal(() => (notes = check.optionalText("notes", given.notes, check.LIMITS.notes)));
+    if (notesProblem !== undefined) problem(at, notesProblem);
+    if (given.retired !== undefined && typeof given.retired !== "boolean")
+      problem(at, "retired must be true or false.");
+    if (existing) {
+      const own = existing.stored;
+      sheetCharacter = { id: own.id, name: own.name, className: own.className, level: own.level };
+    } else {
       const character: Omit<Character, "id"> = {
         name: fileName,
         className: className ?? ("Warrior" as ClassName),
-        level,
+        level: level ?? 1,
       };
-      const notesProblem = refusal(() => {
-        const notes = check.optionalText("notes", given.notes, check.LIMITS.notes);
-        if (notes !== undefined) character.notes = notes;
-      });
-      if (notesProblem !== undefined) problem(at, notesProblem);
-      if (given.retired !== undefined && typeof given.retired !== "boolean") {
-        problem(at, "retired must be true or false.");
-      } else if (given.retired === true) character.retired = true;
+      if (notes !== undefined) character.notes = notes;
+      if (given.retired === true) character.retired = true;
       plan.character = character;
       sheetCharacter = { id: `import-character-${index}`, ...character };
     }
@@ -325,9 +353,24 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
       changes: [],
       manualGrants: [],
     };
-    planEntries(part, plan, preview, sheetCharacter, existing, account, ref, problem, at);
+    const entriesProblem = keepPlace();
+    const plannedIndex = planned.length;
     planManualGrants(part, plan, preview, existing, ref, problem, at);
     if (!existing) planHistory(part, plan, problem, at);
+    const character = sheetCharacter;
+    laterEntries.push((titlesFor) =>
+      planEntries(
+        part,
+        plan,
+        preview,
+        character,
+        existing,
+        titlesFor(plannedIndex, character.id),
+        ref,
+        entriesProblem,
+        at,
+      ),
+    );
     planned.push(plan);
     previews.push(preview);
   });
@@ -342,6 +385,27 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
   }
 
   const titles = planTitles(file, account, planned, fileIds, fileNames, list, ref, problem);
+  const fileTitles = titles.planned.map((t, i) => ({
+    title: {
+      id: `import-title-${i}`,
+      name: t.fields.name,
+      scope: { level: "player" },
+      grants: t.fields.grants.map((g, j) => ({ ...g, id: `import-title-${i}-${j}` })),
+    } as Title,
+    character: t.character,
+  }));
+  const titlesFor: TitlesFor = (plannedIndex, characterId) => [
+    ...account.titles.filter((t) => titleApplies(t.scope, characterId)),
+    ...fileTitles
+      .filter(
+        ({ character }) =>
+          character === undefined ||
+          ("planned" in character ? character.planned === plannedIndex : character.id === characterId),
+      )
+      .map(({ title }) => title),
+  ];
+  for (const plan of laterEntries) plan(titlesFor);
+  const problems = sections.flat();
   return problems.length > 0
     ? { preview: { problems, characters: [], titles: [] }, characters: [], titles: [] }
     : {
@@ -360,7 +424,7 @@ function planEntries(
   preview: ImportCharacterPreview,
   character: Character,
   existing: ImportAccount["characters"][number] | undefined,
-  account: ImportAccount,
+  titles: Title[],
   ref: ReferenceData,
   problem: Problem,
   at: string,
@@ -372,7 +436,13 @@ function planEntries(
   }
   const own = (existing?.entries ?? []).map(plainEntry);
   // The sheet as the import builds it, so each item's rarity and each skill's warnings see
-  // what comes before it in the file (EQ-10, EQ-11, SK-3).
+  // what comes before it in the file (EQ-10, EQ-11, SK-3), and the allowances of the file's
+  // manual grants and titles as well as the character's own.
+  const fileManual = plan.manualGrants.map((m, i): ManualGrant => ({
+    id: `import-manual-${i}`,
+    reason: m.reason,
+    grants: m.grants.map((g, j) => ({ ...g, id: `import-manual-${i}-${j}` }) as Grant),
+  }));
   const sheet: CharacterSheet = {
     character,
     entries: [...own],
@@ -380,8 +450,8 @@ function planEntries(
     equipped: (existing?.entries ?? []).flatMap((e) =>
       e.slot !== undefined && fitsSlot(e, e.slot) ? [{ entryId: e.id, slot: e.slot }] : [],
     ),
-    titles: account.titles.filter((t) => titleApplies(t.scope, character.id)),
-    manualGrants: existing?.stored.manualGrants ?? [],
+    titles,
+    manualGrants: [...(existing?.stored.manualGrants ?? []), ...fileManual],
   };
   // The character's own items by category and name key, and how many times it holds each skill.
   const ownItems = new Map<string, ItemEntry[]>();
@@ -503,7 +573,12 @@ function planEntries(
         notes.push(why);
       }
     }
-    sheet.entries.push(entry);
+    // On the sheet with its grants, so an allowance it gives counts for the items after it.
+    sheet.entries.push(
+      grants.length === 0
+        ? entry
+        : ({ ...entry, grants: grants.map((g, j) => ({ ...g, id: `import-${index}-${j}` })) } as Entry),
+    );
     const { id: _id, characterId: _c, ...kept } = entry;
     plan.entries.push({
       fields: kept as NewItem,
@@ -655,7 +730,14 @@ function planManualGrants(
   }
 }
 
-/** A new character's history from the file, checked; imported as it is (IM-1). */
+/** The longest summary a history record can have, as firestore.rules allows. */
+const SUMMARY_MAX = 500;
+const SNAPSHOT_FIELDS = ["name", "category", "description", "notes", "rarity", "itemFamily", "quantity"];
+
+/**
+ * A new character's history from the file (IM-1): each record checked as the store would
+ * keep it, and its checked values imported, times in UTC (NF-8).
+ */
 function planHistory(part: Record<string, unknown>, plan: PlannedCharacter, problem: Problem, at: string): void {
   const given = part.history;
   if (given === undefined || given === null) return;
@@ -663,8 +745,6 @@ function planHistory(part: Record<string, unknown>, plan: PlannedCharacter, prob
     problem(at, "history must be a list.");
     return;
   }
-  const events = Object.keys(HISTORY_EVENT_NAMES);
-  const time = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v));
   const records: Record<string, unknown>[] = [];
   given.forEach((raw: unknown, index) => {
     const where = `${at}, history record ${index + 1}`;
@@ -674,23 +754,92 @@ function planHistory(part: Record<string, unknown>, plan: PlannedCharacter, prob
     }
     const extra = unknownFields(raw, HISTORY_FIELDS);
     if (extra.length > 0) return problem(where, `a history record doesn't have a ${short(extra[0]!)}.`);
-    if (!events.includes(raw.event as string)) return problem(where, `its event must be one of ${events.join(", ")}.`);
-    if (!time(raw.date) || !time(raw.enteredAt)) return problem(where, "its date and enteredAt must be times.");
-    const text = refusal(() => {
-      check.requiredText("summary", raw.summary, check.LIMITS.notes);
-      check.optionalText("note", raw.note, check.LIMITS.notes);
-      check.optionalText("entryName", raw.entryName, check.LIMITS.name);
-      check.optionalText("source", raw.source, check.LIMITS.shortText);
-      check.webLink("link", raw.link);
-    });
-    if (text !== undefined) return problem(where, text);
-    if (raw.quantity !== undefined) {
-      const q = refusal(() => check.wholeNumber("quantity", raw.quantity, 0, check.LIMITS.quantity));
-      if (q !== undefined) return problem(where, q);
+    const event = matching(raw.event, HISTORY_EVENTS);
+    if (event === undefined) return problem(where, `its event must be one of ${HISTORY_EVENTS.join(", ")}.`);
+    const time = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? new Date(v.trim()) : undefined);
+    const date = time(raw.date);
+    const enteredAt = time(raw.enteredAt);
+    if (!date || !enteredAt || Number.isNaN(date.getTime()) || Number.isNaN(enteredAt.getTime())) {
+      return problem(where, "its date and enteredAt must be times.");
     }
-    records.push(raw);
+    const record: Record<string, unknown> = {
+      // The file's ID, only to link a restore to the use it restores; the store gives its own.
+      ...(typeof raw.id === "string" ? { id: raw.id } : {}),
+      event,
+      date: toStoredTime(date),
+      enteredAt: toStoredTime(enteredAt),
+    };
+    const fieldProblem = refusal(() => {
+      record.summary = check.requiredText("summary", raw.summary, SUMMARY_MAX);
+      const optional = {
+        note: check.optionalText("note", raw.note, check.LIMITS.notes),
+        entryName: check.optionalText("entryName", raw.entryName, check.LIMITS.name),
+        source: check.optionalText("source", raw.source, check.LIMITS.shortText),
+        link: check.webLink("link", raw.link),
+        entryId: check.optionalText("entryId", raw.entryId, check.LIMITS.shortText),
+        restores: check.optionalText("restores", raw.restores, check.LIMITS.shortText),
+        quantity:
+          raw.quantity === undefined
+            ? undefined
+            : check.wholeNumber("quantity", raw.quantity, 0, check.LIMITS.quantity),
+      };
+      for (const [k, v] of Object.entries(optional)) if (v !== undefined) record[k] = v;
+    });
+    if (fieldProblem !== undefined) return problem(where, fieldProblem);
+    if (raw.category !== undefined) {
+      const category = matching(raw.category, CATEGORIES);
+      if (category === undefined) return problem(where, `its category must be one of ${CATEGORIES.join(", ")}.`);
+      record.category = category;
+    }
+    if (raw.change !== undefined) {
+      const change = raw.change;
+      const side = (v: unknown) =>
+        (typeof v === "number" && Number.isInteger(v)) || matching(v, CLASS_NAMES) !== undefined;
+      if (
+        !isObject(change) ||
+        unknownFields(change, ["from", "to"]).length > 0 ||
+        !side(change.from) ||
+        !side(change.to)
+      ) {
+        return problem(where, "its change must have a from and a to, each a level or a class.");
+      }
+      const value = (v: unknown) => (typeof v === "number" ? v : matching(v, CLASS_NAMES));
+      record.change = { from: value(change.from), to: value(change.to) };
+    }
+    if (raw.snapshot !== undefined) {
+      const snapshot = snapshotOf(raw.snapshot);
+      if (typeof snapshot === "string") return problem(where, snapshot);
+      record.snapshot = snapshot;
+    }
+    // In the file's order of fields, so a backup's records come back as they were.
+    const order = Object.keys(raw);
+    records.push(Object.fromEntries(Object.entries(record).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))));
   });
   if (records.length > 0) plan.history = records;
+}
+
+/** A history record's snapshot (IN-16), checked as the store keeps it, or a problem's message. */
+function snapshotOf(given: unknown): Record<string, unknown> | string {
+  if (!isObject(given)) return "its snapshot must describe the entry.";
+  const extra = unknownFields(given, SNAPSHOT_FIELDS);
+  if (extra.length > 0) return `a snapshot doesn't have a ${short(extra[0]!)}.`;
+  const snapshot: Record<string, unknown> = {};
+  const message = refusal(() => {
+    snapshot.name = check.requiredText("name", given.name, check.LIMITS.name);
+    const category = matching(given.category, CATEGORIES);
+    if (category === undefined)
+      throw new ValidationError("category", `its snapshot's category must be one of ${CATEGORIES.join(", ")}.`);
+    snapshot.category = category;
+    snapshot.quantity = check.wholeNumber("quantity", given.quantity, 0, check.LIMITS.quantity);
+    const optional = {
+      description: check.optionalText("description", given.description, check.LIMITS.description),
+      notes: check.optionalText("notes", given.notes, check.LIMITS.notes),
+      rarity: check.optionalText("rarity", given.rarity, check.LIMITS.shortText),
+      itemFamily: check.optionalText("itemFamily", given.itemFamily, check.LIMITS.shortText),
+    };
+    for (const [k, v] of Object.entries(optional)) if (v !== undefined) snapshot[k] = v;
+  });
+  return message ?? snapshot;
 }
 
 /** The file's titles: matched by name with the user's, and the character each belongs to (TI-2, IM-1). */
@@ -743,7 +892,20 @@ function planTitles(
       problem(at, "its scope must say whose title it is.");
       return;
     }
-    if (isObject(scope) && scope.level === "character") {
+    const scopeExtra = isObject(scope) ? unknownFields(scope, ["level", "character", "characterId"]) : [];
+    if (scopeExtra.length > 0) {
+      problem(at, `a title's scope doesn't have a ${short(scopeExtra[0]!)}.`);
+      return;
+    }
+    const level =
+      isObject(scope) && scope.level !== undefined ? matching(scope.level, ["player", "character"]) : "player";
+    if (level === undefined) {
+      problem(at, "its scope's level must be player or character.");
+      return;
+    }
+    // A title the account already has isn't imported, so its character isn't looked for.
+    if (own.has(key)) return;
+    if (isObject(scope) && level === "character") {
       const byId = typeof scope.characterId === "string" ? fileIds.get(scope.characterId) : undefined;
       const wanted = typeof scope.character === "string" ? check.characterNameKey(scope.character.trim()) : undefined;
       const inFile = byId ?? (wanted !== undefined ? fileNames.get(wanted) : undefined);
@@ -763,7 +925,6 @@ function planTitles(
         return;
       }
     }
-    if (own.has(key)) return;
     let fields: PlannedTitle["fields"] | undefined;
     const fieldProblem = refusal(() => {
       fields = { name, grants: check.grantList(raw.grants, ref) };

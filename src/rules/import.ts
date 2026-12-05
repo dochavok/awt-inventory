@@ -124,8 +124,9 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
     description: { type: "string" },
     notes: { type: "string" },
     itemFamily: { type: "string" },
-    grants,
   };
+  /** Only these categories' entries have grants (GR-3). */
+  const withGrants = { grants };
   const entry = (category: string, properties: Record<string, unknown>, required: string[] = []) => ({
     type: "object",
     required: ["category", "name", ...required],
@@ -137,12 +138,13 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
     items: {
       oneOf: [
         entry("weapons", {
+          ...withGrants,
           rarity: { enum: rarities },
           hands: { enum: [1, 2], default: 1 },
           range: { enum: ["melee", "ranged"], default: "melee" },
           weaponGroup: { type: "string" },
         }),
-        entry("armor", { rarity: { enum: rarities }, slotKind: { enum: slotKinds } }, ["slotKind"]),
+        entry("armor", { ...withGrants, rarity: { enum: rarities }, slotKind: { enum: slotKinds } }, ["slotKind"]),
         {
           type: "object",
           required: ["category"],
@@ -161,12 +163,14 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
           },
         },
         entry("allies", {
+          ...withGrants,
           allyType: { type: "string" },
           hearts: count(0),
           active: { type: "boolean", default: false },
         }),
         entry("consumables", {}),
         entry("items", {
+          ...withGrants,
           rarity: { enum: rarities },
           arcane: { type: "boolean", default: false },
           active: { type: "boolean", default: true },
@@ -175,6 +179,9 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
       ],
     },
   };
+  /** A level change's or class correction's two sides: a level or a class. */
+  const side = { type: ["integer", "string"] };
+  const change = { from: side, to: side };
   const history = {
     type: "array",
     description: "A character's history, newest first: imported only with a character new to the account.",
@@ -191,17 +198,28 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
         entryId: id,
         entryName: { type: "string" },
         category: { enum: [...CATEGORIES] },
-        snapshot: { type: "object", description: "The entry as it was when it left the inventory." },
+        snapshot: {
+          type: "object",
+          description: "The entry as it was when it left the inventory.",
+          required: ["name", "category", "quantity"],
+          additionalProperties: false,
+          properties: {
+            name: text,
+            category: { enum: [...CATEGORIES] },
+            quantity: count(0),
+            description: { type: "string" },
+            notes: { type: "string" },
+            rarity: { type: "string" },
+            itemFamily: { type: "string" },
+          },
+        },
         quantity: count(0),
         note: { type: "string" },
         source: { type: "string" },
         link: { type: "string", format: "uri" },
         restores: id,
-        change: {
-          type: "object",
-          properties: { from: { type: ["integer", "string"] }, to: { type: ["integer", "string"] } },
-        },
-        summary: text,
+        change: { type: "object", required: Object.keys(change), additionalProperties: false, properties: change },
+        summary: { ...text, maxLength: 500 },
       },
     },
   };
@@ -268,6 +286,7 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
             grants,
             scope: {
               type: "object",
+              additionalProperties: false,
               properties: {
                 level: { enum: ["player", "character"] },
                 character: { type: "string", description: "The character's name, for a character's title." },

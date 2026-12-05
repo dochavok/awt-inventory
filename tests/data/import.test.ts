@@ -331,6 +331,42 @@ rule(
   },
 );
 
+rule(
+  { req: ["IM-1", "TI-2"], ...M5 },
+  "a title's scope level matches ignoring case; another level or a field a scope doesn't have is a problem",
+  async () => {
+    const { bram } = await bramWithAldric();
+    const file = {
+      titles: [
+        { name: "Moon Herald", scope: { level: "Character", character: "Aldric" } },
+        { name: "Sun Herald", scope: { level: "guild" } },
+        { name: "Star Herald", scope: { level: "player", guild: "North" } },
+      ],
+    };
+    const preview = await bram.previewImport(json(file));
+    expect(
+      preview.problems.map((p) => p.split(":")[0]),
+      "the titles with problems",
+    ).toEqual(["Title Sun Herald", "Title Star Herald"]);
+    const fixed = { titles: [file.titles[0]] };
+    expect((await bram.previewImport(json(fixed))).titles, "the titles the preview adds").toEqual([
+      { name: "Moon Herald", character: "Aldric" },
+    ]);
+  },
+);
+
+rule(
+  { req: ["IM-1", "TI-1"], ...M5 },
+  "a title the account already has isn't checked for its character, as it isn't imported",
+  async () => {
+    const { bram } = await bramWithAldric();
+    const file = { titles: [{ name: "Friend of the Forest", scope: { level: "character", character: "Nobody" } }] };
+    const preview = await bram.previewImport(json(file));
+    expect(preview.problems, "problems in the file").toEqual([]);
+    expect(preview.titles, "the titles the preview adds").toEqual([]);
+  },
+);
+
 // ---------------------------------------------------------------- skills
 
 rule(
@@ -599,6 +635,21 @@ rule(
 );
 
 rule(
+  { req: ["IM-1", "CH-2"], ...M5 },
+  "a merged character's level, notes and retired setting are still checked, though its own are kept",
+  async () => {
+    const { bram } = await bramWithAldric();
+    const file = { characters: [{ character: { name: "Aldric", level: "twelve", notes: 7, retired: "yes" } }] };
+    const { problems } = await bram.previewImport(json(file));
+    expect(
+      problems.filter((p) => p.startsWith("Aldric:")),
+      "the problems with Aldric's fields",
+    ).toHaveLength(3);
+    expect(problems, "problems in the file").toHaveLength(3);
+  },
+);
+
+rule(
   { req: ["IM-1", "CH-2a"], ...M5 },
   "a class in the file that differs from the merged character's is a problem naming both",
   async () => {
@@ -809,6 +860,42 @@ rule(
 );
 
 rule(
+  { req: ["IM-1", "EQ-10", "GR-1"], ...M5 },
+  "an allowance from the file's own manual grant, title or earlier item counts toward a rarity's limit on import",
+  async () => {
+    const { store } = await emptyAccount();
+    const allowance = [{ kind: "allowance", rarity: "legendary", amount: 1 }];
+    const idols = [
+      { category: "items", name: "Sun Idol", rarity: "legendary" },
+      { category: "items", name: "Moon Idol", rarity: "legendary" },
+    ];
+    const file = {
+      characters: [
+        {
+          character: { name: "Wren", className: "Rogue", level: 3 },
+          entries: idols,
+          manualGrants: [{ reason: "DM ruling", grants: allowance }],
+        },
+        { character: { name: "Mott", className: "Mage", level: 3 }, entries: idols },
+        {
+          character: { name: "Isla", className: "Warrior", level: 3 },
+          entries: [{ category: "items", name: "Lucky Charm", grants: allowance }, ...idols],
+        },
+      ],
+      titles: [{ name: "Idol Keeper", grants: allowance, scope: { level: "character", character: "Mott" } }],
+    };
+    const preview = await store.previewImport(json(file));
+    expect(preview.problems, "problems in the file").toEqual([]);
+    for (const name of ["Wren", "Mott", "Isla"]) {
+      const notes = previewOf(preview, name)
+        ?.added.filter((a) => a.name.endsWith("Idol"))
+        .map((a) => a.notes);
+      expect(notes, `the notes beside ${name}'s idols`).toEqual([[], []]);
+    }
+  },
+);
+
+rule(
   { req: ["IM-1", "EQ-10", "EQ-11"], ...M5 },
   "items are taken in the file's order: the first within the limit is active, the next inactive; one below its level is inactive; one the file makes inactive stays so",
   async () => {
@@ -880,6 +967,65 @@ rule(
     const view = (records: { event: string; date: string; summary: string; note?: string; quantity?: number }[]) =>
       records.map((r) => [r.event, r.date, r.summary, r.note, r.quantity]);
     expect(view(await cass.history(copy!.id)), "Cass's Aldric's history").toEqual(view(bramsHistory));
+  },
+);
+
+/** A history record for a file, as made by hand. */
+const record = (fields: Record<string, unknown>) => ({
+  event: "acquired",
+  date: "2026-11-01T10:00:00.000Z",
+  enteredAt: "2026-11-01T10:00:00.000Z",
+  summary: "Acquired 1 × Ember Tonic",
+  ...fields,
+});
+
+rule(
+  { req: ["IM-1", "HI-1"], ...M5 },
+  "a history record the app couldn't store is a problem: a summary over 500 characters, a snapshot field it doesn't have, a change without a from",
+  async () => {
+    const { store } = await emptyAccount();
+    const file = {
+      characters: [
+        {
+          character: { name: "Wren", className: "Rogue", level: 3 },
+          history: [
+            record({ summary: "x".repeat(501) }),
+            record({ snapshot: { name: "Ember Tonic", category: "consumables", quantity: 1, hands: 2 } }),
+            record({ event: "level-changed", change: { to: 4 } }),
+            record({}),
+          ],
+        },
+      ],
+    };
+    const { problems } = await store.previewImport(json(file));
+    expect(
+      problems.map((p) => p.split(":")[0]),
+      "the history records with problems",
+    ).toEqual(["Wren, history record 1", "Wren, history record 2", "Wren, history record 3"]);
+  },
+);
+
+rule(
+  { req: ["IM-1", "HI-3"], ...M5 },
+  "imported history times are stored in UTC, and its event and category match ignoring case",
+  async () => {
+    const { store } = await emptyAccount();
+    const file = {
+      characters: [
+        {
+          character: { name: "Wren", className: "Rogue", level: 3 },
+          history: [record({ event: "Acquired", category: "Consumables", date: "2026-11-01T10:00:00+02:00" })],
+        },
+      ],
+    };
+    await store.importFile(json(file));
+    const [wren] = await characterNamed(store, "Wren");
+    const [stored] = await store.history(wren!.id);
+    expect([stored?.event, stored?.category, stored?.date], "Wren's imported record").toEqual([
+      "acquired",
+      "consumables",
+      "2026-11-01T08:00:00.000Z",
+    ]);
   },
 );
 

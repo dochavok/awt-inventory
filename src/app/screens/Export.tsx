@@ -10,6 +10,7 @@
 // file is made might be blocked.
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { ValidationError } from "../../errors";
 import { checkImportSize } from "../../data/import";
 import type { ImportPreview, PrintOptions } from "../../data/types";
 import { fileName } from "../../data/sheet";
@@ -234,20 +235,22 @@ function ImportFile({ services }: { services: Services }) {
   const helpers = useImportHelpers(ref);
   const [chosen, setChosen] = useState<{ text: string; preview: ImportPreview } | null>(null);
   const [offline, setOffline] = useState(false);
-  const check = useAction();
-  const save = useAction();
+  // One action for choosing and importing, so a new choice clears what the last one said.
+  const action = useAction();
 
   const choose = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
+    // Cleared, so choosing the same file again, once it's fixed, is noticed.
+    e.target.value = "";
     setChosen(null);
     setOffline(false);
     if (!picked) return;
-    // Importing writes to the account at once, so it waits for signal (NF-3).
-    if (!navigator.onLine) {
-      setOffline(true);
-      return;
-    }
-    void check.run(async () => {
+    void action.run(async () => {
+      // Importing writes to the account at once, so it waits for signal (NF-3).
+      if (!navigator.onLine) {
+        setOffline(true);
+        return;
+      }
       checkImportSize(picked.size);
       const text = await picked.text();
       setChosen({ text, preview: await store.previewImport(text) });
@@ -261,10 +264,18 @@ function ImportFile({ services }: { services: Services }) {
       setOffline(true);
       return;
     }
-    void save.run(async () => {
-      const done = await store.importFile(chosen.text);
-      setChosen(null);
-      return importedNotice(done);
+    void action.run(async () => {
+      try {
+        const done = await store.importFile(chosen.text);
+        setChosen(null);
+        return importedNotice(done);
+      } catch (error) {
+        // The account changed since the preview: show the file's problems now.
+        if (error instanceof ValidationError && error.field === "file") {
+          setChosen({ text: chosen.text, preview: await store.previewImport(chosen.text) });
+        }
+        throw error;
+      }
     });
   };
 
@@ -292,14 +303,14 @@ function ImportFile({ services }: { services: Services }) {
       </p>
       <label>
         File to import
-        <input type="file" accept="application/json,.json" disabled={check.busy || save.busy} onChange={choose} />
+        <input type="file" accept="application/json,.json" disabled={action.busy} onChange={choose} />
       </label>
       {offline && (
         <p className="error" role="alert">
           Importing needs signal: try again once you&apos;re connected.
         </p>
       )}
-      <Feedback error={check.error ?? save.error} notice={save.notice} />
+      <Feedback error={action.error} notice={action.notice} />
       {problems.length > 0 && (
         <>
           <p>Nothing was imported. Fix these in the file, then choose it again:</p>
@@ -348,7 +359,7 @@ function ImportFile({ services }: { services: Services }) {
               </li>
             ))}
           </ul>
-          <button type="submit" disabled={save.busy}>
+          <button type="submit" disabled={action.busy}>
             Import
           </button>
         </>
