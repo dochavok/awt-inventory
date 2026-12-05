@@ -991,8 +991,8 @@ rule(
 /** A history record for a file, as made by hand. */
 const record = (fields: Record<string, unknown>) => ({
   event: "acquired",
-  date: "2026-11-01T10:00:00.000Z",
-  enteredAt: "2026-11-01T10:00:00.000Z",
+  date: "2026-06-01T10:00:00.000Z",
+  enteredAt: "2026-06-01T10:00:00.000Z",
   summary: "Acquired 1 × Ember Tonic",
   ...fields,
 });
@@ -1025,6 +1025,27 @@ rule(
 
 rule(
   { req: ["IM-1", "HI-3"], ...M5 },
+  "a history time without its time zone, or dated in the future, is a problem",
+  async () => {
+    const { store } = await emptyAccount();
+    const file = {
+      characters: [
+        {
+          character: { name: "Wren", className: "Rogue", level: 3 },
+          history: [record({ date: "2026-06-01T10:00" }), record({ date: "2099-01-01T00:00:00Z" }), record({})],
+        },
+      ],
+    };
+    const { problems } = await store.previewImport(json(file));
+    expect(
+      problems.map((p) => p.split(":")[0]),
+      "the history records with problems",
+    ).toEqual(["Wren, history record 1", "Wren, history record 2"]);
+  },
+);
+
+rule(
+  { req: ["IM-1", "HI-3"], ...M5 },
   "imported history times are stored in UTC, and its event and category match ignoring case",
   async () => {
     const { store } = await emptyAccount();
@@ -1032,7 +1053,7 @@ rule(
       characters: [
         {
           character: { name: "Wren", className: "Rogue", level: 3 },
-          history: [record({ event: "Acquired", category: "Consumables", date: "2026-11-01T10:00:00+02:00" })],
+          history: [record({ event: "Acquired", category: "Consumables", date: "2026-06-01T10:00:00+02:00" })],
         },
       ],
     };
@@ -1042,7 +1063,7 @@ rule(
     expect([stored?.event, stored?.category, stored?.date], "Wren's imported record").toEqual([
       "acquired",
       "consumables",
-      "2026-11-01T08:00:00.000Z",
+      "2026-06-01T08:00:00.000Z",
     ]);
   },
 );

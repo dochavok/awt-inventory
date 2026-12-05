@@ -180,7 +180,7 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
     },
   };
   /** A level change's or class correction's two sides: a level or a class. */
-  const side = { type: ["integer", "string"] };
+  const side = { oneOf: [count(1), { enum: [...CLASS_NAMES] }] };
   const change = { from: side, to: side };
   const history = {
     type: "array",

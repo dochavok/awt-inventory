@@ -311,7 +311,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         entries: named.has(check.characterNameKey(stored.name)) ? await storedEntriesOf(stored.id) : [],
       })),
     );
-    return planImport(file, { characters: withEntries, titles }, ref);
+    return planImport(file, { characters: withEntries, titles, now: now() }, ref);
   }
 
   /**

@@ -272,7 +272,9 @@ function ImportFile({ services }: { services: Services }) {
       } catch (error) {
         // The account changed since the preview: show the file's problems now.
         if (error instanceof ValidationError && error.field === "file") {
-          setChosen({ text: chosen.text, preview: await store.previewImport(chosen.text) });
+          // If the problems can't be read again, the preview is taken away: it no longer holds.
+          const again = await store.previewImport(chosen.text).catch(() => undefined);
+          setChosen(again && again.problems.length > 0 ? { text: chosen.text, preview: again } : null);
         }
         throw error;
       }

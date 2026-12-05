@@ -30,7 +30,6 @@ import {
   type Title,
 } from "../rules/types";
 import { plainEntry, type StoredCharacter, type StoredEntry } from "./backend";
-import { toStoredTime } from "../platform/time";
 import type { HistoryRecord, ImportCharacterPreview, ImportPreview } from "./types";
 import * as check from "./validate";
 
@@ -44,6 +43,8 @@ export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export interface ImportAccount {
   characters: { stored: StoredCharacter; entries: StoredEntry[] }[];
   titles: Title[];
+  /** When it was read, so history in the file can't be dated in the future (HI-3). */
+  now: string;
 }
 
 type NewItem = Omit<ItemEntry, "id" | "characterId">;
@@ -313,13 +314,13 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
       if (given.level === undefined) problem(at, "a new character needs its level.");
     }
     // Checked for every character, though a merged one keeps its own (IM-1): so for one of
-    // those, the level need only be a whole number.
+    // those, the level need only be a whole number of 1 or more, as the JSON Schema says.
     let level: number | undefined;
     if (given.level !== undefined) {
       const levelProblem = existing
-        ? typeof given.level === "number" && Number.isInteger(given.level)
+        ? typeof given.level === "number" && Number.isInteger(given.level) && given.level >= 1
           ? undefined
-          : "the level must be a whole number."
+          : "the level must be a whole number of 1 or more."
         : refusal(() => check.level(given.level, ref));
       if (levelProblem !== undefined) problem(at, levelProblem);
       else level = given.level as number;
@@ -356,7 +357,7 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
     const entriesProblem = keepPlace();
     const plannedIndex = planned.length;
     planManualGrants(part, plan, preview, existing, ref, problem, at);
-    if (!existing) planHistory(part, plan, problem, at);
+    if (!existing) planHistory(part, plan, account.now, problem, at);
     const character = sheetCharacter;
     laterEntries.push((titlesFor) =>
       planEntries(
@@ -733,13 +734,21 @@ function planManualGrants(
 
 /** The longest summary a history record can have, as firestore.rules allows. */
 const SUMMARY_MAX = 500;
+/** A time as ISO 8601 with its zone, e.g. 2026-11-01T10:00:00Z or 2026-11-01T10:00:00.000+02:00. */
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const SNAPSHOT_FIELDS = ["name", "category", "description", "notes", "rarity", "itemFamily", "quantity"];
 
 /**
  * A new character's history from the file (IM-1): each record checked as the store would
  * keep it, and its checked values imported, times in UTC (NF-8).
  */
-function planHistory(part: Record<string, unknown>, plan: PlannedCharacter, problem: Problem, at: string): void {
+function planHistory(
+  part: Record<string, unknown>,
+  plan: PlannedCharacter,
+  now: string,
+  problem: Problem,
+  at: string,
+): void {
   const given = part.history;
   if (given === undefined || given === null) return;
   if (!Array.isArray(given)) {
@@ -757,18 +766,24 @@ function planHistory(part: Record<string, unknown>, plan: PlannedCharacter, prob
     if (extra.length > 0) return problem(where, `a history record doesn't have a ${short(extra[0]!)}.`);
     const event = matching(raw.event, HISTORY_EVENTS);
     if (event === undefined) return problem(where, `its event must be one of ${HISTORY_EVENTS.join(", ")}.`);
-    const time = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? new Date(v.trim()) : undefined);
-    const date = time(raw.date);
-    const enteredAt = time(raw.enteredAt);
-    if (!date || !enteredAt || Number.isNaN(date.getTime()) || Number.isNaN(enteredAt.getTime())) {
-      return problem(where, "its date and enteredAt must be times.");
+    // ISO 8601 with its time zone, so a time reads the same on every phone (NF-8).
+    const isoTime = (v: unknown) => typeof v === "string" && ISO_TIME.test(v.trim());
+    if (!isoTime(raw.date) || !isoTime(raw.enteredAt)) {
+      return problem(where, "its date and enteredAt must be times such as 2026-11-01T10:00:00Z.");
     }
+    let times: { date: string; enteredAt: string } | undefined;
+    const timeProblem = refusal(() => {
+      times = {
+        date: check.eventDate((raw.date as string).trim(), now),
+        enteredAt: check.eventDate((raw.enteredAt as string).trim(), now),
+      };
+    });
+    if (timeProblem !== undefined || !times) return problem(where, timeProblem ?? "its times can't be read.");
     const record: Record<string, unknown> = {
       // The file's ID, only to link a restore to the use it restores; the store gives its own.
       ...(typeof raw.id === "string" ? { id: raw.id } : {}),
       event,
-      date: toStoredTime(date),
-      enteredAt: toStoredTime(enteredAt),
+      ...times,
     };
     const fieldProblem = refusal(() => {
       record.summary = check.requiredText("summary", raw.summary, SUMMARY_MAX);

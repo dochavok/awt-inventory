@@ -21,7 +21,7 @@ Importing needs signal, as it stores everything at once. Choosing a file without
 - **Items** beyond a rarity's limit, or below its level, are saved inactive, in the file's order, and the preview says why.
 - **Manual grants** match by reason, ignoring capitals and accents; a matching one isn't repeated and keeps its own grants. A new one needs at least one grant, as in the app.
 - **Titles** match by name, ignoring capitals and accents; a matching one isn't repeated.
-- A new character's **history** from the file (as in a backup) is imported as it is. Otherwise the history only gains the "Import" records above.
+- A new character's **history** from the file (as in a backup) is imported with nothing added. Each record is checked as the app would store it: its times need their time zone (such as `2026-11-01T10:00:00Z`) and can't be in the future. Otherwise the history only gains the "Import" records above.
 
 Importing the same file twice changes nothing the second time. A file listing one thing twice (two characters, entries, titles or manual grants with the same name) is a problem.
 
@@ -39,7 +39,7 @@ The file is one JSON object. Only names are required; everything else can be lef
 
 A JSON export's `exportedAt`, `profile`, `equipped` and `todo` are accepted but not imported.
 
-Each entry can have `quantity` (1 if left out), `description`, `notes` and `itemFamily`, and depending on its category:
+Each entry can have `quantity` (if left out, 1 for a new entry, and an entry you already have keeps its own), `description`, `notes` and `itemFamily`, and depending on its category:
 
 | Category | Fields | Left out |
 |---|---|---|
@@ -1202,15 +1202,33 @@ The **Import** section offers three files to save:
                   "additionalProperties": false,
                   "properties": {
                     "from": {
-                      "type": [
-                        "integer",
-                        "string"
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "enum": [
+                            "Warrior",
+                            "Mage",
+                            "Rogue"
+                          ]
+                        }
                       ]
                     },
                     "to": {
-                      "type": [
-                        "integer",
-                        "string"
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "enum": [
+                            "Warrior",
+                            "Mage",
+                            "Rogue"
+                          ]
+                        }
                       ]
                     }
                   }
