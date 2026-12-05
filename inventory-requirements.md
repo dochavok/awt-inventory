@@ -207,11 +207,12 @@ A skill in several trees is checked against each of them, and the app gives the 
 
 **SK-8 · Must · M2: Permanent IDs.** Each skill in the list has a permanent ID, and characters refer to skills by ID, never by name.
 
-**SK-9 · Should · M5: When the skill list changes.**
+**SK-9 · Should · M5: When the skill list changes.** The maintainer changes a skill in one of two ways:
 
-- **Changed text or effects** take effect for every character straight away.
-- **A removed skill** is retired, not deleted, and stays readable on characters that have it.
-- **Merged or renamed skills** are recorded with a *replaced by* link. Affected characters get a notice to review them ("Hex and Curse were merged into Malediction"), and the player chooses to accept the replacement.
+- **A minor change** (a clarification or adjustment, a new name or tree): the skill keeps its ID, and the change takes effect for every character straight away.
+- **A major change** (what the skill does changes): the new card is added with a new ID, and the old skill is retired with a *replaced by* link to it. Several skills merged into one each link to it; a skill split into several links to each of them.
+
+A retired skill, whether replaced or simply removed, is never deleted: characters that have it keep it, readable and with its own text and effects, until their player changes it. A character holding a replaced skill gets a notice to review it ("Hex and Curse were merged into Malediction"), and the player can accept the replacement in one step, without reworking the rest of the character. Players can rework a character's skills at any time by removing and adding them (SK-1, SK-4).
 
 ## 7. History
 
