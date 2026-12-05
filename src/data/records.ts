@@ -23,7 +23,7 @@ import {
   permissionMarks,
   slotState,
 } from "../rules";
-import { addsSlots, isActive, entryName as nameOf, titleApplies } from "../rules/grants";
+import { addsSlots, grantsCount, hasActiveSetting, isActive, entryName as nameOf, titleApplies } from "../rules/grants";
 import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
 import type {
   CharacterSheet,
@@ -308,10 +308,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
   /** Whether losing these grants can take slots away, the only way a change raises an alert (EQ-8). */
   const losesSlots = (grants: SkillGrant[] | undefined) => grants?.some(addsSlots) === true;
 
-  /** Whether an entry's grants count now (GR-3): a skill's always, others while equipped or active (IN-17). */
-  function countsNow(entry: StoredEntry): boolean {
-    return entry.category === "skills" || isActive(entry) || equippedAt(entry) !== undefined;
-  }
+  /** Whether an entry's grants count now (GR-3), where it's stored as equipped, if it still fits there. */
+  const countsNow = (entry: StoredEntry): boolean => grantsCount(entry, equippedAt(entry));
 
   /**
    * Where an entry is equipped: its stored slot, if the entry fits there. Two phones'
@@ -1163,17 +1161,17 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
     async setActive(entryId, active) {
       const entry = await ownEntry(entryId);
-      if (entry.category === "items" && entry.arcane) {
-        throw new ValidationError(
-          "active",
-          `${entryName(entry)} is arcane: it counts while it's equipped, so it can't be made active.`,
-        );
-      }
-      if (entry.category !== "allies" && entry.category !== "items") {
-        throw new ValidationError(
-          "category",
-          `${entryName(entry)} can't be active: only familiars, allies and items that aren't arcane can.`,
-        );
+      if (!hasActiveSetting(entry)) {
+        const name = entryName(entry);
+        throw entry.category === "items"
+          ? new ValidationError(
+              "active",
+              `${name} is arcane: it counts while it's equipped, so it can't be made active.`,
+            )
+          : new ValidationError(
+              "category",
+              `${name} can't be active: only familiars, allies and items that aren't arcane can.`,
+            );
       }
       if (typeof active !== "boolean") throw new ValidationError("active", "Active is either on or off.");
       if (isActive(entry) === active) return;

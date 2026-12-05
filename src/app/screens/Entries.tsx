@@ -15,7 +15,7 @@ import { offerUndo, UndoBar } from "../undo";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, DayField, Hinted, Loading, Marks, pickedDate, useScreenData } from "./common";
 import { equipTargets, slotTargetName } from "../../rules/equipping";
-import { isActive } from "../../rules/grants";
+import { hasActiveSetting, isActive } from "../../rules/grants";
 import { equippedNotice, named } from "../grant-text";
 import { chooseable, equipIn, equipWherever, GrantsEditor } from "./grants";
 
@@ -747,7 +747,7 @@ function details(entry: ItemEntry, ref: ReferenceData): [string, string][] {
       break;
     case "items":
       rows.push(["Arcane", entry.arcane ? "Yes" : "No"]);
-      if (!entry.arcane) rows.push(["Active", isActive(entry) ? "Yes" : "No"]);
+      if (hasActiveSetting(entry)) rows.push(["Active", isActive(entry) ? "Yes" : "No"]);
       break;
     case "allies":
       rows.push(
@@ -854,7 +854,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
           <h2 id="grants-title">Grants</h2>
           <p className="hint">
             What it adds to the character, such as CM or an extra slot.{" "}
-            {equipTargets(entry).length > 0 ? "They count only while it's equipped." : "They count while it's active."}
+            {hasActiveSetting(entry) ? "They count while it's active." : "They count only while it's equipped."}
           </p>
           <GrantsEditor
             services={services}

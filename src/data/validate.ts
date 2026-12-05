@@ -305,13 +305,15 @@ export function itemEntry(
     case "items":
       set("arcane", choice("arcane", input.arcane, [true, false], "arcane setting"));
       // IN-17: only an item that isn't arcane has an active setting; left out, it's active.
-      if (input.active !== undefined && out.arcane === true) {
-        throw new ValidationError("active", "An arcane item counts while it's equipped, so it has no active setting.");
+      if (input.active !== undefined) {
+        if (out.arcane === true) {
+          throw new ValidationError(
+            "active",
+            "An arcane item counts while it's equipped, so it has no active setting.",
+          );
+        }
+        set("active", choice("active", input.active, [true, false], "active setting"));
       }
-      set(
-        "active",
-        input.active === undefined ? undefined : choice("active", input.active, [true, false], "active setting"),
-      );
       break;
     case "allies":
       set("allyType", shortText("allyType", input.allyType, "type"));
