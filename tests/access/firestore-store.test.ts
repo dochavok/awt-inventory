@@ -52,6 +52,30 @@ async function storedCount(path: string): Promise<number> {
   return body.documents?.length ?? 0;
 }
 
+/**
+ * How many documents a collection holds, past the rules, following every page: the emulator
+ * lists a collection 30 documents at a time, with a token for the next page.
+ */
+async function storedCountAllPages(path: string): Promise<number> {
+  const host = process.env.FIRESTORE_EMULATOR_HOST;
+  const url = `http://${host}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${path}`;
+  let count = 0;
+  let pages = 0;
+  let token: string | undefined;
+  do {
+    const response = await fetch(token ? `${url}?pageToken=${encodeURIComponent(token)}` : url, {
+      headers: { Authorization: "Bearer owner" },
+    });
+    expect(response.ok, `reading ${path} past the rules, page ${pages + 1}`).toBe(true);
+    const body = (await response.json()) as { documents?: unknown[]; nextPageToken?: string };
+    count += body.documents?.length ?? 0;
+    token = body.nextPageToken;
+    pages += 1;
+    expect(pages, `pages of ${path}`).toBeLessThanOrEqual(100);
+  } while (token);
+  return count;
+}
+
 rule(
   { req: ["CH-1", "CH-2", "CH-3", "CH-5"], m: "M2" },
   "through Firestore, a character is made, renamed, levelled, retired and brought back",
@@ -648,7 +672,7 @@ rule(
     await synced(bram);
     const [wren] = await bram.store.listCharacters("main");
     const path = `users/${uid("bram")}/characters/${wren!.id}`;
-    expect(await storedCount(`${path}/entries`), "Wren's stored entries").toBe(300);
-    expect(await storedCount(`${path}/history`), "Wren's stored history").toBe(300);
+    expect(await storedCountAllPages(`${path}/entries`), "Wren's stored entries").toBe(300);
+    expect(await storedCountAllPages(`${path}/history`), "Wren's stored history").toBe(300);
   },
 );

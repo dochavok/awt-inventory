@@ -538,6 +538,7 @@ browserRule(
     const name = (JSON.parse(text) as { characters: { character: { name: string } }[] }).characters[0]!.character.name;
     await chooseImport(page, { name: saved.name, text });
     await tap(importForm(page).getByRole("button", { name: "Import", exact: true }), "the Import button");
+    await expect(importForm(page), "the import's result").toContainText(/imported/i);
     await page.getByRole("link", { name: "Characters" }).click();
     await expect(page.getByRole("link", { name }), `${name} on the characters list`).toBeVisible();
   },
