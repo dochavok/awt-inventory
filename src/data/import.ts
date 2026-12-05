@@ -6,6 +6,7 @@
 import { ValidationError } from "../errors";
 import { rarityBlock } from "../rules";
 import { isActive, titleApplies } from "../rules/grants";
+import { FILE_FORMAT_VERSION } from "../rules/import";
 import { replacementOf, skillRetired, skillWarnings } from "../rules/skills";
 import {
   CATEGORIES,
@@ -25,17 +26,17 @@ import {
   type SkillEntry,
   type Title,
 } from "../rules/types";
-import type { StoredCharacter, StoredEntry } from "./backend";
+import { plainEntry, type StoredCharacter, type StoredEntry } from "./backend";
 import { HISTORY_EVENT_NAMES, type HistoryRecord, type ImportCharacterPreview, type ImportPreview } from "./types";
 import * as check from "./validate";
 
 /** IM-1: the largest file the app imports. */
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 
-/** EX-4: the only format version this app reads. */
-export const IMPORT_FORMAT_VERSION = 1;
-
-/** The account as the import reads it: every character with its entries in the inventory, and the titles. */
+/**
+ * The account as the import reads it: every character, with its entries in the inventory
+ * if the file names it (only those are merged into), and the titles.
+ */
 export interface ImportAccount {
   characters: { stored: StoredCharacter; entries: StoredEntry[] }[];
   titles: Title[];
@@ -111,7 +112,7 @@ export function readImportFile(text: string): Record<string, unknown> {
   }
   const file = value as Record<string, unknown>;
   const version = file.formatVersion;
-  if (typeof version === "number" && version > IMPORT_FORMAT_VERSION) {
+  if (typeof version === "number" && version > FILE_FORMAT_VERSION) {
     throw new ValidationError(
       "file",
       `The file comes from a newer version of the app (format ${version}). Reload the app to update it, then try again.`,
@@ -153,8 +154,15 @@ function short(text: string): string {
 
 /** A name as entries are matched by it: ignoring case and accents (IM-1). */
 export function nameKey(name: string): string {
-  return name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
 }
+
+/** The reference data's skills by name key, worked out once for each set of reference data. */
+const skillsByName = new WeakMap<ReferenceData, Map<string, Skill>>();
 
 /** The fields of `value` that aren't in `allowed`. */
 const unknownFields = (value: Record<string, unknown>, allowed: readonly string[]) =>
@@ -192,8 +200,13 @@ function findSkill(ref: ReferenceData, skillId: unknown, name: unknown): Skill |
   }
   const given = typeof name === "string" ? name : typeof skillId === "string" ? skillId : undefined;
   if (given === undefined) return undefined;
-  const key = nameKey(given);
-  return ref.skills.find((s) => nameKey(s.name) === key);
+  let byName = skillsByName.get(ref);
+  if (!byName) {
+    byName = new Map();
+    for (const s of ref.skills) if (!byName.has(nameKey(s.name))) byName.set(nameKey(s.name), s);
+    skillsByName.set(ref, byName);
+  }
+  return byName.get(nameKey(given));
 }
 
 /** The message of a check that refused, or rethrows anything else. */
@@ -217,8 +230,8 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
   for (const field of unknownFields(file, TOP)) {
     problem("", `The file has a field the format doesn't have: ${short(field)}.`);
   }
-  if (file.formatVersion !== undefined && file.formatVersion !== IMPORT_FORMAT_VERSION) {
-    problem("", `formatVersion must be ${IMPORT_FORMAT_VERSION}.`);
+  if (file.formatVersion !== undefined && file.formatVersion !== FILE_FORMAT_VERSION) {
+    problem("", `formatVersion must be ${FILE_FORMAT_VERSION}.`);
   }
   const list = (value: unknown, what: string): unknown[] => {
     if (value === undefined || value === null) return [];
@@ -234,7 +247,6 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
   /** The file's character IDs and names, to find a title's character. */
   const fileIds = new Map<string, number>();
   const fileNames = new Map<string, number>();
-  const usedNames = new Set<string>();
 
   list(file.characters, "characters").forEach((part, index) => {
     if (!isObject(part) || !isObject(part.character)) {
@@ -278,7 +290,6 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
       }
       sheetCharacter = { id: own.id, name: own.name, className: own.className, level: own.level };
     } else {
-      usedNames.add(key);
       if (given.className === undefined) problem(at, "a new character needs its class (Warrior, Mage or Rogue).");
       let level = 1;
       if (given.level === undefined) problem(at, "a new character needs its level.");
@@ -292,23 +303,27 @@ export function planImport(file: Record<string, unknown>, account: ImportAccount
         className: className ?? ("Warrior" as ClassName),
         level,
       };
-      const notesProblem = refusal(() => check.optionalText("notes", given.notes, check.LIMITS.notes));
-      if (notesProblem !== undefined) problem(at, notesProblem);
-      else {
+      const notesProblem = refusal(() => {
         const notes = check.optionalText("notes", given.notes, check.LIMITS.notes);
         if (notes !== undefined) character.notes = notes;
-      }
+      });
+      if (notesProblem !== undefined) problem(at, notesProblem);
       if (given.retired !== undefined && typeof given.retired !== "boolean") {
         problem(at, "retired must be true or false.");
       } else if (given.retired === true) character.retired = true;
       plan.character = character;
       sheetCharacter = { id: `import-character-${index}`, ...character };
     }
-    const name = existing ? existing.stored.name : fileName;
     if (typeof given.id === "string") fileIds.set(given.id, planned.length);
     fileNames.set(key, planned.length);
 
-    const preview: ImportCharacterPreview = { name, isNew: !existing, added: [], changes: [], manualGrants: [] };
+    const preview: ImportCharacterPreview = {
+      name: sheetCharacter.name,
+      isNew: !existing,
+      added: [],
+      changes: [],
+      manualGrants: [],
+    };
     planEntries(part, plan, preview, sheetCharacter, existing, account, ref, problem, at);
     planManualGrants(part, plan, preview, existing, ref, problem, at);
     if (!existing) planHistory(part, plan, problem, at);
@@ -364,6 +379,16 @@ function planEntries(
     titles: account.titles.filter((t) => titleApplies(t.scope, character.id)),
     manualGrants: existing?.stored.manualGrants ?? [],
   };
+  // The character's own items by category and name key, and how many times it holds each skill.
+  const ownItems = new Map<string, ItemEntry[]>();
+  const held = new Map<string, number>();
+  for (const e of own) {
+    if (e.category === "skills") held.set(e.skillId, (held.get(e.skillId) ?? 0) + 1);
+    else {
+      const k = `${e.category}\u0000${nameKey(e.name)}`;
+      ownItems.set(k, [...(ownItems.get(k) ?? []), e]);
+    }
+  }
   const seen = new Map<string, string>();
   const reported = new Set<string>();
   const takes = new Map<string, { skill: Skill; count: number }>();
@@ -401,8 +426,7 @@ function planEntries(
       taken.count += 1;
       takes.set(skill.id, taken);
       // Only what the file has beyond the character's own takes is added (IM-1).
-      const held = own.filter((e) => e.category === "skills" && e.skillId === skill.id).length;
-      if (taken.count <= held) return;
+      if (taken.count <= (held.get(skill.id) ?? 0)) return;
       const fields: NewSkillEntry = {
         category: "skills",
         skillId: skill.id,
@@ -443,9 +467,7 @@ function planEntries(
       return;
     }
     const { fields, grants } = checked;
-    const matches = own.filter(
-      (e): e is ItemEntry => e.category === category && nameKey(e.name) === nameKey(fields.name),
-    );
+    const matches = ownItems.get(`${category}\u0000${nameKey(fields.name)}`) ?? [];
     if (matches.length > 1) {
       problem(
         `${at}, ${short(matches[0]!.name)}`,
@@ -467,8 +489,10 @@ function planEntries(
     let madeInactive = false;
     // EQ-10, EQ-11: an item that would count beyond its rarity's rules comes in inactive, saying why.
     if (entry.category === "items" && isActive(entry)) {
-      const uncounted = { ...entry, active: false } as Entry;
-      const why = rarityBlock({ ...sheet, entries: [...sheet.entries, uncounted] }, ref, entry.id)?.block?.message;
+      // Checked as if it were on the sheet but not counted yet; the entry takes its place after.
+      sheet.entries.push({ ...entry, active: false } as Entry);
+      const why = rarityBlock(sheet, ref, entry.id)?.block?.message;
+      sheet.entries.pop();
       if (why !== undefined) {
         entry.active = false;
         madeInactive = true;
@@ -547,14 +571,13 @@ function itemFields(
   if (input.rarity !== undefined) input.rarity = referenceChoice(input.rarity, ref.rarities);
   // A backup's retired slot kind or rarity is kept, as the entry had it (RD-3).
   const before = { slotKind: input.slotKind, rarity: input.rarity };
-  try {
+  let out: { fields: NewItem; grants: NewGrant[] } | undefined;
+  const message = refusal(() => {
     const fields = check.itemEntry(input, ref, before);
     if (Array.isArray(grants) && grants.length > 0) check.grantsAllowed(category);
-    return { fields, grants: check.grantList(grants, ref) };
-  } catch (error) {
-    if (error instanceof ValidationError) return error.message;
-    throw error;
-  }
+    out = { fields, grants: check.grantList(grants, ref) };
+  });
+  return message ?? out!;
 }
 
 /** A character's manual grants: matched by reason with its own, and what to add (GR-2, IM-1). */
@@ -750,12 +773,6 @@ function planTitles(
   return { planned: out, preview };
 }
 
-/** An entry without what only the store keeps (backend.ts). */
-function plainEntry(stored: StoredEntry): Entry {
-  const { slot: _slot, ...entry } = stored;
-  return entry as Entry;
-}
-
 /** A new history record's fields from a file's record, with its IDs mapped; for the store to give its own IDs. */
 export function importedRecord(
   raw: Record<string, unknown>,
@@ -763,15 +780,15 @@ export function importedRecord(
 ): Omit<HistoryRecord, "id" | "characterId"> {
   const { id: _id, characterId: _c, ...rest } = raw;
   const out: Record<string, unknown> = { ...rest };
-  if (typeof raw.entryId === "string") {
-    const mapped = ids.entries.get(raw.entryId);
-    if (mapped === undefined) delete out.entryId;
-    else out.entryId = mapped;
-  }
-  if (typeof raw.restores === "string") {
-    const mapped = ids.records.get(raw.restores);
-    if (mapped === undefined) delete out.restores;
-    else out.restores = mapped;
+  for (const [field, map] of [
+    ["entryId", ids.entries],
+    ["restores", ids.records],
+  ] as const) {
+    const given = raw[field];
+    if (typeof given !== "string") continue;
+    const mapped = map.get(given);
+    if (mapped === undefined) delete out[field];
+    else out[field] = mapped;
   }
   return out as unknown as Omit<HistoryRecord, "id" | "characterId">;
 }

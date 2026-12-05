@@ -264,7 +264,7 @@ The **Import** section offers three files to save:
                           },
                           "die": {
                             "type": "string",
-                            "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                           },
                           "slotKind": {
                             "enum": [
@@ -293,13 +293,22 @@ The **Import** section offers three files to save:
                             ]
                           },
                           "permission": {
-                            "type": "string"
+                            "enum": [
+                              "weapon-use",
+                              "ranged-weapon-use",
+                              "armor-use",
+                              "dual-wielding"
+                            ]
                           },
                           "damageType": {
                             "type": "string"
                           },
                           "effect": {
-                            "type": "string"
+                            "enum": [
+                              "resistance",
+                              "immunity",
+                              "cr-bonus"
+                            ]
                           },
                           "text": {
                             "type": "string"
@@ -396,7 +405,7 @@ The **Import** section offers three files to save:
                           },
                           "die": {
                             "type": "string",
-                            "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                           },
                           "slotKind": {
                             "enum": [
@@ -425,13 +434,22 @@ The **Import** section offers three files to save:
                             ]
                           },
                           "permission": {
-                            "type": "string"
+                            "enum": [
+                              "weapon-use",
+                              "ranged-weapon-use",
+                              "armor-use",
+                              "dual-wielding"
+                            ]
                           },
                           "damageType": {
                             "type": "string"
                           },
                           "effect": {
-                            "type": "string"
+                            "enum": [
+                              "resistance",
+                              "immunity",
+                              "cr-bonus"
+                            ]
                           },
                           "text": {
                             "type": "string"
@@ -579,7 +597,7 @@ The **Import** section offers three files to save:
                           },
                           "die": {
                             "type": "string",
-                            "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                           },
                           "slotKind": {
                             "enum": [
@@ -608,13 +626,22 @@ The **Import** section offers three files to save:
                             ]
                           },
                           "permission": {
-                            "type": "string"
+                            "enum": [
+                              "weapon-use",
+                              "ranged-weapon-use",
+                              "armor-use",
+                              "dual-wielding"
+                            ]
                           },
                           "damageType": {
                             "type": "string"
                           },
                           "effect": {
-                            "type": "string"
+                            "enum": [
+                              "resistance",
+                              "immunity",
+                              "cr-bonus"
+                            ]
                           },
                           "text": {
                             "type": "string"
@@ -696,7 +723,7 @@ The **Import** section offers three files to save:
                           },
                           "die": {
                             "type": "string",
-                            "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                           },
                           "slotKind": {
                             "enum": [
@@ -725,13 +752,22 @@ The **Import** section offers three files to save:
                             ]
                           },
                           "permission": {
-                            "type": "string"
+                            "enum": [
+                              "weapon-use",
+                              "ranged-weapon-use",
+                              "armor-use",
+                              "dual-wielding"
+                            ]
                           },
                           "damageType": {
                             "type": "string"
                           },
                           "effect": {
-                            "type": "string"
+                            "enum": [
+                              "resistance",
+                              "immunity",
+                              "cr-bonus"
+                            ]
                           },
                           "text": {
                             "type": "string"
@@ -802,7 +838,7 @@ The **Import** section offers three files to save:
                           },
                           "die": {
                             "type": "string",
-                            "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                           },
                           "slotKind": {
                             "enum": [
@@ -831,13 +867,22 @@ The **Import** section offers three files to save:
                             ]
                           },
                           "permission": {
-                            "type": "string"
+                            "enum": [
+                              "weapon-use",
+                              "ranged-weapon-use",
+                              "armor-use",
+                              "dual-wielding"
+                            ]
                           },
                           "damageType": {
                             "type": "string"
                           },
                           "effect": {
-                            "type": "string"
+                            "enum": [
+                              "resistance",
+                              "immunity",
+                              "cr-bonus"
+                            ]
                           },
                           "text": {
                             "type": "string"
@@ -924,7 +969,7 @@ The **Import** section offers three files to save:
                           },
                           "die": {
                             "type": "string",
-                            "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                            "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                           },
                           "slotKind": {
                             "enum": [
@@ -953,13 +998,22 @@ The **Import** section offers three files to save:
                             ]
                           },
                           "permission": {
-                            "type": "string"
+                            "enum": [
+                              "weapon-use",
+                              "ranged-weapon-use",
+                              "armor-use",
+                              "dual-wielding"
+                            ]
                           },
                           "damageType": {
                             "type": "string"
                           },
                           "effect": {
-                            "type": "string"
+                            "enum": [
+                              "resistance",
+                              "immunity",
+                              "cr-bonus"
+                            ]
                           },
                           "text": {
                             "type": "string"
@@ -1020,7 +1074,7 @@ The **Import** section offers three files to save:
                       },
                       "die": {
                         "type": "string",
-                        "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                        "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                       },
                       "slotKind": {
                         "enum": [
@@ -1049,13 +1103,22 @@ The **Import** section offers three files to save:
                         ]
                       },
                       "permission": {
-                        "type": "string"
+                        "enum": [
+                          "weapon-use",
+                          "ranged-weapon-use",
+                          "armor-use",
+                          "dual-wielding"
+                        ]
                       },
                       "damageType": {
                         "type": "string"
                       },
                       "effect": {
-                        "type": "string"
+                        "enum": [
+                          "resistance",
+                          "immunity",
+                          "cr-bonus"
+                        ]
                       },
                       "text": {
                         "type": "string"
@@ -1121,7 +1184,7 @@ The **Import** section offers three files to save:
                 },
                 "die": {
                   "type": "string",
-                  "pattern": "^[1-9][0-9]?d[1-9][0-9]{0,2}$"
+                  "pattern": "^[1-9]\\d?d[1-9]\\d{0,2}$"
                 },
                 "slotKind": {
                   "enum": [
@@ -1150,13 +1213,22 @@ The **Import** section offers three files to save:
                   ]
                 },
                 "permission": {
-                  "type": "string"
+                  "enum": [
+                    "weapon-use",
+                    "ranged-weapon-use",
+                    "armor-use",
+                    "dual-wielding"
+                  ]
                 },
                 "damageType": {
                   "type": "string"
                 },
                 "effect": {
-                  "type": "string"
+                  "enum": [
+                    "resistance",
+                    "immunity",
+                    "cr-bonus"
+                  ]
                 },
                 "text": {
                   "type": "string"

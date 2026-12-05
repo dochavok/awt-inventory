@@ -61,7 +61,16 @@ import type {
   Title,
   TitleScope,
 } from "../rules/types";
-import type { Backend, Change, NotMine, StoredCharacter, StoredEntry, StoredRecord } from "./backend";
+import { FILE_FORMAT_VERSION } from "../rules/import";
+import {
+  plainEntry,
+  type Backend,
+  type Change,
+  type NotMine,
+  type StoredCharacter,
+  type StoredEntry,
+  type StoredRecord,
+} from "./backend";
 import { importedRecord, planImport, readImportFile, type ImportPlan } from "./import";
 import { matchesFilter, searchEntries } from "./search";
 import { buildSheet, byName, renderPdf } from "./sheet";
@@ -84,18 +93,7 @@ import * as check from "./validate";
 /** IN-15: how long Undo works after a hard delete. */
 export const UNDO_SECONDS = 10;
 
-/** EX-4: the JSON export's format version. */
-const EXPORT_FORMAT_VERSION = 1;
-
-/**
- * An entry or character as the app sees it: without what only the store keeps (backend.ts),
- * nor a weapon's earlier extra damage field, which is no longer used (IN-3).
- */
-function plainEntry(stored: StoredEntry): Entry {
-  const { slot: _slot, extraDamage: _earlier, ...entry } = stored as StoredEntry & { extraDamage?: unknown };
-  return entry as Entry;
-}
-
+/** A character as the app sees it: without what only the store keeps (backend.ts). */
 function plainCharacter(stored: StoredCharacter): Character {
   const { manualGrants: _manual, ...character } = stored;
   return character;
@@ -300,8 +298,18 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     uid();
     const file = readImportFile(text);
     const [characters, titles] = await Promise.all([storedCharacters(), myTitles()]);
+    // Only the characters the file names are merged into, so only theirs are read.
+    const named = new Set(
+      (Array.isArray(file.characters) ? file.characters : []).flatMap((part: unknown) => {
+        const name = (part as { character?: { name?: unknown } } | null)?.character?.name;
+        return typeof name === "string" ? [check.characterNameKey(name.trim())] : [];
+      }),
+    );
     const withEntries = await Promise.all(
-      characters.map(async (stored) => ({ stored, entries: await storedEntriesOf(stored.id) })),
+      characters.map(async (stored) => ({
+        stored,
+        entries: named.has(check.characterNameKey(stored.name)) ? await storedEntriesOf(stored.id) : [],
+      })),
     );
     return planImport(file, { characters: withEntries, titles }, ref);
   }
@@ -1457,7 +1465,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const profile = await ownProfile();
       const [characters, titles] = await Promise.all([storedCharacters(), myTitles()]);
       const file: ExportFile = {
-        formatVersion: EXPORT_FORMAT_VERSION,
+        formatVersion: FILE_FORMAT_VERSION,
         exportedAt: now(),
         profile: { displayName: profile.displayName },
         characters: await Promise.all(

@@ -64,6 +64,23 @@ export type GrantKind = Grant["kind"];
 /** A grant before it has an ID (each kind kept separate). */
 export type NewGrant = Grant extends infer G ? (G extends unknown ? Omit<G, "id"> : never) : never;
 
+/** Dice notation for one die, e.g. 1d6 (GR-1, GR-11). */
+export const DIE = /^[1-9]\d?d[1-9]\d{0,2}$/;
+
+/** The fields each kind of grant has, beyond `kind` and an optional `condition`. */
+export const GRANT_FIELDS: Record<NewGrant["kind"], readonly string[]> = {
+  cm: ["amount"],
+  mitigation: ["amount"],
+  hearts: ["amount"],
+  die: ["die"],
+  slots: ["slotKind", "amount"],
+  "arcane-slots": ["amount"],
+  allowance: ["rarity", "amount"],
+  permission: ["permission"],
+  "extra-damage": ["amount", "damageType"],
+  effect: ["effect", "text"],
+};
+
 // ---------------------------------------------------------------- characters, titles, entries
 
 export interface Character {

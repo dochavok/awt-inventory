@@ -24,6 +24,15 @@ export type NotMine = "not-mine";
 export type StoredEntry = Entry & { slot?: SlotTarget };
 export type StoredCharacter = Character & { manualGrants?: ManualGrant[] };
 
+/**
+ * An entry as the app sees it: without what only the store keeps, nor a weapon's
+ * earlier extra damage field, which is no longer used (IN-3).
+ */
+export function plainEntry(stored: StoredEntry): Entry {
+  const { slot: _slot, extraDamage: _earlier, ...entry } = stored as StoredEntry & { extraDamage?: unknown };
+  return entry as Entry;
+}
+
 /** A history record with its place in the order records were made (HI-1). */
 export interface StoredRecord {
   seq: number;

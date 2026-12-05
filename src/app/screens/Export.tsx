@@ -9,7 +9,7 @@
 // user taps, which phones save reliably, where a download started after the
 // file is made might be blocked.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { checkImportSize } from "../../data/import";
 import type { ImportPreview, PrintOptions } from "../../data/types";
 import { fileName } from "../../data/sheet";
@@ -194,29 +194,39 @@ function JsonExport({ services }: { services: Services }) {
   );
 }
 
-/** The files offered for filling in, made from the reference data while the screen is open. */
-function useImportHelpers(ref: ReferenceData): Made[] {
-  const files = useMemo(
-    () => [
-      { name: "AWT inventory template.json", text: importTemplate(ref) },
-      { name: "AWT inventory schema.json", text: `${JSON.stringify(importSchema(ref), null, 2)}\n` },
-      { name: "AWT inventory skills.json", text: `${JSON.stringify(importSkillNames(ref), null, 2)}\n` },
-    ],
-    [ref],
-  );
-  const [made, setMade] = useState<Made[]>([]);
-  useEffect(() => {
-    const urls = files.map((f) => ({
-      name: f.name,
-      url: URL.createObjectURL(new Blob([f.text], { type: "application/json" })),
-    }));
-    setMade(urls);
-    return () => urls.forEach((m) => URL.revokeObjectURL(m.url));
-  }, [files]);
-  return made;
+type Helper = Made & { label: string };
+
+/** The files offered for filling in, made from the reference data once for each set of it. */
+const helperTexts = new WeakMap<ReferenceData, { label: string; name: string; text: string }[]>();
+
+function helperFiles(ref: ReferenceData) {
+  let files = helperTexts.get(ref);
+  if (!files) {
+    const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+    files = [
+      { label: "Save the template", name: "AWT inventory template.json", text: importTemplate(ref) },
+      { label: "Save the JSON Schema", name: "AWT inventory schema.json", text: json(importSchema(ref)) },
+      { label: "Save the skill list", name: "AWT inventory skills.json", text: json(importSkillNames(ref)) },
+    ];
+    helperTexts.set(ref, files);
+  }
+  return files;
 }
 
-const HELPER_LABELS = ["Save the template", "Save the JSON Schema", "Save the skill list"];
+/** The files offered for filling in, each given an address while the screen is open. */
+function useImportHelpers(ref: ReferenceData): Helper[] {
+  const [made, setMade] = useState<Helper[]>([]);
+  useEffect(() => {
+    const helpers = helperFiles(ref).map(({ label, name, text }) => ({
+      label,
+      name,
+      url: URL.createObjectURL(new Blob([text], { type: "application/json" })),
+    }));
+    setMade(helpers);
+    return () => helpers.forEach((m) => URL.revokeObjectURL(m.url));
+  }, [ref]);
+  return made;
+}
 
 /** IM-1: a file to import, checked and shown before anything is stored; storing it needs signal. */
 function ImportFile({ services }: { services: Services }) {
@@ -260,8 +270,9 @@ function ImportFile({ services }: { services: Services }) {
 
   const preview = chosen?.preview;
   const problems = preview?.problems ?? [];
+  const ready = preview !== undefined && problems.length === 0;
   const nothing =
-    preview !== undefined &&
+    ready &&
     preview.titles.length === 0 &&
     preview.characters.every((c) => !c.isNew && c.added.length + c.changes.length + c.manualGrants.length === 0);
   return (
@@ -273,9 +284,9 @@ function ImportFile({ services }: { services: Services }) {
         <a href={href("help/importing")}>Importing</a> page describes the format.
       </p>
       <p className="save">
-        {helpers.map((m, i) => (
+        {helpers.map((m) => (
           <a key={m.name} className="button" href={m.url} download={m.name}>
-            {HELPER_LABELS[i]}
+            {m.label}
           </a>
         ))}
       </p>
@@ -299,10 +310,10 @@ function ImportFile({ services }: { services: Services }) {
           </ul>
         </>
       )}
-      {preview && problems.length === 0 && nothing && (
+      {nothing && (
         <p className="notice">Everything in the file is already in your account, so there&apos;s nothing to import.</p>
       )}
-      {preview && problems.length === 0 && !nothing && (
+      {ready && !nothing && (
         <>
           <ul aria-label="What the import will do">
             {preview.characters.map((c) => (

@@ -2,7 +2,21 @@
 // assistant, built from the reference data. Pure: no Firebase, network or UI.
 
 import { placements, skillRetired } from "./skills";
-import { CATEGORIES, CLASS_NAMES, HOW_GAINED_NAMES, type ClassName, type ReferenceData, type Skill } from "./types";
+import {
+  CATEGORIES,
+  CLASS_NAMES,
+  DIE,
+  EFFECTS,
+  GRANT_FIELDS,
+  HOW_GAINED_NAMES,
+  PERMISSIONS,
+  type ClassName,
+  type ReferenceData,
+  type Skill,
+} from "./types";
+
+/** EX-4: the version of the format the app exports, and the only one it imports. */
+export const FILE_FORMAT_VERSION = 1;
 
 /** A skill as the skill list offered for importing names it (IM-1). */
 export interface ImportSkillName {
@@ -51,7 +65,7 @@ export function importTemplate(ref: ReferenceData): string {
     { category: "components", name: "Iron Filings", quantity: 5 },
   ];
   const file = {
-    formatVersion: 1,
+    formatVersion: FILE_FORMAT_VERSION,
     characters: [
       {
         character: { name, className: EXAMPLE_CLASS, level: EXAMPLE_LEVEL, notes: "An example: change or remove it." },
@@ -81,27 +95,14 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
     required: ["kind"],
     additionalProperties: false,
     properties: {
-      kind: {
-        enum: [
-          "cm",
-          "mitigation",
-          "hearts",
-          "die",
-          "slots",
-          "arcane-slots",
-          "allowance",
-          "permission",
-          "extra-damage",
-          "effect",
-        ],
-      },
+      kind: { enum: Object.keys(GRANT_FIELDS) },
       amount: count(1),
-      die: { type: "string", pattern: "^[1-9][0-9]?d[1-9][0-9]{0,2}$" },
+      die: { type: "string", pattern: DIE.source },
       slotKind: { enum: slotKinds },
       rarity: { enum: rarities },
-      permission: { type: "string" },
+      permission: { enum: [...PERMISSIONS] },
       damageType: { type: "string" },
-      effect: { type: "string" },
+      effect: { enum: [...EFFECTS] },
       text: { type: "string" },
       condition: { type: "string" },
     },
@@ -170,7 +171,7 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
     required: ["characters"],
     additionalProperties: false,
     properties: {
-      formatVersion: { const: 1 },
+      formatVersion: { const: FILE_FORMAT_VERSION },
       characters: {
         type: "array",
         items: {
