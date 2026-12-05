@@ -3,7 +3,7 @@
 // changes to the skill list (SK-9).
 
 import { expect } from "vitest";
-import { NotFoundError, ValidationError } from "../../src/errors";
+import { AccessDeniedError, NotFoundError, ValidationError } from "../../src/errors";
 import { replacementNotices } from "../../src/rules/skills";
 import type { HowGained, SkillEntry } from "../../src/rules/types";
 import { rule } from "../support/rule";
@@ -453,7 +453,7 @@ rule(
     const cass = w.as("cass");
     await seedProfile(cass, "cass");
     await expect(cass.acceptReplacement(entry("glimmer")), "Cass accepting Isolde's Glimmer").rejects.toThrow(
-      NotFoundError,
+      AccessDeniedError,
     );
     expect(
       (await bram.skills(isolde.character.id)).map((s) => s.name),

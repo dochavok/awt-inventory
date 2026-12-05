@@ -38,6 +38,7 @@ import {
   type SourceRef,
   type Weapon,
 } from "./types";
+import { listNames } from "./words";
 
 const HANDS = ["main-hand", "off-hand"] as const;
 const HAND_NAMES: Record<(typeof HANDS)[number], string> = { "main-hand": "Main hand", "off-hand": "Off hand" };
@@ -45,11 +46,6 @@ const HAND_NAMES: Record<(typeof HANDS)[number], string> = { "main-hand": "Main 
 /** The slot kinds an equip target takes: both hands for a two-handed weapon, otherwise the target itself. */
 function targetKinds(target: SlotTarget): SlotTarget[] {
   return target === "both-hands" ? [...HANDS] : [target];
-}
-
-/** "A", "A and B", "A, B and C". */
-function listNames(names: string[]): string {
-  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 /** The slot kinds a character has: the reference data's, with both hands (EQ-1), by ID. */

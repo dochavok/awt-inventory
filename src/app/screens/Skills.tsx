@@ -1,5 +1,5 @@
 // Skills (section 6): a character's skills as the list describes them (SK-2),
-// removing one (SK-4), and the picker: available skills first (SK-1a), every
+// removing one (SK-4), accepting what replaced one in the list (SK-9), and the picker: available skills first (SK-1a), every
 // tree on request, search by name (SK-1), warnings that don't block (SK-3), and
 // the link to report a skill that isn't listed (SK-5); and the record check (SK-6).
 
@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LIMITS } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
 import { missingSkillLevels } from "../../rules/skills";
+import { listNames } from "../../rules/words";
 import {
   HOW_GAINED_NAMES,
   SKILL_TIER_NAMES,
@@ -44,6 +45,12 @@ export function Skills({ services, id }: { services: Services; id: string }) {
   const reload = () => void action.run(screen.refresh);
   // This screen's address: where a removed skill's Undo is offered.
   const here = `characters/${character.id}/skills`;
+  const skillName = (skillId: string) => services.ref.skills.find((k) => k.id === skillId)?.name ?? skillId;
+  // What accepting a replacement did (SK-9): nothing is added that the character already has.
+  const accepted = (oldName: string, replacedBy: string[], added: { skillId: string }[]) =>
+    added.length > 0
+      ? `${oldName} replaced by ${listNames(added.map((a) => skillName(a.skillId)))}.`
+      : `${oldName} removed: ${character.name} already has ${listNames(replacedBy.map(skillName))}.`;
 
   return (
     <>
@@ -68,6 +75,25 @@ export function Skills({ services, id }: { services: Services; id: string }) {
               </p>
               {s.text && <p>{s.text}</p>}
               {s.notes && <p className="notes">{s.notes}</p>}
+              {/* SK-9: what replaced it in the list, accepted in one step, with Undo. */}
+              {s.replacement && (
+                <div className="note">
+                  <p>{s.replacement.message}.</p>
+                  <button
+                    type="button"
+                    disabled={remove.busy}
+                    onClick={() =>
+                      void remove.run(async () => {
+                        const { added, undo } = await store.acceptReplacement(s.entryId);
+                        offerUndo(accepted(s.name, s.replacement!.replacedBy, added), undo, here);
+                        await screen.refresh();
+                      })
+                    }
+                  >
+                    Accept the replacement
+                  </button>
+                </div>
+              )}
               {/* Removing asks first, then offers Undo, like deleting any entry (SK-4, IN-15). */}
               {removing === s.entryId ? (
                 <>

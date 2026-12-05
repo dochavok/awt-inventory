@@ -188,5 +188,5 @@ function memoryBackend(db: MemoryDatabase, context: Pick<StoreContext, "currentU
 }
 
 export function createMemoryStore(db: MemoryDatabase, context: StoreContext): InventoryStore {
-  return createRecordsStore(memoryBackend(db, context), context, "MemoryStore");
+  return createRecordsStore(memoryBackend(db, context), context);
 }

@@ -1,13 +1,14 @@
 // Characters (section 4.1): the list, main and retired (CH-5); adding one
 // (CH-1); and a character's page, where it's edited (CH-2, CH-3), its class
 // corrected (CH-2a), retired or brought back (CH-5), or deleted (CH-6), with
-// the titles that apply to it (TI-2), the effects it has now (GR-6), and links
-// to its inventory, skills and history.
+// the titles that apply to it (TI-2), the effects it has now (GR-6), skills the
+// list has replaced (SK-9), and links to its inventory, skills and history.
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { ClassCorrectionNotice } from "../../data/types";
 import { categoryName, LIMITS } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
+import { replacementNotices } from "../../rules/skills";
 import { computeTotals } from "../../rules/totals";
 import {
   CATEGORIES,
@@ -17,6 +18,7 @@ import {
   type ClassName,
   type Entry,
   type ManualGrant,
+  type ReplacementNotice,
   type Totals,
 } from "../../rules/types";
 import { effectLines, grantText, totalsView } from "../grant-text";
@@ -165,6 +167,24 @@ function InventoryLinks({ id, entries }: { id: string; entries: Entry[] }) {
   );
 }
 
+/** SK-9: the skills the list has replaced, for the Skills screen, where each is accepted. Nothing when there are none. */
+function ReplacedSkills({ id, notices }: { id: string; notices: ReplacementNotice[] }) {
+  if (notices.length === 0) return null;
+  return (
+    <section className="card note" aria-labelledby="replaced-title">
+      <h2 id="replaced-title">Skills to review</h2>
+      <ul aria-label="Skills the list has replaced">
+        {notices.map((n) => (
+          <li key={n.entryId}>{n.message}.</li>
+        ))}
+      </ul>
+      <p>
+        <a href={href(`characters/${id}/skills`)}>Review them on the Skills screen</a>
+      </p>
+    </section>
+  );
+}
+
 export function CharacterPage({ services, id }: { services: Services; id: string }) {
   const { store, ref } = services;
   // The character, its entries (for the counts and totals) and its titles (TI-2), with its alerts.
@@ -193,6 +213,7 @@ export function CharacterPage({ services, id }: { services: Services; id: string
         {character.retired && <span className="tag">Retired</span>}
       </p>
       <Alerts alerts={alerts} />
+      <ReplacedSkills id={character.id} notices={replacementNotices(sheet, ref)} />
       {/* GR-6: the effects that apply now, with their sources, above the character's notes. */}
       {effects.length > 0 && (
         <section className="card" aria-labelledby="effects-title">
