@@ -20,7 +20,7 @@ Every entry has a name, a quantity (1 unless you say otherwise), a description (
 - **Familiars and allies** have a type, their own hearts, and whether they're active.
 - **Components** have a tier, such as Minor or Major. Type any tier.
 
-You can change any field of an entry at any time. If you change what an equipped entry fits (an armor's slot, whether an item is arcane, or a weapon's hands), it's unequipped, so you can equip it where it now fits. An item made arcane, or not arcane, is made active again, unless you untick **Active** in the same edit, or its rarity's limit is already reached.
+You can change any field of an entry at any time. If you change what an equipped entry fits (an armor's slot, whether an item is arcane, or a weapon's hands), it's unequipped, so you can equip it where it now fits. An item made arcane, or not arcane, is made active again, unless you untick **Active** in the same edit, or its rarity's limit is already reached. Something equipped that you change to a rarity whose limit is reached, or whose minimum level the character is below, is unequipped, and the app says why.
 
 ## Gaining, using and losing entries
 

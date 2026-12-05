@@ -344,7 +344,8 @@ function rarityCheck(sheet: CharacterSheet, ref: ReferenceData, entryId: Id, sta
   if (rarity.limit === undefined) return null;
   const counted = rarityCapacities(state()).find((c) => c.key === rarityKey(rarity.id));
   if (!counted) return null;
-  const occupants = counted.occupants.filter((o) => o.entryId !== entryId);
+  // By name, so the message reads the same whatever order the entries come in.
+  const occupants = counted.occupants.filter((o) => o.entryId !== entryId).sort((a, b) => a.name.localeCompare(b.name));
   const limit = { ...counted, equipped: occupants.length, occupants };
   if (limit.equipped < limit.allowed) return null;
   if (limit.equipped > limit.allowed) return overLimitBlock(limit);

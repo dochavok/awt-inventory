@@ -722,7 +722,7 @@ function limitedRarity(): { name: string; limit: number } {
 
 browserRule(
   { req: ["EQ-10", "IN-17"], m: "M5" },
-  "an item added beyond its rarity's limit is added inactive, and the app says why; ticking Active on it is refused",
+  "an item added beyond its rarity's limit is added inactive, and armor edited to that rarity unequipped, each saying why; ticking Active on the item is refused",
   async ({ page }) => {
     const { name: rarity, limit } = limitedRarity();
     await signUp(page);
@@ -739,14 +739,30 @@ browserRule(
       await expect(rowFor(page, idol), `${idol} in the list`).toContainText("Active");
     }
     await addEntry(page, "Moon Idol", withRarity);
-    const notice = page.getByRole("status").filter({ hasText: "Moon Idol" });
-    await expect(notice, "the notice adding Moon Idol").toContainText(
-      `Moon Idol added, but inactive. ${rarity} allows ${limit} equipped or active at once, and `,
+    // What holds the limit is named in order of name.
+    const names = held.length === 1 ? held[0]! : `${held.slice(0, -1).join(", ")} and ${held.at(-1)}`;
+    await expect(page.getByRole("status").filter({ hasText: "Moon Idol" }), "the notice adding Moon Idol").toHaveText(
+      `Moon Idol added, but inactive. ${rarity} allows ${limit} equipped or active at once, and ${names} ${held.length === 1 ? "is" : "are"}.`,
     );
-    // What holds the limit is named, in whatever order the database gives them.
-    for (const idol of held) await expect(notice, `the notice naming ${idol}`).toContainText(idol);
     await expect(rowFor(page, "Moon Idol"), "Moon Idol in the list").not.toContainText("Active");
 
+    // Something equipped, edited to that rarity, is unequipped, and the app says why (EQ-10).
+    const slot = slotKindNames()[0]!;
+    await openFromCharacter(page, mira, /^Armor/, "Armor");
+    await addArmor(page, "Star Crown", slot);
+    await tap(rowFor(page, "Star Crown").getByRole("button", { name: "Equip Star Crown" }), "Equip Star Crown");
+    await expect(rowFor(page, "Star Crown"), "Star Crown once equipped").toContainText("Equipped");
+    await openEntry(page, "Star Crown");
+    await tap(page.getByRole("button", { name: "Edit" }), "Edit Star Crown");
+    const crown = page.getByRole("form", { name: "Edit Star Crown" });
+    await withRarity(crown);
+    await crown.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "unequipped" }), "the notice saving Star Crown").toHaveText(
+      `Saved, and unequipped. ${rarity} allows ${limit} equipped or active at once, and ${names} ${held.length === 1 ? "is" : "are"}.`,
+    );
+    await expect(page.getByRole("main"), "Star Crown's page once saved").not.toContainText(`Equipped in ${slot}`);
+
+    await openFromCharacter(page, mira, /^Items/, "Items");
     await openEntry(page, "Moon Idol");
     await tap(page.getByRole("button", { name: "Edit" }), "Edit Moon Idol");
     const edit = page.getByRole("form", { name: "Edit Moon Idol" });

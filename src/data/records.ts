@@ -332,7 +332,19 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
   ): Promise<string | undefined> {
     const rarity = "rarity" in entry ? ref.rarities.find((r) => r.id === entry.rarity) : undefined;
     if (rarity?.limit === undefined && rarity?.minLevel === undefined) return undefined;
-    const read = from.sheet ?? (await sheetFor(entry.characterId, from.known));
+    let read = from.sheet;
+    if (!read) {
+      // What's read is kept in `from.known`, so the caller's write can reuse it (NF-5).
+      const known = from.known ?? {};
+      const id = entry.characterId;
+      const [characters, entries, titles] = await Promise.all([
+        known.characters ?? storedCharacter(id).then((c) => [c]),
+        known.entries ?? storedEntriesOf(id).then((list) => new Map([[id, list]])),
+        known.titles ?? myTitles(),
+      ]);
+      Object.assign(known, { characters, entries, titles });
+      read = await sheetFor(id, known);
+    }
     const uncounted = (entry.category === "items" ? { ...entry, active: false } : entry) as Entry;
     const withIt = {
       ...read,
@@ -857,10 +869,12 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       // rarity while active, or made not arcane) must be allowed to. Ticking Active is refused;
       // otherwise the item is saved inactive, saying why. One already counting toward the same
       // rarity isn't checked again, so an unrelated edit goes through even while over a limit.
+      // The sheet as it was, read once if a rarity check needs it, and reused by the write (NF-5).
+      const known: Known = {};
       let inactiveBecause: string | undefined;
       const countedAs = entry.category === "items" && isActive(entry) ? entry.rarity : undefined;
       if (next.category === "items" && isActive(next) && countedAs !== next.rarity) {
-        inactiveBecause = await rarityRefusal(next);
+        inactiveBecause = await rarityRefusal(next, { known });
         if (inactiveBecause !== undefined) {
           const ticked = patch.active === true && hasActiveSetting(entry) && !isActive(entry);
           if (ticked)
@@ -884,12 +898,15 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const refitted = stored.slot !== undefined && PLACEMENT.some((f) => f in edited);
       // EQ-10, EQ-11: an equipped entry given a rarity it can't be held with is unequipped, saying why.
       const unequippedBecause =
-        !refitted && equippedAt(stored) !== undefined && "rarity" in edited ? await rarityRefusal(next) : undefined;
+        !refitted && equippedAt(stored) !== undefined && "rarity" in edited
+          ? await rarityRefusal(next, { known })
+          : undefined;
       const unequip = refitted || unequippedBecause !== undefined;
       await writeLosing(
         [...update("entry", entryId, unequip ? { ...edited, slot: undefined } : edited), ...changes],
         "unequipped",
         deactivated || unequip ? losingFrom(stored) : [],
+        known,
       );
       return {
         ...next,
