@@ -29,6 +29,7 @@ import {
   type SkillEntry,
   type Title,
 } from "../rules/types";
+import { DAY_MS } from "../platform/time";
 import { plainEntry, type StoredCharacter, type StoredEntry } from "./backend";
 import type { HistoryRecord, ImportCharacterPreview, ImportPreview } from "./types";
 import * as check from "./validate";
@@ -734,8 +735,29 @@ function planManualGrants(
 
 /** The longest summary a history record can have, as firestore.rules allows. */
 const SUMMARY_MAX = 500;
-/** A time as ISO 8601 with its zone, e.g. 2026-11-01T10:00:00Z or 2026-11-01T10:00:00.000+02:00. */
-const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+/**
+ * A time as RFC 3339 (ISO 8601 with its zone), as the JSON Schema's date-time says:
+ * e.g. 2026-11-01T10:00:00Z or 2026-11-01T10:00:00.000+02:00.
+ */
+const ISO_TIME = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
+
+/**
+ * A history record's time from a file, in UTC (NF-8), or what's wrong with it: not a time
+ * with its zone, a day that doesn't exist, or later than today (HI-3).
+ */
+function historyTime(value: unknown, now: string): { value: string; problem?: undefined } | { problem: string } {
+  const text = typeof value === "string" ? value.trim().toUpperCase() : "";
+  const parts = ISO_TIME.exec(text);
+  if (!parts) return { problem: "must be a time with its time zone, such as 2026-11-01T10:00:00Z." };
+  const [, year, month, day] = parts.map(Number);
+  const time = new Date(text);
+  // A real day: Date rolls 2026-02-31 over to March, so the day must read back the same.
+  const sameDay = new Date(Date.UTC(year!, month! - 1, day!)).getUTCDate() === day;
+  if (Number.isNaN(time.getTime()) || !sameDay) return { problem: "isn't a real date and time." };
+  // A day ahead of now at most, as the app allows: enough for "today" in any time zone.
+  if (time.getTime() > Date.parse(now) + DAY_MS) return { problem: "can't be later than today." };
+  return { value: time.toISOString() };
+}
 const SNAPSHOT_FIELDS = ["name", "category", "description", "notes", "rarity", "itemFamily", "quantity"];
 
 /**
@@ -766,19 +788,12 @@ function planHistory(
     if (extra.length > 0) return problem(where, `a history record doesn't have a ${short(extra[0]!)}.`);
     const event = matching(raw.event, HISTORY_EVENTS);
     if (event === undefined) return problem(where, `its event must be one of ${HISTORY_EVENTS.join(", ")}.`);
-    // ISO 8601 with its time zone, so a time reads the same on every phone (NF-8).
-    const isoTime = (v: unknown) => typeof v === "string" && ISO_TIME.test(v.trim());
-    if (!isoTime(raw.date) || !isoTime(raw.enteredAt)) {
-      return problem(where, "its date and enteredAt must be times such as 2026-11-01T10:00:00Z.");
+    const times: Record<string, string> = {};
+    for (const field of ["date", "enteredAt"] as const) {
+      const time = historyTime(raw[field], now);
+      if (time.problem !== undefined) return problem(where, `its ${field} ${time.problem}`);
+      times[field] = time.value;
     }
-    let times: { date: string; enteredAt: string } | undefined;
-    const timeProblem = refusal(() => {
-      times = {
-        date: check.eventDate((raw.date as string).trim(), now),
-        enteredAt: check.eventDate((raw.enteredAt as string).trim(), now),
-      };
-    });
-    if (timeProblem !== undefined || !times) return problem(where, timeProblem ?? "its times can't be read.");
     const record: Record<string, unknown> = {
       // The file's ID, only to link a restore to the use it restores; the store gives its own.
       ...(typeof raw.id === "string" ? { id: raw.id } : {}),
@@ -810,7 +825,7 @@ function planHistory(
     if (raw.change !== undefined) {
       const change = raw.change;
       const side = (v: unknown) =>
-        (typeof v === "number" && Number.isInteger(v)) || matching(v, CLASS_NAMES) !== undefined;
+        (typeof v === "number" && Number.isInteger(v) && v >= 1) || matching(v, CLASS_NAMES) !== undefined;
       if (
         !isObject(change) ||
         unknownFields(change, ["from", "to"]).length > 0 ||

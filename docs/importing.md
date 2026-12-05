@@ -21,7 +21,7 @@ Importing needs signal, as it stores everything at once. Choosing a file without
 - **Items** beyond a rarity's limit, or below its level, are saved inactive, in the file's order, and the preview says why.
 - **Manual grants** match by reason, ignoring capitals and accents; a matching one isn't repeated and keeps its own grants. A new one needs at least one grant, as in the app.
 - **Titles** match by name, ignoring capitals and accents; a matching one isn't repeated.
-- A new character's **history** from the file (as in a backup) is imported with nothing added. Each record is checked as the app would store it: its times need their time zone (such as `2026-11-01T10:00:00Z`) and can't be in the future. Otherwise the history only gains the "Import" records above.
+- A new character's **history** from the file (as in a backup) is imported with nothing added. Each record is checked as the app would store it: its times need their time zone (such as `2026-11-01T10:00:00Z`) and must be dated today or earlier. Otherwise the history only gains the "Import" records above.
 
 Importing the same file twice changes nothing the second time. A file listing one thing twice (two characters, entries, titles or manual grants with the same name) is a problem.
 

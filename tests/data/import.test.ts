@@ -1037,10 +1037,10 @@ rule(
       ],
     };
     const { problems } = await store.previewImport(json(file));
-    expect(
-      problems.map((p) => p.split(":")[0]),
-      "the history records with problems",
-    ).toEqual(["Wren, history record 1", "Wren, history record 2"]);
+    expect(problems, "the problems with Wren's history").toEqual([
+      expect.stringMatching(/^Wren, history record 1: its date must be a time with its time zone/),
+      expect.stringMatching(/^Wren, history record 2: its date can't be later than today/),
+    ]);
   },
 );
 
@@ -1327,14 +1327,24 @@ function outsideSchema(value: unknown, schema: Record<string, unknown>, path: st
     return items ? value.flatMap((v, i) => outsideSchema(v, items, `${path}[${i}]`)) : [];
   }
   if (Array.isArray(schema.oneOf)) {
-    const category = (value as { category?: unknown }).category;
-    const branch = (schema.oneOf as { properties?: Record<string, { const?: unknown }> }[]).find(
-      (b) => b.properties?.category?.const === category,
-    );
-    return branch ? outsideSchema(value, branch, path) : [`${path}: no schema for category ${String(category)}`];
+    const branches = schema.oneOf as { properties?: Record<string, { const?: unknown }> }[];
+    // Entries: the branch for the entry's category. Anything else: whichever branch it fits.
+    if (branches.every((b) => b.properties?.category?.const !== undefined)) {
+      const category = (value as { category?: unknown }).category;
+      const branch = branches.find((b) => b.properties?.category?.const === category);
+      return branch ? outsideSchema(value, branch, path) : [`${path}: no schema for category ${String(category)}`];
+    }
+    const fits = branches.some((b) => outsideSchema(value, b as Record<string, unknown>, path).length === 0);
+    return fits ? [] : [`${path}: ${String(value)} fits none of its choices`];
   }
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return [`${path}: ${String(value)} not allowed`];
   if ("const" in schema && schema.const !== value) return [`${path}: ${String(value)} not allowed`];
+  if (
+    schema.type === "integer" &&
+    !(Number.isInteger(value) && (value as number) >= Number(schema.minimum ?? -Infinity))
+  ) {
+    return [`${path}: ${String(value)} not allowed`];
+  }
   const properties = schema.properties as Record<string, Record<string, unknown>> | undefined;
   if (typeof value !== "object" || value === null || properties === undefined) return [];
   return Object.entries(value).flatMap(([key, v]) =>
