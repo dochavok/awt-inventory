@@ -559,3 +559,42 @@ rule(
     await expect(attempt, "Bram's report after 14 today and one with no readable time").rejects.toThrow(RateLimitError);
   },
 );
+
+rule(
+  { req: ["SK-9", "IN-15"], m: "M5" },
+  "through Firestore, a replaced skill is swapped for its replacement, and Undo swaps it back",
+  async () => {
+    // A skill list of this test's own, so the change to it reaches no other test.
+    const list = testReferenceData();
+    const glimmerSkill = list.skills.find((s) => s.id === "glimmer")!;
+    await seed({ [`invites/${fixtureUser("bram").email}`]: { addedBy: "maintainer" } });
+    const db = device("bram");
+    const clock = new FakeClock();
+    const store = createFirestoreStore(db, {
+      currentUid: () => uid("bram"),
+      clock,
+      ref: list,
+      settings: { showSkillText: false, appVersion: "0.1.0-test" },
+    });
+    await seedProfile(store, "bram");
+    const isolde = await seedCharacter(store, "isolde");
+    const id = isolde.character.id;
+    glimmerSkill.retired = false;
+    const { entry: glimmer } = await store.addSkill(id, { skillId: "glimmer", howGained: "quest", levelGained: 6 });
+    glimmerSkill.retired = true;
+
+    const { undo } = await store.acceptReplacement(glimmer.id);
+    const names = async () => (await store.skills(id)).map((s) => s.name);
+    expect(await names(), "Isolde's skills after accepting").toEqual(["Radiance", "Spark", "Ward"]);
+    const radiance = async () => (await store.history(id)).filter((r) => r.entryName === "Radiance");
+    expect(
+      (await radiance()).map((r) => r.note),
+      "Radiance's history",
+    ).toEqual(["Replaces Glimmer (skill list change)"]);
+    clock.advanceSeconds(5);
+    await undo();
+    expect(await names(), "Isolde's skills after Undo").toEqual(["Glimmer", "Spark", "Ward"]);
+    expect(await radiance(), "Radiance's history after Undo").toEqual([]);
+    await db.waitForPendingWrites();
+  },
+);
