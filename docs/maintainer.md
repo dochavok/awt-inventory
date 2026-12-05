@@ -77,7 +77,10 @@ A skill changes in one of two ways (SK-9):
   names each of them, as `replacedBy: [bane, jinx]`. Keep the old skill's
   entry and its grants in `skill-grants.yaml`: characters keep the old skill,
   with its text and grants, until their player accepts the replacement on the
-  Skills screen. Never change or reuse an old `id`.
+  Skills screen. Never change or reuse an old `id`. CI refuses a `replacedBy`
+  on a skill that isn't retired, or naming the skill itself, a retired skill,
+  or one skill twice (RD-4): when a replacement is itself replaced later,
+  point the older links to the newest card.
 
 Card text is shown in the app while `SHOW_SKILL_TEXT` is `true` in
 `src/app/settings.ts`. To turn it off (for example, if the owner withdraws

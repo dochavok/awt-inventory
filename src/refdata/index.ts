@@ -125,9 +125,19 @@ function checkReferences(p: Partial<Parsed>): DataProblem[] {
           if (!skills.has(needed)) problems.push(problem(file, `unknown prerequisite ${needed}`, skill.id));
         }
       }
-      for (const replacement of skill.replacedBy ?? []) {
-        if (!skills.has(replacement))
-          problems.push(problem(file, `replaced by unknown skill ${replacement}`, skill.id));
+      // SK-9: a replaced skill is retired, and what replaces it can be added, once.
+      const replacedBy = skill.replacedBy ?? [];
+      if (replacedBy.length > 0 && !skill.retired) {
+        problems.push(problem(file, "is replaced but not retired", skill.id));
+      }
+      for (const [i, replacement] of replacedBy.entries()) {
+        const by = skillsFile.skills.find((s) => s.id === replacement);
+        if (!by) problems.push(problem(file, `replaced by unknown skill ${replacement}`, skill.id));
+        else if (replacement === skill.id) problems.push(problem(file, "replaced by itself", skill.id));
+        else if (by.retired) problems.push(problem(file, `replaced by ${replacement}, which is retired`, skill.id));
+        if (replacedBy.indexOf(replacement) !== i) {
+          problems.push(problem(file, `replaced by ${replacement} twice`, skill.id));
+        }
       }
     }
   }

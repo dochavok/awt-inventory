@@ -450,6 +450,7 @@ The game's fixed lists are data files in the repository, not part of the code or
 
 - the format is valid;
 - every reference points to an existing entry;
+- a *replaced by* link (SK-9) is only on a retired skill, and names skills that aren't retired, each once and never the skill itself;
 - there are no duplicate IDs or names;
 - no entry that has been released disappears (retire it instead);
 - the level chart has every level from 1 to its highest level for every class.

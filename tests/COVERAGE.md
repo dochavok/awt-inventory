@@ -55,7 +55,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | SK-6 | Should | M4 | browser/equipping.spec.ts (1), rules/skills.test.ts (2) |
 | SK-7 | Should | M4 | data/inventory.test.ts (1), data/skills.test.ts (1), rules/equipping.test.ts (7) |
 | SK-8 | Must | M2 | data/skills.test.ts (1) |
-| SK-9 | Should | M5 | access/firestore-store.test.ts (1), data/skills.test.ts (12) |
+| SK-9 | Should | M5 | access/firestore-store.test.ts (1), data/skills.test.ts (12), refdata/refdata.test.ts (1) |
 | HI-1 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (1), data/history.test.ts (1), data/inventory.test.ts (1), data/skills.test.ts (1) |
 | HI-2 | Must | M2 | data/characters.test.ts (2), data/inventory.test.ts (1) |
 | HI-3 | Must | M2 | app/dates.test.ts (1), browser/inventory.spec.ts (1), data/characters.test.ts (1), data/history.test.ts (3), data/inventory.test.ts (1), data/skills.test.ts (1) |
@@ -109,7 +109,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | RD-1 | Must | M2 | refdata/build.test.ts (1), refdata/refdata.test.ts (9) |
 | RD-2 | Must | M2 | data/skills.test.ts (1), refdata/refdata.test.ts (2) |
 | RD-3 | Must | M2 | data/inventory.test.ts (2), data/skills.test.ts (4), refdata/refdata.test.ts (1), rules/equipping.test.ts (3), rules/skills.test.ts (2) |
-| RD-4 | Must | M2 | refdata/build.test.ts (3), refdata/refdata.test.ts (16) |
+| RD-4 | Must | M2 | refdata/build.test.ts (3), refdata/refdata.test.ts (17) |
 | RD-5 | Must | M2 | data/characters.test.ts (1), refdata/refdata.test.ts (3) |
 | RD-6 | Must | M2 | refdata/refdata.test.ts (1) |
 | RD-7 | Must | M2 | data/skills.test.ts (1), refdata/refdata.test.ts (1) |

@@ -116,6 +116,41 @@ rule({ req: ["RD-4"], m: "M2" }, "a reference to something that doesn't exist is
   }
 });
 
+rule(
+  { req: ["RD-4", "SK-9"], m: "M5" },
+  "a replaced-by link only on a retired skill, to skills that aren't retired, each once and never itself",
+  () => {
+    const skill = (d: any, id: string) => d.skills.find((s: any) => s.id === id);
+    const cases: [string, ReferenceFiles, RegExp][] = [
+      [
+        "a replaced skill that isn't retired",
+        edited("skills.yaml", (d) => (skill(d, "ward").replacedBy = ["radiance"])),
+        /skills\.yaml ward: is replaced but not retired/,
+      ],
+      [
+        "a skill replaced by itself",
+        edited("skills.yaml", (d) => (skill(d, "glimmer").replacedBy = ["glimmer"])),
+        /skills\.yaml glimmer: replaced by itself/,
+      ],
+      [
+        "a skill replaced by a retired one",
+        edited("skills.yaml", (d) => (skill(d, "glimmer").replacedBy = ["old-chant"])),
+        /skills\.yaml glimmer: replaced by old-chant, which is retired/,
+      ],
+      [
+        "a skill replaced by the same one twice",
+        edited("skills.yaml", (d) => (skill(d, "glimmer").replacedBy = ["radiance", "radiance"])),
+        /skills\.yaml glimmer: replaced by radiance twice/,
+      ],
+    ];
+    for (const [what, files, pattern] of cases) {
+      const problems = problemsFor(files);
+      expect(problems.join("\n"), `problems with ${what}`).toMatch(pattern);
+      expect(problems.length, `how many problems with ${what}`).toBe(1);
+    }
+  },
+);
+
 rule({ req: ["RD-4", "RD-2"], m: "M2" }, "duplicate IDs and duplicate names are problems", () => {
   const sameId = edited("rarities.yaml", (list) => list.push({ id: "epic", name: "Epic Again" }));
   expect(problemsFor(sameId).join("\n"), "problems with two rarities called epic").toMatch(
