@@ -444,6 +444,7 @@ rule(
     await first.undo();
     expect(await bram.skills(id), "Isolde's skills after Undo").toEqual(before.skills);
     expect(await bram.history(id), "Isolde's history after Undo").toEqual(before.history);
+    await expect(first.undo(), "a second Undo").rejects.toThrow(/Glimmer was brought back already/);
 
     const second = await bram.acceptReplacement(entry("glimmer"));
     w.clock.advanceSeconds(15);
