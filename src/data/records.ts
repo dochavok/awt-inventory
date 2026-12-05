@@ -321,16 +321,16 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
   /**
    * Why an item can't count toward its rarity on its character (EQ-10, EQ-11, IN-17): the block's
-   * message, or undefined if it can. The sheet is read only when the rarity has a limit or a
-   * minimum level (NF-5), and the item is checked as inactive, as it's not counted yet.
+   * message, or undefined if it can. The item is checked as given (added, edited or stored), in
+   * `sheet` if the caller has read it, otherwise in one read only when the rarity has a limit or
+   * a minimum level (NF-5).
    */
-  async function rarityRefusal(item: ItemEntry): Promise<string | undefined> {
+  async function rarityRefusal(item: Entry & { characterId: Id }, sheet?: CharacterSheet): Promise<string | undefined> {
     const rarity = "rarity" in item ? ref.rarities.find((r) => r.id === item.rarity) : undefined;
     if (rarity?.limit === undefined && rarity?.minLevel === undefined) return undefined;
-    const sheet = await sheetFor(item.characterId);
-    const inactive = { ...item, active: false } as Entry;
-    sheet.entries = [...sheet.entries.filter((e) => e.id !== item.id), inactive];
-    return rarityBlock(sheet, ref, item.id)?.block?.message;
+    const read = sheet ?? (await sheetFor(item.characterId));
+    const withIt = { ...read, entries: [...read.entries.filter((e) => e.id !== item.id), item] };
+    return rarityBlock(withIt, ref, item.id)?.block?.message;
   }
 
   /** Whether an entry's grants count now (GR-3), where it's stored as equipped, if it still fits there. */
@@ -847,11 +847,11 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       // otherwise the item is saved inactive, saying why. One already counting toward the same
       // rarity isn't checked again, so an unrelated edit goes through even while over a limit.
       let inactiveBecause: string | undefined;
-      const countedAs = (e: ItemEntry) => (e.category === "items" && isActive(e) ? e.rarity : undefined);
-      if (next.category === "items" && isActive(next) && countedAs(entry) !== next.rarity) {
+      const countedAs = entry.category === "items" && isActive(entry) ? entry.rarity : undefined;
+      if (next.category === "items" && isActive(next) && countedAs !== next.rarity) {
         inactiveBecause = await rarityRefusal(next);
         if (inactiveBecause !== undefined) {
-          const ticked = patch.active === true && entry.category === "items" && !entry.arcane && !isActive(entry);
+          const ticked = patch.active === true && hasActiveSetting(entry) && !isActive(entry);
           if (ticked)
             throw new ValidationError("active", `${entryName(next)} can't be made active: ${inactiveBecause}`);
           next.active = false;
@@ -1046,8 +1046,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
             if (checkEquip(withIt, ref, entry.id, slot).outcome === "allowed") back.slot = slot;
           }
           if (back.category === "items" && isActive(back)) {
-            const withIt = { ...sheet, entries: [...sheet.entries, { ...plainEntry(back), active: false } as Entry] };
-            if (rarityBlock(withIt, ref, entry.id)) back.active = false;
+            const item = { ...plainEntry(back), characterId: entry.characterId };
+            if ((await rarityRefusal(item, sheet)) !== undefined) back.active = false;
           }
           await write([
             { op: "set-entry", value: back },

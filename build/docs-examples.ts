@@ -98,9 +98,8 @@ async function sampleAccount(root: string): Promise<SampleAccount> {
   let inactive: string | undefined;
   for (const { entry, gain, used, equip, trade } of sample.entries) {
     const saved = await store.addEntry(character.id, entry as unknown as NewEntry, gain as GainOptions | undefined);
-    const { id } = saved;
-    added.push({ id, ...(equip === undefined ? {} : { equip }), ...(trade ? { trade } : {}) });
-    if (used) await store.markUsed(id, used);
+    added.push({ id: saved.id, ...(equip === undefined ? {} : { equip }), ...(trade ? { trade } : {}) });
+    if (used) await store.markUsed(saved.id, used);
     // EQ-10: the first entry added inactive because of its rarity, as the screen says it.
     if (inactive === undefined && saved.inactiveBecause !== undefined) {
       inactive = `> ${savedNotice(saved.name, saved.inactiveBecause)}`;

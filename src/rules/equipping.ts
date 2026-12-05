@@ -319,15 +319,19 @@ function overLimitBlock(over: Capacity): EquipCheck {
 
 /**
  * Why `entryId` can't count toward its rarity, equipped or made active (EQ-10, EQ-11, IN-17):
- * the character is below the rarity's minimum level, or its allowance is used up or over. Null
- * if it can, or it has no rarity. The sheet must not count the entry already: the store asks
- * about an item made active with the item still inactive in it.
+ * the character is below the rarity's minimum level, or its allowance is used up or over by
+ * the others. Null if it can, or it has no rarity. The entry itself isn't counted, whether
+ * the sheet has it counting already (an item being made active) or not.
  */
 export function rarityBlock(sheet: CharacterSheet, ref: ReferenceData, entryId: Id): EquipCheck | null {
+  return rarityCheck(sheet, ref, entryId, () => slotState(sheet, ref));
+}
+
+/** rarityBlock, given a way to the sheet's slot state, worked out only for a rarity with a limit. */
+function rarityCheck(sheet: CharacterSheet, ref: ReferenceData, entryId: Id, state: () => SlotState) {
   const entry = sheet.entries.find((e) => e.id === entryId);
   if (!entry) throw new NotFoundError("entry", entryId);
-  if (!("rarity" in entry) || entry.rarity === undefined) return null;
-  const rarity = ref.rarities.find((r) => r.id === entry.rarity);
+  const rarity = "rarity" in entry ? ref.rarities.find((r) => r.id === entry.rarity) : undefined;
   if (!rarity) return null;
   const { name: character, level } = sheet.character;
   if (rarity.minLevel !== undefined && level < rarity.minLevel) {
@@ -337,12 +341,13 @@ export function rarityBlock(sheet: CharacterSheet, ref: ReferenceData, entryId: 
       `${rarity.name} items need level ${rarity.minLevel}, and ${character} is level ${level}.`,
     );
   }
-  const limit = rarityCapacities(slotState(sheet, ref)).find(
-    (c) => c.scope.type === "rarity" && c.scope.id === rarity.id,
-  );
-  if (!limit || limit.equipped < limit.allowed) return null;
+  if (rarity.limit === undefined) return null;
+  const counted = rarityCapacities(state()).find((c) => c.key === rarityKey(rarity.id));
+  if (!counted) return null;
+  const occupants = counted.occupants.filter((o) => o.entryId !== entryId);
+  const limit = { ...counted, equipped: occupants.length, occupants };
+  if (limit.equipped < limit.allowed) return null;
   if (limit.equipped > limit.allowed) return overLimitBlock(limit);
-  const { occupants } = limit;
   const held =
     occupants.length === 0
       ? ""
@@ -403,10 +408,12 @@ export function checkEquip(sheet: CharacterSheet, ref: ReferenceData, entryId: I
   }
 
   // EQ-10, EQ-11: the item itself can't be held, whichever slot it goes in.
-  const rarity = rarityBlock(sheet, ref, entryId);
+  let state: SlotState | undefined;
+  const stateNow = () => (state ??= slotState(sheet, ref));
+  const rarity = rarityCheck(sheet, ref, entryId, stateNow);
   if (rarity) return rarity;
 
-  const all = capacities(slotState(sheet, ref));
+  const all = capacities(stateNow());
   // Every target kind is shown here: the check above blocked the retired and unknown ones.
   const needed = targetKinds(target).flatMap((key) => all.filter((c) => c.key === key));
   const over = needed.find((c) => c.equipped > c.allowed);
