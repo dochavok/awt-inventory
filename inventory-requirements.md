@@ -174,6 +174,8 @@ A character's inventory has seven categories. This section covers every category
 
 **IN-16 · Must · M2: Snapshots.** When an entry leaves the inventory (traded, given away, or used down to zero), its history record keeps a copy of the entry's details at that moment: name, category, description, notes, rarity, item family and the quantity. The record stays readable after the entry is gone.
 
+**IN-17 · Must · M5: Active items.** An item that isn't arcane has an **active** setting, as familiars and allies do (IN-6), on by default, including for items stored before it existed. Its grants count while it's active (GR-3). An arcane item has no active setting: its grants count while it's equipped in an arcane slot. Marking an item traded or given away (IN-14) makes it inactive, and making an item arcane or not arcane (EQ-4) unequips it and sets it active, unless the same edit makes it inactive.
+
 Lost and broken entries are for later (section 18).
 
 ## 6. Skills and the Skill List
@@ -258,7 +260,7 @@ A grant in the skill list (SK-7) can belong to a **group**, such as the Holy Die
 
 **GR-3 · Must · M4: When grants count.**
 
-- An entry's grants count only while it's equipped (weapons and armor in a slot, arcane items in an arcane slot) or active (allies).
+- An entry's grants count only while it's equipped (weapons and armor in a slot, arcane items in an arcane slot) or active (allies, and items that aren't arcane, IN-17).
 - Grants from skills, and manual grants, always count.
 - A title's grants count for every character if it's player-level, or for its one character if it's character-level (TI-5).
 - Consumables and components never give grants.
@@ -335,7 +337,7 @@ Nothing more can be equipped in that slot kind until the user unequips enough to
 
 A two-handed weapon gives no Dual Wielding warning until Q1 is answered. The warning is shown when the entry is equipped, and the equipped entry stays marked with it (e.g. "Needs Weapon Use") while the character lacks that permission, so a permission lost later shows too. Nothing is unequipped because of it.
 
-**EQ-10 · Should · M5: Rarity allowances.** Each rarity in the reference data can have a limit on how many items of it a character may have equipped at once (today: Legendary 1, the others unlimited until Q7 is answered). Allowance grants raise the limit. Equipping beyond it is **blocked**, and losing an allowance raises an over-limit alert (EQ-8). Arcane items count if they have a rarity.
+**EQ-10 · Should · M5: Rarity allowances.** Each rarity in the reference data can have a limit on how many items of it a character may have equipped or active at once (today: Legendary 1, the others unlimited until Q7 is answered). Allowance grants raise the limit. Equipping beyond it, or making an item active beyond it (IN-17), is **blocked**, and losing an allowance raises an over-limit alert (EQ-8). Arcane items count if they have a rarity, and so do active items that aren't arcane. An item that isn't arcane, added with a rarity whose limit is already reached, is added inactive, and the app says why.
 
 **EQ-11 · Should · M5: Rarity level requirement.** When the reference data gives a minimum level for a rarity (Q5), equipping an item of that rarity on a lower-level character is **blocked**. Until Q5 is answered, there's no check.
 
@@ -433,7 +435,7 @@ The game's fixed lists are data files in the repository, not part of the code or
   - for each class: its starting number of arcane slots;
   - *source:* the AWT level chart (PDF).
 - **Paper-doll slot kinds,** including Main hand and Off hand.
-- **Rarities:** each with an optional equipped limit and an optional minimum level (EQ-10, EQ-11).
+- **Rarities:** each with an optional limit on how many are equipped or active, and an optional minimum level (EQ-10, EQ-11).
 - **Item families (suggestions only):** common families with other names players use (e.g. *Will Passion* for Passion, *hotdog* for Glizzy) and a short description. They're offered as suggestions; players can type any family.
 - **Component tiers and acquisition sources (suggestions only):** common values offered as suggestions (IN-7, IN-11). Players can type their own.
 - **Skill list:** each tree with its kind, the classes it's open to and its entry requirement; and each skill with its name, usage, tier, card text, how many times it can be taken, and *retired* or *replaced by* where they apply. A skill is in one tree, or in several when the same card is printed in several trees. In each of its trees it has its own prerequisites ("A and B", "A or B"), and it may be one of that tree's starting skills.
@@ -594,10 +596,10 @@ Each milestone from M2 on is done when all of its tests from M1 pass, with no te
 | Milestone | Scope | Release |
 |---|---|---|
 | **M1: Functional tests** | The test harness with stubbed interfaces (TF-2); fixtures and the test reference data (TF-3); rule scenarios, property tests and access rule tests for every requirement; the coverage table; CI that runs them as expected failures and enforces the test-change rule. No app logic. | none |
-| **M2: Core records** | Accounts and privacy (AC, PV); characters and titles (CH, TI-1 to TI-4); inventory (IN, except IN-11); skills from the list (SK-1 to SK-5, SK-8); history (HI-1 to HI-4); reference data and its CI checks (RD); home screen (NF-2); invite-only sign-up (NF-13). Runs in a test environment only. | none |
+| **M2: Core records** | Accounts and privacy (AC, PV); characters and titles (CH, TI-1 to TI-4); inventory (IN, except IN-11 and IN-17); skills from the list (SK-1 to SK-5, SK-8); history (HI-1 to HI-4); reference data and its CI checks (RD); home screen (NF-2); invite-only sign-up (NF-13). Runs in a test environment only. | none |
 | **M3: Search, export and first release** | Search (SE), both exports (EX), working offline (NF-3), reports to the maintainer (SP-1 to SP-3), acquisition sources (IN-11), history filters (HI-5). Operations: hosting, protected deployment, backups with a tested restore, error reports (NF-10 to NF-12); phone-sized browser tests (TF-13); the maintainer guide; the documentation site, with pages for everything built so far (section 19). Then Craig's trial (TF-14). | **0.x**, for Craig only |
 | **M4: Equipping and totals** | Grants (GR-1 to GR-5), with effects as grants (GR-6); class bonus, CM, mitigation, hearts and dice (GR-7 to GR-12); damage (GR-13); paper doll, hands, arcane slots and over-limit alerts (EQ-1 to EQ-8); title grants (TI-5); skill grants and the record check (SK-6, SK-7); new versions picked up while the app is open (NF-14); not shown inside other sites (NF-15); only the app's own code runs (NF-16). | 0.x |
-| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); skill list changes (SK-9); import (IM-1). Then a full review of the user documentation, and invite-only sign-up is lifted (NF-13). | **1.0**, open to players |
+| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); active items (IN-17); skill list changes (SK-9); import (IM-1). Then a full review of the user documentation, and invite-only sign-up is lifted (NF-13). | **1.0**, open to players |
 | **M6: Waiting on the DMs** | Quickslots, DM Arcane and ally rules (QS-1, DA-1, AL-1), each written out in full and approved once its DM answer arrives. | 1.x |
 | **M7: Faire-day to-do list** | Reviewed with Craig first, then TD-1 to TD-6. | 1.x |
 

@@ -12,7 +12,7 @@ The words the app uses, and what they mean in it.
 | **Retired character** | A character you've stopped playing. Hidden from your main list, shown under *Retired*, kept whole, and can be brought back. |
 | **Category** | One of the seven inventory sections: Weapons, Armor, Skills, Familiars/Allies, Consumables, Items, Components. |
 | **Entry** | One thing a character has in a category, such as a sword, a potion or a skill. |
-| **Equipped / in use** | A weapon or piece of armor in a slot, or an arcane item in an arcane slot. An *active* ally counts the same way. |
+| **Equipped / in use** | A weapon or piece of armor in a slot, or an arcane item in an arcane slot. An *active* ally, or an active item that isn't arcane, counts the same way. |
 | **Paper doll** | The character's equipment slots: Head, Chest and the rest, plus Main hand and Off hand. Each piece of armor fits one kind of slot. |
 | **Arcane item / arcane slot** | An arcane item is in use only while it's in an arcane slot, and never takes a paper-doll slot. The number of arcane slots comes from class and level, plus grants. |
 | **Rarity** | An optional label on an item: Epic, Legendary, Divine or Mythic. Some rarities limit how many can be equipped at once. |

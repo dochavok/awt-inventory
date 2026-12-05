@@ -5,8 +5,8 @@
 // (GR-2, TI-5), the totals on the character's page with where they come from
 // (GR-7 to GR-12), effects such as an immunity listed there (GR-6), the
 // damage with where it comes from (GR-13), the
-// record check on the Skills page (SK-6), and the permission warnings and
-// "Needs …" marks (EQ-9). Each test
+// record check on the Skills page (SK-6), the permission warnings and
+// "Needs …" marks (EQ-9), and items that count while active (IN-17). Each test
 // signs up its own made-up player. The build uses the real reference data in
 // data/: what a test needs from it, such as a class bonus, it reads from there
 // and never names (TF-13).
@@ -640,6 +640,68 @@ browserRule(
       "Mira's CM breakdown, Shadow inactive",
     ).toBeVisible();
     await expect(totals, "Mira's totals, Shadow inactive").not.toContainText("(Shadow)");
+  },
+);
+
+browserRule(
+  { req: ["IN-17", "GR-3", "IN-9"], m: "M5" },
+  "an item that isn't arcane is active once added, and its CM grant counts on the Items line until Active is unticked",
+  async ({ page }) => {
+    const row = chartRow("Mage", 13);
+    await signUp(page);
+    const mira = await addCharacter(page, { name: "Mira", className: "Mage", level: 13 });
+    await openFromCharacter(page, mira, /^Items/, "Items");
+    await addEntry(page, "Silk Rope", async (form) => {
+      await expect(form.getByLabel("Active"), "the new item's Active box").toBeChecked();
+    });
+    await expect(rowFor(page, "Silk Rope"), "Silk Rope in the list").toContainText("Active");
+    await openEntry(page, "Silk Rope");
+    // The entry's own page says whether it's active, in its details.
+    const active = page
+      .getByRole("main")
+      .locator("dl > div")
+      .filter({ has: page.getByRole("term").filter({ hasText: /^Active$/ }) })
+      .getByRole("definition");
+    await expect(active, "Silk Rope's Active detail").toHaveText("Yes");
+    await addGrant(page.getByRole("form", { name: "Add a grant" }), { kind: "CM", amount: 2 });
+    await expect(page.getByRole("list", { name: "Grants" }), "Silk Rope's grants").toContainText("CM +2");
+
+    await page.goto(`/#/characters/${mira}`);
+    const totals = totalsOf(page);
+    const bonus = `Arcane Bonus ${bonusText(row)}`;
+    await expect(
+      totals.getByText(`CM ${row.classBonus + 2}`, { exact: true }),
+      "Mira's CM, the rope active",
+    ).toBeVisible();
+    await expect(totals.getByText(`${bonus}, Items 2`, { exact: true }), "Mira's CM breakdown").toBeVisible();
+
+    await entryFromCharacter(page, mira, /^Items/, "Items", "Silk Rope");
+    await tap(page.getByRole("button", { name: "Edit" }), "Edit Silk Rope");
+    const edit = page.getByRole("form", { name: "Edit Silk Rope" });
+    await edit.getByLabel("Active").uncheck();
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(edit, "Silk Rope's edit form, closed once saved").toBeHidden();
+    await expect(active, "Silk Rope's Active detail, unticked").toHaveText("No");
+    await page.goto(`/#/characters/${mira}`);
+    await expect(
+      totals.getByText(`CM ${row.classBonus}`, { exact: true }),
+      "Mira's CM, the rope inactive",
+    ).toBeVisible();
+    await expect(totals, "Mira's totals, the rope inactive").not.toContainText("Items 2");
+
+    // An arcane item made not arcane starts active, and stays inactive if Active is unticked too.
+    await openFromCharacter(page, mira, /^Items/, "Items");
+    await addEntry(page, "Moon Charm", (form) => form.getByLabel("Arcane").check());
+    await openEntry(page, "Moon Charm");
+    await tap(page.getByRole("button", { name: "Edit" }), "Edit Moon Charm");
+    const charm = page.getByRole("form", { name: "Edit Moon Charm" });
+    await expect(charm.getByLabel("Active"), "Moon Charm's Active box while arcane").toHaveCount(0);
+    await charm.getByLabel("Arcane").uncheck();
+    await expect(charm.getByLabel("Active"), "Moon Charm's Active box once not arcane").toBeChecked();
+    await charm.getByLabel("Active").uncheck();
+    await charm.getByRole("button", { name: "Save" }).click();
+    await expect(charm, "Moon Charm's edit form, closed once saved").toBeHidden();
+    await expect(active, "Moon Charm's Active detail, made not arcane and unticked").toHaveText("No");
   },
 );
 

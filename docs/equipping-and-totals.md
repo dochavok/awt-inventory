@@ -11,7 +11,7 @@ In a category's list, **Equip** puts an entry where it fits, in one tap: armor i
 - An entry is equipped in one place at a time, whatever its quantity. To hold a dagger in each hand, add them as two entries.
 - A shield fits the Off hand. A character can't hold two shields, until the DMs say otherwise.
 - A bow and a melee weapon can be held together.
-- Consumables, components, skills and items that aren't arcane can't be equipped. Familiars and allies are made **active** instead, in their own form.
+- Consumables, components, skills and items that aren't arcane can't be equipped. Familiars, allies and items that aren't arcane are made **active** instead, in their own form.
 
 If there's no room, nothing changes and the app says which slot is full and what's in it. [Troubleshooting](troubleshooting.md) lists every reason equipping can be refused.
 
@@ -37,7 +37,7 @@ Arcane slots: 1 of 3 used
 
 A grant is one of: CM, mitigation, max hearts, an extra die (such as 1d6), extra slots of a kind (such as +1 Back), extra arcane slots, an allowance for a rarity (such as +1 Legendary), a permission (Weapon Use, Ranged Weapon Use, Armor Use, Dual Wielding), **extra damage** in hearts, with a type such as fire or none, or an **effect**: a resistance, an immunity or a CR bonus, in your own words (such as an immunity to fall damage).
 
-- **Weapons, armor, items and allies** get their grants on their own page, under **Grants**. They count only while the entry is equipped, or for an ally, while it's active. An item that isn't arcane can't be equipped, so its grants never count.
+- **Weapons, armor, items and allies** get their grants on their own page, under **Grants**. They count only while the entry is equipped, or for an ally or an item that isn't arcane, while it's active. An item that isn't arcane is active unless you untick **Active** in its form, so its grants count while you carry it.
 - **Titles** get theirs on the Titles screen. A title for all your characters adds its grants to each of them; one character's title, only to that character.
 - **Skills** bring their grants from the skill list. They always count.
 - **Manual grants**, on the character's page, are for anything the app can't see, such as a DM's ruling. Each has a reason, and always counts.

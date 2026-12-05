@@ -44,7 +44,7 @@ When equipping is refused, nothing changes, and the app says why. See [Equipping
 - **Not arcane** ("… isn't arcane, so it can't go in an arcane slot"): only arcane items go in arcane slots. If the item is arcane, edit it and tick **Arcane**.
 - **Arcane full** ("Arcane slots are full: 4 of 4 used"): unequip another arcane item first. A character gains arcane slots from the level chart and from grants.
 - **Over limit** ("Back: 2 equipped, 1 allowed. Unequip 1 to clear the alert."): the character lost a grant, or two of your phones equipped the same slot without signal, so more is equipped there than it's now allowed. Nothing more goes in until you unequip enough.
-- **Cannot equip** ("… can't be equipped"): consumables, components, skills and items that aren't arcane are never equipped. Familiars and allies are made active instead, in their own form.
+- **Cannot equip** ("… can't be equipped"): consumables, components, skills and items that aren't arcane are never equipped. Familiars, allies and items that aren't arcane are made active instead, in their own form.
 - **Already equipped** ("… is already equipped in …"): an entry is in one place at a time. Unequip it first to move it.
 
 ## Permission warnings

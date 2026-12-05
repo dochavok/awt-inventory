@@ -94,7 +94,7 @@ export interface SkillView {
 
 export interface EntryListItem {
   entry: Entry;
-  /** Equipped, or active for an ally (IN-9). */
+  /** Equipped, or active for an ally or an item that isn't arcane (IN-9, IN-17). */
   equipped: boolean;
 }
 

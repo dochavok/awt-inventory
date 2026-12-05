@@ -78,9 +78,32 @@ export function equippedSlots(sheet: CharacterSheet): Map<Id, SlotTarget> {
 }
 
 /**
+ * Whether an entry has an active setting: an ally (IN-6), or an item that isn't arcane (IN-17).
+ * An arcane item has none, whatever it holds: it counts while it's equipped.
+ */
+export function hasActiveSetting(entry: Entry): boolean {
+  return entry.category === "allies" || (entry.category === "items" && !entry.arcane);
+}
+
+/**
+ * Whether an entry is active: an ally that's been made active (IN-6), or an item that isn't
+ * arcane and hasn't been made inactive, one stored before the setting existed included (IN-17).
+ */
+export function isActive(entry: Entry): boolean {
+  if (entry.category === "allies") return entry.active;
+  return hasActiveSetting(entry) && entry.category === "items" && entry.active !== false;
+}
+
+/** GR-3: whether an entry's grants count now, equipped in `slot` (or not): a skill's always. */
+export function grantsCount(entry: Entry, slot: SlotTarget | undefined): boolean {
+  return entry.category === "skills" || countingGroup(entry, slot) !== undefined;
+}
+
+/**
  * GR-3: the breakdown group of an entry whose grants count now, or undefined.
  * They count while it's equipped (weapons and armor in a slot, arcane items in
- * an arcane slot) or active (allies); consumables and components never.
+ * an arcane slot) or active (allies, and items that aren't arcane, IN-17);
+ * consumables and components never. A skill's are grouped apart.
  */
 function countingGroup(entry: Entry, slot: SlotTarget | undefined): BreakdownGroup | undefined {
   switch (entry.category) {
@@ -88,9 +111,9 @@ function countingGroup(entry: Entry, slot: SlotTarget | undefined): BreakdownGro
     case "armor":
       return slot !== undefined && slot !== "arcane" ? entry.category : undefined;
     case "items":
-      return entry.arcane && slot === "arcane" ? "items" : undefined;
+      return (entry.arcane && slot === "arcane") || isActive(entry) ? "items" : undefined;
     case "allies":
-      return entry.active ? "ally" : undefined;
+      return isActive(entry) ? "ally" : undefined;
     default:
       return undefined;
   }

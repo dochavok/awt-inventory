@@ -15,6 +15,7 @@ import { offerUndo, UndoBar } from "../undo";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, DayField, Hinted, Loading, Marks, pickedDate, useScreenData } from "./common";
 import { equipTargets, slotTargetName } from "../../rules/equipping";
+import { hasActiveSetting, isActive } from "../../rules/grants";
 import { equippedNotice, named } from "../grant-text";
 import { chooseable, equipIn, equipWherever, GrantsEditor } from "./grants";
 
@@ -145,7 +146,7 @@ export function Category({ services, id, category }: { services: Services; id: s
 /**
  * A list's filters as chosen: a rarity's ID and an item family in lower case (its spelling
  * doesn't matter, SE-3), "" for any, matched with the store's own rule (matchesFilter); and
- * whether only what's equipped (or for allies, active) is shown.
+ * whether only what's equipped (or for allies, and items that aren't arcane, active) is shown.
  */
 interface Filter {
   rarity: string;
@@ -200,7 +201,7 @@ function Filters({
             checked={filter.equipped}
             onChange={(e) => onChange({ ...filter, equipped: e.target.checked })}
           />
-          {category === "allies" ? "Active only" : "Equipped only"}
+          {category === "allies" ? "Active only" : category === "items" ? "Equipped or active only" : "Equipped only"}
         </label>
       )}
       {rarities.length > 0 && (
@@ -259,8 +260,8 @@ function EntryList({
               <strong className="name">{name}</strong>
             </a>
             <span className="quantity">× {entry.quantity}</span>
-            {equipped && <span className="tag">{entry.category === "allies" ? "Active" : "Equipped"}</span>}
-            {/* An ally is made active in its own form, not equipped, so it has no targets. */}
+            {equipped && <span className="tag">{isActive(entry) ? "Active" : "Equipped"}</span>}
+            {/* An ally, or an item that isn't arcane, is made active in its own form, not equipped, so it has no targets. */}
             {equipTargets(entry).length > 0 && (
               <button
                 type="button"
@@ -315,7 +316,7 @@ interface Fields {
   gained: string;
 }
 
-function fieldsOf(entry: ItemEntry | undefined, ref: ReferenceData): Fields {
+function fieldsOf(category: ItemCategory, entry: ItemEntry | undefined, ref: ReferenceData): Fields {
   const e = (entry ?? {}) as Record<string, unknown>;
   const text = (key: string) => (typeof e[key] === "string" ? (e[key] as string) : "");
   const count = (key: string) => (typeof e[key] === "number" ? String(e[key]) : "");
@@ -333,7 +334,9 @@ function fieldsOf(entry: ItemEntry | undefined, ref: ReferenceData): Fields {
     arcane: e.arcane === true,
     allyType: text("allyType"),
     hearts: count("hearts"),
-    active: e.active === true,
+    // An ally is inactive unless set. An item that isn't arcane is active unless set, and an
+    // arcane one made not arcane starts active, whatever it may hold (IN-17).
+    active: category === "items" ? e.arcane === true || e.active !== false : e.active === true,
     tier: text("tier"),
     source: "",
     link: "",
@@ -342,10 +345,10 @@ function fieldsOf(entry: ItemEntry | undefined, ref: ReferenceData): Fields {
 }
 
 /**
- * The entry as the store takes it, adding or editing. Text goes as typed: the store
- * trims it, and empty text means none (or clears it when editing).
+ * The entry as the store takes it, adding or editing (`before` is the entry edited). Text goes
+ * as typed: the store trims it, and empty text means none (or clears it when editing).
  */
-function entryFrom(category: ItemCategory, f: Fields): Record<string, unknown> {
+function entryFrom(category: ItemCategory, f: Fields, before?: ItemEntry): Record<string, unknown> {
   // An empty number field means none: null clears it when editing (IN-8).
   const count = (value: string) => (value.trim() === "" ? null : Number(value));
   const base = {
@@ -367,8 +370,14 @@ function entryFrom(category: ItemCategory, f: Fields): Record<string, unknown> {
       };
     case "armor":
       return { ...base, rarity: f.rarity, slotKind: f.slotKind };
-    case "items":
-      return { ...base, rarity: f.rarity, arcane: f.arcane };
+    case "items": {
+      // IN-17: only an item that isn't arcane has an active setting. It's sent when the item is
+      // added, made not arcane (as the form opened), or the setting is changed, so an edit to
+      // other fields alone doesn't write it over another phone's change (NF-3).
+      const wasArcane = before?.category === "items" && before.arcane;
+      const changed = !before || wasArcane || f.active !== isActive(before);
+      return { ...base, rarity: f.rarity, arcane: f.arcane, ...(!f.arcane && changed ? { active: f.active } : {}) };
+    }
     case "allies":
       return { ...base, allyType: f.allyType, hearts: count(f.hearts), active: f.active };
     case "components":
@@ -550,7 +559,7 @@ function EntryForm({
   onCancel: () => void;
 }) {
   const { store, ref } = services;
-  const [f, setF] = useState(() => fieldsOf(entry, ref));
+  const [f, setF] = useState(() => fieldsOf(category, entry, ref));
   const suggestions = useSuggestions(services, SUGGESTED[category]);
   const save = useAction();
   const set =
@@ -566,7 +575,7 @@ function EntryForm({
       if (f.link.trim()) gain.link = f.link.trim();
       const date = pickedDate(f.gained);
       if (date) gain.date = date;
-      const fields = entryFrom(category, f);
+      const fields = entryFrom(category, f, entry);
       let message = "Saved.";
       if (entry) await store.updateEntry(entry.id, fields as EntryPatch, gain);
       else message = `${(await store.addEntry(character.id, fields as unknown as NewEntry, gain)).name} added.`;
@@ -632,10 +641,19 @@ function EntryForm({
         </label>
       )}
       {category === "items" && (
-        <label className="check">
-          <input type="checkbox" checked={f.arcane} onChange={(e) => set("arcane")(e.target.checked)} />
-          Arcane
-        </label>
+        <>
+          <label className="check">
+            <input type="checkbox" checked={f.arcane} onChange={(e) => set("arcane")(e.target.checked)} />
+            Arcane
+          </label>
+          {/* IN-17: an arcane item counts while it's equipped, so only a plain one is active or not. */}
+          {!f.arcane && (
+            <label className="check">
+              <input type="checkbox" checked={f.active} onChange={(e) => set("active")(e.target.checked)} />
+              Active
+            </label>
+          )}
+        </>
       )}
       {category === "allies" && (
         <>
@@ -735,6 +753,7 @@ function details(entry: ItemEntry, ref: ReferenceData): [string, string][] {
       break;
     case "items":
       rows.push(["Arcane", entry.arcane ? "Yes" : "No"]);
+      if (hasActiveSetting(entry)) rows.push(["Active", isActive(entry) ? "Yes" : "No"]);
       break;
     case "allies":
       rows.push(
@@ -841,11 +860,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
           <h2 id="grants-title">Grants</h2>
           <p className="hint">
             What it adds to the character, such as CM or an extra slot.{" "}
-            {entry.category === "allies"
-              ? "They count while it's active."
-              : equipTargets(entry).length > 0
-                ? "They count only while it's equipped."
-                : "An item that isn't arcane can't be equipped, so they don't count. Tick Arcane in Edit if it is."}
+            {hasActiveSetting(entry) ? "They count while it's active." : "They count only while it's equipped."}
           </p>
           <GrantsEditor
             services={services}
