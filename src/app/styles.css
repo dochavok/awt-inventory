@@ -8,17 +8,20 @@
   --surface: #ffffff;
   --text: #14231a;
   --muted: #4f5f54;
+  /* Also the phone's theme colour, in index.html and public/manifest.webmanifest. */
   --brand: #1f3d2b;
   --on-brand: #f3dc9a;
   --brand-edge: var(--brand);
   --accent: #8a6a00;
   --on-accent: #ffffff;
   --border: #cfd8cc;
-  --field-border: #7a8a7e;
+  /* Fields and secondary buttons: stronger than --border, which only divides. */
+  --control-edge: #7a8a7e;
   --danger: #a4161a;
   --on-danger: #ffffff;
   --ok: #2f6f3e;
   color-scheme: light dark;
+  accent-color: var(--brand-edge);
   font-family:
     system-ui,
     -apple-system,
@@ -37,14 +40,12 @@
     --surface: #182a1f;
     --text: #eef3ec;
     --muted: #b4c2b6;
-    --brand: #1f3d2b;
-    --on-brand: #f3dc9a;
     /* The green is too close to the dark page to show a button's shape: gold edges do. */
     --brand-edge: var(--accent);
     --accent: #d4af37;
     --on-accent: #0f1a13;
     --border: #2e4536;
-    --field-border: #6f8a77;
+    --control-edge: #6f8a77;
     --danger: #ff8a8a;
     --on-danger: #0f1a13;
     --ok: #8fdca8;
@@ -173,7 +174,7 @@ a.button {
 a.button.secondary {
   background: transparent;
   color: var(--text);
-  border-color: var(--field-border);
+  border-color: var(--control-edge);
 }
 
 /* A category's filters (SE-3): side by side when they fit, one under the other on a narrow phone. */
@@ -189,13 +190,14 @@ a.button.secondary {
   min-width: 0;
 }
 
+input,
 select,
 textarea {
   font: inherit;
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--field-border);
+  border: 1px solid var(--control-edge);
   border-radius: 0.5rem;
   background: var(--bg);
   color: var(--text);
@@ -284,17 +286,6 @@ label.check input {
   height: 1.4rem;
 }
 
-input {
-  font: inherit;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--field-border);
-  border-radius: 0.5rem;
-  background: var(--bg);
-  color: var(--text);
-}
-
 button {
   font: inherit;
   font-weight: 600;
@@ -310,7 +301,7 @@ button {
 button.secondary {
   background: transparent;
   color: var(--text);
-  border-color: var(--field-border);
+  border-color: var(--control-edge);
 }
 
 button.link-button {

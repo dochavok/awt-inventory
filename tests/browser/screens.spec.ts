@@ -643,37 +643,42 @@ browserRule(
   async ({ page, context }) => {
     const player = await signUp(page);
     const id = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
-    const heading = (name: string) => page.getByRole("heading", { name, exact: true });
-    const check = async (screen: string, scheme: string) => {
-      const audit = await auditContrast(page);
-      expect(audit.texts, `the texts checked on ${screen} in ${scheme} mode`).toBeGreaterThan(3);
-      expect(audit.edges, `the fields and buttons checked on ${screen} in ${scheme} mode`).toBeGreaterThan(0);
-      expect(audit.failures, `what falls short on ${screen} in ${scheme} mode`).toEqual([]);
+    /** Checks the screen as it stands in both colour schemes: switching needs no reload. */
+    const checkBoth = async (screen: string) => {
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        const where = `on ${screen} in ${scheme} mode`;
+        const audit = await auditContrast(page);
+        expect(audit.texts, `the texts checked ${where}`).toBeGreaterThan(3);
+        expect(audit.edges, `the fields and buttons checked ${where}`).toBeGreaterThan(0);
+        expect(audit.failures, `what falls short ${where}`).toEqual([]);
+      }
     };
 
-    for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto("/#/characters");
-      await expect(heading("Your characters"), "the characters screen").toBeVisible();
-      await check("the characters screen", scheme);
-      await page.goto("/#/characters/new");
-      await expect(heading("New character"), "the new character form").toBeVisible();
-      await check("the new character form", scheme);
-      await page.goto("/#/account");
-      await expect(heading("Your account"), "the account page").toBeVisible();
-      await page.getByLabel(/to confirm/).fill(player.displayName);
-      await expect(page.getByRole("button", { name: "Delete my account" }), "the delete button, ready").toBeEnabled();
-      await check("the account page", scheme);
-      await page.goto(`/#/characters/${id}`);
-      await expect(heading("Wren"), "Wren's page").toBeVisible();
-      await check("Wren's page", scheme);
-      await context.setOffline(true);
-      await expect(connection(page), `the connection bar offline in ${scheme} mode`).toContainText(/offline/i, {
-        timeout: 10_000,
-      });
-      await check("Wren's page offline", scheme);
-      await context.setOffline(false);
-      await expect(connection(page), "the connection bar back online").toBeHidden({ timeout: 20_000 });
+    const screens: [string, string, string, (() => Promise<void>)?][] = [
+      ["the characters screen", "/#/characters", "Your characters"],
+      ["the new character form", "/#/characters/new", "New character"],
+      [
+        "the account page, delete button ready",
+        "/#/account",
+        "Your account",
+        async () => {
+          await page.getByLabel(/to confirm/).fill(player.displayName);
+          await expect(page.getByRole("button", { name: "Delete my account" }), "the delete button").toBeEnabled();
+        },
+      ],
+      ["Wren's page", `/#/characters/${id}`, "Wren"],
+    ];
+    for (const [screen, address, title, prepare] of screens) {
+      await page.goto(address);
+      await expect(page.getByRole("heading", { level: 1, name: title, exact: true }), screen).toBeVisible();
+      await prepare?.();
+      await checkBoth(screen);
     }
+
+    // Last, on Wren's page: the offline bar.
+    await context.setOffline(true);
+    await expect(connection(page), "the connection bar offline").toContainText(/offline/i, { timeout: 10_000 });
+    await checkBoth("Wren's page offline");
   },
 );
