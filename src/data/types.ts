@@ -7,6 +7,7 @@ import type {
   ClassName,
   Entry,
   NewGrant,
+  HistoryEvent,
   HowGained,
   Id,
   ItemEntry,
@@ -111,8 +112,7 @@ export interface EntryListItem {
 
 // ---------------------------------------------------------------- history (section 7)
 
-export type HistoryEvent =
-  "acquired" | "used" | "restored" | "traded" | "given-away" | "level-changed" | "class-corrected" | "received";
+export type { HistoryEvent };
 
 /** The history's events (HI-2), as the app names them. */
 export const HISTORY_EVENT_NAMES: Record<HistoryEvent, string> = {

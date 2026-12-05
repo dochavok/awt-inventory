@@ -62,7 +62,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | HI-4 | Must | M2 | access/accounts.test.ts (2), access/privacy.test.ts (4), data/characters.test.ts (1), data/history.test.ts (2), data/inventory.test.ts (1) |
 | HI-5 | Should | M3 | browser/inventory.spec.ts (1), data/history.test.ts (1), data/privacy.test.ts (1) |
 | GR-1 | Must | M4 | app/totals-view.test.ts (2), browser/equipping.spec.ts (1), data/grants.test.ts (8), properties/totals.test.ts (1), refdata/refdata.test.ts (4), rules/equipping.test.ts (6), rules/totals.test.ts (22) |
-| GR-2 | Must | M4 | access/firestore-store.test.ts (1), access/privacy.test.ts (3), browser/equipping.spec.ts (7), data/grants.test.ts (16), data/import.test.ts (2), data/search-export.test.ts (1), rules/equipping.test.ts (1), rules/totals.test.ts (4) |
+| GR-2 | Must | M4 | access/firestore-store.test.ts (1), access/privacy.test.ts (3), browser/equipping.spec.ts (7), data/grants.test.ts (16), data/import.test.ts (3), data/search-export.test.ts (1), rules/equipping.test.ts (1), rules/totals.test.ts (4) |
 | GR-3 | Must | M4 | browser/equipping.spec.ts (4), browser/inventory.spec.ts (2), data/grants.test.ts (4), data/inventory.test.ts (1), rules/equipping.test.ts (1), rules/totals.test.ts (20) |
 | GR-4 | Must | M4 | app/totals-view.test.ts (2), browser/equipping.spec.ts (4), data/search-export.test.ts (3), properties/damage.test.ts (2), properties/totals.test.ts (2), rules/equipping.test.ts (1), rules/totals.test.ts (12) |
 | GR-5 | Must | M4 | access/firestore-store.test.ts (1), browser/equipping.spec.ts (5), data/grants.test.ts (14), data/privacy.test.ts (1), properties/damage.test.ts (1), properties/totals.test.ts (1), rules/equipping.test.ts (1), rules/totals.test.ts (4) |
@@ -91,12 +91,12 @@ Tests shows each file with the number of its tests that name the requirement.
 | EX-1 | Must | M3 | browser/search-export.spec.ts (5), data/privacy.test.ts (1), data/search-export.test.ts (13) |
 | EX-2 | Must | M3 | browser/search-export.spec.ts (2), data/search-export.test.ts (2) |
 | EX-3 | Must | M3 | browser/search-export.spec.ts (1), data/search-export.test.ts (2) |
-| EX-4 | Must | M3 | access/firestore-store.test.ts (2), browser/search-export.spec.ts (2), data/import.test.ts (1), data/inventory.test.ts (1), data/search-export.test.ts (5) |
+| EX-4 | Must | M3 | access/firestore-store.test.ts (2), browser/search-export.spec.ts (2), data/import.test.ts (2), data/inventory.test.ts (1), data/search-export.test.ts (5) |
 | EX-5 | Should | M3 | docs/docs.test.ts (2) |
 | SP-1 | Must | M3 | access/firestore-store.test.ts (4), access/offline.test.ts (11), access/privacy.test.ts (10), browser/inventory.spec.ts (2), data/limits.test.ts (1), data/reports.test.ts (9), ops/operations.test.ts (1), platform/platform.test.ts (1), server/reports.test.ts (9) |
 | SP-2 | Must | M3 | access/privacy.test.ts (1), ops/operations.test.ts (1), server/reports.test.ts (20) |
 | SP-3 | Must | M3 | server/reports.test.ts (4) |
-| IM-1 | Should | M5 | access/firestore-store.test.ts (2), browser/search-export.spec.ts (4), data/import.test.ts (39), docs/docs.test.ts (1) |
+| IM-1 | Should | M5 | access/firestore-store.test.ts (2), browser/search-export.spec.ts (4), data/import.test.ts (41), docs/docs.test.ts (1) |
 | TD-1 | Must | M7 | tests wait for the section 11 review (TF-1) |
 | TD-2 | Must | M7 | tests wait for the section 11 review (TF-1) |
 | TD-3 | Must | M7 | tests wait for the section 11 review (TF-1) |

@@ -31,6 +31,19 @@ export const PERMISSION_NAMES: Record<Permission, string> = {
   "dual-wielding": "Dual Wielding",
 };
 
+/** The history's events (HI-2); the data layer names them for the user. */
+export const HISTORY_EVENTS = [
+  "acquired",
+  "used",
+  "restored",
+  "traded",
+  "given-away",
+  "level-changed",
+  "class-corrected",
+  "received",
+] as const;
+export type HistoryEvent = (typeof HISTORY_EVENTS)[number];
+
 /** GR-6's effects. */
 export const EFFECTS = ["resistance", "immunity", "cr-bonus"] as const;
 export type Effect = (typeof EFFECTS)[number];

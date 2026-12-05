@@ -638,6 +638,11 @@ function planManualGrants(
       problem(`${at}, ${short(reason)}`, grantProblem);
       return;
     }
+    if (grants.length === 0) {
+      // As in the app (GR-2).
+      problem(`${at}, ${short(reason)}`, "a manual grant needs at least one grant.");
+      return;
+    }
     plan.manualGrants.push({ reason, grants });
     preview.manualGrants.push(reason);
   });

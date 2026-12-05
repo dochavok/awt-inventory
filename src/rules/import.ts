@@ -8,6 +8,7 @@ import {
   DIE,
   EFFECTS,
   GRANT_FIELDS,
+  HISTORY_EVENTS,
   HOW_GAINED_NAMES,
   PERMISSIONS,
   type ClassName,
@@ -84,10 +85,15 @@ export function importTemplate(ref: ReferenceData): string {
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 
-/** A JSON Schema describing the format a file to import can use. */
+/**
+ * A JSON Schema describing the format (EX-4), as a file to import can use it: everything the
+ * JSON export holds, so a backup fits it too.
+ */
 export function importSchema(ref: ReferenceData): Record<string, unknown> {
   const text = { type: "string", minLength: 1 };
   const count = (minimum: number) => ({ type: "integer", minimum });
+  const id = { type: "string", description: "Set by the export; not needed in a new file." };
+  const time = { type: "string", format: "date-time" };
   const slotKinds = live(ref.slotKinds).map((s) => s.id);
   const rarities = live(ref.rarities).map((r) => r.id);
   const grant = {
@@ -95,6 +101,7 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
     required: ["kind"],
     additionalProperties: false,
     properties: {
+      id,
       kind: { enum: Object.keys(GRANT_FIELDS) },
       amount: count(1),
       die: { type: "string", pattern: DIE.source },
@@ -109,6 +116,8 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
   };
   const grants = { type: "array", items: grant };
   const common = {
+    id,
+    characterId: id,
     category: { enum: [...CATEGORIES] },
     name: text,
     quantity: { type: "integer", minimum: 1, default: 1 },
@@ -140,6 +149,8 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
           anyOf: [{ required: ["name"] }, { required: ["skillId"] }],
           additionalProperties: false,
           properties: {
+            id,
+            characterId: id,
             category: { const: "skills" },
             name: { type: "string", description: "The skill's name, as the skill list gives it." },
             skillId: { type: "string" },
@@ -164,6 +175,36 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
       ],
     },
   };
+  const history = {
+    type: "array",
+    description: "A character's history, newest first: imported only with a character new to the account.",
+    items: {
+      type: "object",
+      required: ["event", "date", "enteredAt", "summary"],
+      additionalProperties: false,
+      properties: {
+        id,
+        characterId: id,
+        event: { enum: [...HISTORY_EVENTS] },
+        date: time,
+        enteredAt: time,
+        entryId: id,
+        entryName: { type: "string" },
+        category: { enum: [...CATEGORIES] },
+        snapshot: { type: "object", description: "The entry as it was when it left the inventory." },
+        quantity: count(0),
+        note: { type: "string" },
+        source: { type: "string" },
+        link: { type: "string", format: "uri" },
+        restores: id,
+        change: {
+          type: "object",
+          properties: { from: { type: ["integer", "string"] }, to: { type: ["integer", "string"] } },
+        },
+        summary: text,
+      },
+    },
+  };
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     title: "AWT Inventory import file",
@@ -172,6 +213,8 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
     additionalProperties: false,
     properties: {
       formatVersion: { const: FILE_FORMAT_VERSION },
+      exportedAt: { ...time, description: "Set by the export; not imported." },
+      profile: { type: "object", description: "Set by the export; not imported." },
       characters: {
         type: "array",
         items: {
@@ -184,6 +227,7 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
               required: ["name"],
               additionalProperties: false,
               properties: {
+                id,
                 name: text,
                 className: { enum: [...CLASS_NAMES], description: "Needed for a character new to the account." },
                 level: { ...count(1), description: "Needed for a character new to the account." },
@@ -192,15 +236,21 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
               },
             },
             entries,
+            equipped: {
+              type: "array",
+              description: "Set by the export; not imported: imported entries come in unequipped.",
+              items: { type: "object", properties: { entryId: id, slot: { type: "string" } } },
+            },
             manualGrants: {
               type: "array",
               items: {
                 type: "object",
                 required: ["reason"],
                 additionalProperties: false,
-                properties: { reason: text, grants },
+                properties: { id, reason: text, grants },
               },
             },
+            history,
           },
         },
       },
@@ -211,6 +261,7 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
           required: ["name"],
           additionalProperties: false,
           properties: {
+            id,
             name: text,
             description: { type: "string" },
             earned: { type: "string", format: "date" },
@@ -220,11 +271,13 @@ export function importSchema(ref: ReferenceData): Record<string, unknown> {
               properties: {
                 level: { enum: ["player", "character"] },
                 character: { type: "string", description: "The character's name, for a character's title." },
+                characterId: { type: "string", description: "Set by the export: the character's id in the file." },
               },
             },
           },
         },
       },
+      todo: { type: "array", description: "Set by the export; not imported." },
     },
   };
 }

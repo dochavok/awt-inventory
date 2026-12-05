@@ -19,7 +19,7 @@ Importing needs signal, as it stores everything at once. Choosing a file without
 - **Entries** match by category and name, ignoring capitals and accents. A matching entry takes the file's quantity and keeps everything else; the change is recorded in its history as acquired or used, noted "Import". An entry that isn't there yet is added, unequipped, and recorded as acquired, noted "Import". Two or more of your entries matching one in the file is a problem, as the app can't tell which is meant.
 - **Skills** are counted: a skill you have once and the file lists twice is added once more. The preview shows beside each skill the warnings adding it by hand would give (such as a missing prerequisite); they never stop the import. A retired skill is accepted and marked, naming what replaced it if anything did.
 - **Items** beyond a rarity's limit, or below its level, are saved inactive, in the file's order, and the preview says why.
-- **Manual grants** match by reason, ignoring capitals; a matching one isn't repeated and keeps its own grants.
+- **Manual grants** match by reason, ignoring capitals; a matching one isn't repeated and keeps its own grants. A new one needs at least one grant, as in the app.
 - **Titles** match by name, ignoring capitals; a matching one isn't repeated.
 - A new character's **history** from the file (as in a backup) is imported as it is. Otherwise the history only gains the "Import" records above.
 
@@ -58,7 +58,7 @@ A skill is listed once for each time it's taken. `rarity` and `slotKind` take th
 The **Import** section offers three files to save:
 
 - **The template**: a file with one made-up example character, to change into your own.
-- **The JSON Schema**: the format in a form programs and AI assistants read, listing every allowed value.
+- **The JSON Schema**: the format in a form programs and AI assistants read, listing every allowed value. It covers everything a JSON export holds, so a backup fits it too.
 - **The skill list**: the name of every skill a file can name, with its trees, the classes those trees are open to, and how many times it can be taken.
 
 ### The template
@@ -161,6 +161,15 @@ The **Import** section offers three files to save:
     "formatVersion": {
       "const": 1
     },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Set by the export; not imported."
+    },
+    "profile": {
+      "type": "object",
+      "description": "Set by the export; not imported."
+    },
     "characters": {
       "type": "array",
       "items": {
@@ -177,6 +186,10 @@ The **Import** section offers three files to save:
             ],
             "additionalProperties": false,
             "properties": {
+              "id": {
+                "type": "string",
+                "description": "Set by the export; not needed in a new file."
+              },
               "name": {
                 "type": "string",
                 "minLength": 1
@@ -214,6 +227,14 @@ The **Import** section offers three files to save:
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
+                    "characterId": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
                     "category": {
                       "const": "weapons"
                     },
@@ -244,6 +265,10 @@ The **Import** section offers three files to save:
                         ],
                         "additionalProperties": false,
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Set by the export; not needed in a new file."
+                          },
                           "kind": {
                             "enum": [
                               "cm",
@@ -355,6 +380,14 @@ The **Import** section offers three files to save:
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
+                    "characterId": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
                     "category": {
                       "const": "armor"
                     },
@@ -385,6 +418,10 @@ The **Import** section offers three files to save:
                         ],
                         "additionalProperties": false,
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Set by the export; not needed in a new file."
+                          },
                           "kind": {
                             "enum": [
                               "cm",
@@ -507,6 +544,14 @@ The **Import** section offers three files to save:
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
+                    "characterId": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
                     "category": {
                       "const": "skills"
                     },
@@ -547,6 +592,14 @@ The **Import** section offers three files to save:
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
+                    "characterId": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
                     "category": {
                       "const": "allies"
                     },
@@ -577,6 +630,10 @@ The **Import** section offers three files to save:
                         ],
                         "additionalProperties": false,
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Set by the export; not needed in a new file."
+                          },
                           "kind": {
                             "enum": [
                               "cm",
@@ -673,6 +730,14 @@ The **Import** section offers three files to save:
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
+                    "characterId": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
                     "category": {
                       "const": "consumables"
                     },
@@ -703,6 +768,10 @@ The **Import** section offers three files to save:
                         ],
                         "additionalProperties": false,
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Set by the export; not needed in a new file."
+                          },
                           "kind": {
                             "enum": [
                               "cm",
@@ -788,6 +857,14 @@ The **Import** section offers three files to save:
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
+                    "characterId": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
                     "category": {
                       "const": "items"
                     },
@@ -818,6 +895,10 @@ The **Import** section offers three files to save:
                         ],
                         "additionalProperties": false,
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Set by the export; not needed in a new file."
+                          },
                           "kind": {
                             "enum": [
                               "cm",
@@ -919,6 +1000,14 @@ The **Import** section offers three files to save:
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
+                    "characterId": {
+                      "type": "string",
+                      "description": "Set by the export; not needed in a new file."
+                    },
                     "category": {
                       "const": "components"
                     },
@@ -949,6 +1038,10 @@ The **Import** section offers three files to save:
                         ],
                         "additionalProperties": false,
                         "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Set by the export; not needed in a new file."
+                          },
                           "kind": {
                             "enum": [
                               "cm",
@@ -1032,6 +1125,22 @@ The **Import** section offers three files to save:
               ]
             }
           },
+          "equipped": {
+            "type": "array",
+            "description": "Set by the export; not imported: imported entries come in unequipped.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entryId": {
+                  "type": "string",
+                  "description": "Set by the export; not needed in a new file."
+                },
+                "slot": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "manualGrants": {
             "type": "array",
             "items": {
@@ -1041,6 +1150,10 @@ The **Import** section offers three files to save:
               ],
               "additionalProperties": false,
               "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Set by the export; not needed in a new file."
+                },
                 "reason": {
                   "type": "string",
                   "minLength": 1
@@ -1054,6 +1167,10 @@ The **Import** section offers three files to save:
                     ],
                     "additionalProperties": false,
                     "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Set by the export; not needed in a new file."
+                      },
                       "kind": {
                         "enum": [
                           "cm",
@@ -1131,6 +1248,111 @@ The **Import** section offers three files to save:
                 }
               }
             }
+          },
+          "history": {
+            "type": "array",
+            "description": "A character's history, newest first: imported only with a character new to the account.",
+            "items": {
+              "type": "object",
+              "required": [
+                "event",
+                "date",
+                "enteredAt",
+                "summary"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Set by the export; not needed in a new file."
+                },
+                "characterId": {
+                  "type": "string",
+                  "description": "Set by the export; not needed in a new file."
+                },
+                "event": {
+                  "enum": [
+                    "acquired",
+                    "used",
+                    "restored",
+                    "traded",
+                    "given-away",
+                    "level-changed",
+                    "class-corrected",
+                    "received"
+                  ]
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "enteredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "entryId": {
+                  "type": "string",
+                  "description": "Set by the export; not needed in a new file."
+                },
+                "entryName": {
+                  "type": "string"
+                },
+                "category": {
+                  "enum": [
+                    "weapons",
+                    "armor",
+                    "skills",
+                    "allies",
+                    "consumables",
+                    "items",
+                    "components"
+                  ]
+                },
+                "snapshot": {
+                  "type": "object",
+                  "description": "The entry as it was when it left the inventory."
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "note": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "restores": {
+                  "type": "string",
+                  "description": "Set by the export; not needed in a new file."
+                },
+                "change": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ]
+                    },
+                    "to": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ]
+                    }
+                  }
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         }
       }
@@ -1144,6 +1366,10 @@ The **Import** section offers three files to save:
         ],
         "additionalProperties": false,
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Set by the export; not needed in a new file."
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -1164,6 +1390,10 @@ The **Import** section offers three files to save:
               ],
               "additionalProperties": false,
               "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Set by the export; not needed in a new file."
+                },
                 "kind": {
                   "enum": [
                     "cm",
@@ -1251,11 +1481,19 @@ The **Import** section offers three files to save:
               "character": {
                 "type": "string",
                 "description": "The character's name, for a character's title."
+              },
+              "characterId": {
+                "type": "string",
+                "description": "Set by the export: the character's id in the file."
               }
             }
           }
         }
       }
+    },
+    "todo": {
+      "type": "array",
+      "description": "Set by the export; not imported."
     }
   }
 }

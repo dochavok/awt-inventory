@@ -684,6 +684,17 @@ rule(
   },
 );
 
+rule({ req: ["IM-1", "GR-2"], ...M5 }, "a new manual grant with no grants is a problem, as in the app", async () => {
+  const { bram } = await bramWithAldric();
+  const file = {
+    characters: [{ character: { name: "Aldric" }, manualGrants: [{ reason: "Empty favour", grants: [] }] }],
+  };
+  const { problems } = await bram.previewImport(json(file));
+  expect(problems, "problems in the file").toEqual([
+    expect.stringMatching(/^Aldric, Empty favour: .*at least one grant/),
+  ]);
+});
+
 rule({ req: ["IM-1", "TI-1"], ...M5 }, "a title matching one by name isn't repeated", async () => {
   const { bram } = await bramWithAldric();
   const file = { titles: [{ name: "friend of the forest", description: "From the file" }] };
@@ -910,8 +921,8 @@ rule(
             { category: "skills", name: "Shadow Step" },
           ],
           manualGrants: [
-            { reason: "Guild boon", grants: [] },
-            { reason: "guild boon", grants: [] },
+            { reason: "Guild boon", grants: [{ kind: "cm", amount: 1 }] },
+            { reason: "guild boon", grants: [{ kind: "cm", amount: 1 }] },
           ],
         },
         { character: { name: "Mott", className: "Mage", level: 2 } },
@@ -1066,6 +1077,49 @@ rule(
       ...ref.rarities.filter((r) => !r.retired).map((r) => r.id),
     ];
     for (const value of allowed) expect(text, `the schema listing "${value}"`).toContain(`"${value}"`);
+  },
+);
+
+/**
+ * Where a value doesn't fit a JSON Schema as importSchema builds it: a field the schema
+ * doesn't list, or a value outside its enum or const. An entry's schema is the one for its category.
+ */
+function outsideSchema(value: unknown, schema: Record<string, unknown>, path: string): string[] {
+  if (Array.isArray(value)) {
+    const items = schema.items as Record<string, unknown> | undefined;
+    return items ? value.flatMap((v, i) => outsideSchema(v, items, `${path}[${i}]`)) : [];
+  }
+  if (Array.isArray(schema.oneOf)) {
+    const category = (value as { category?: unknown }).category;
+    const branch = (schema.oneOf as { properties?: Record<string, { const?: unknown }> }[]).find(
+      (b) => b.properties?.category?.const === category,
+    );
+    return branch ? outsideSchema(value, branch, path) : [`${path}: no schema for category ${String(category)}`];
+  }
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return [`${path}: ${String(value)} not allowed`];
+  if ("const" in schema && schema.const !== value) return [`${path}: ${String(value)} not allowed`];
+  const properties = schema.properties as Record<string, Record<string, unknown>> | undefined;
+  if (typeof value !== "object" || value === null || properties === undefined) return [];
+  return Object.entries(value).flatMap(([key, v]) =>
+    properties[key] === undefined
+      ? [`${path}.${key}: not in the schema`]
+      : outsideSchema(v, properties[key], `${path}.${key}`),
+  );
+}
+
+rule(
+  { req: ["IM-1", "EX-4"], ...M5 },
+  "the JSON Schema covers everything a JSON export holds, so a backup fits it",
+  async () => {
+    const { w, bram, aldric } = await bramWithAldric({ full: true });
+    await seedCharacter(bram, "isolde", { full: true });
+    await bram.markUsed(aldric.entries.get("aldric-draught")!.id, { note: "raid" });
+    await bram.addManualGrant(aldric.character.id, "DM ruling, Faire 2026", [{ kind: "cm", amount: 5 }]);
+    await bram.addTitle({ name: "Keeper of Keys", scope: { level: "character", characterId: aldric.character.id } });
+    const backup = JSON.parse(json(await bram.exportJson())) as unknown;
+    expect(outsideSchema(backup, importSchema(w.ref), "file"), "what in Bram's backup the schema leaves out").toEqual(
+      [],
+    );
   },
 );
 
