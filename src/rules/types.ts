@@ -521,6 +521,7 @@ export const LOSS_REASONS = [
   "grant-removed",
   "level-lowered",
   "class-corrected",
+  "replaced",
 ] as const;
 export type LossReason = (typeof LOSS_REASONS)[number];
 
@@ -565,5 +566,13 @@ export interface SkillWarning {
 /** SK-6: a level where the chart gives a skill but none was recorded. */
 export interface MissingSkillLevel {
   level: number;
+  message: string;
+}
+
+/** SK-9: a skill the character holds that the list has replaced, e.g. "Hex and Curse were merged into Malediction". */
+export interface ReplacementNotice {
+  entryId: Id;
+  skillId: Id;
+  replacedBy: Id[];
   message: string;
 }

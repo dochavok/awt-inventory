@@ -523,6 +523,7 @@ const LOSS_VERBS: Record<LossReason, string> = {
   "grant-removed": "removed",
   "level-lowered": "changed",
   "class-corrected": "changed",
+  replaced: "replaced",
 };
 
 function cause(source: SourceRef, amount: number, reason: LossReason, scope: OverLimitAlert["scope"]): string {

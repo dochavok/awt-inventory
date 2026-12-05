@@ -98,6 +98,8 @@ export interface SkillView {
   levelGained: number;
   notes?: string;
   retired: boolean;
+  /** SK-9: what replaced the skill in the list, while the character holds it. */
+  replacement?: { replacedBy: Id[]; message: string };
 }
 
 export interface EntryListItem {

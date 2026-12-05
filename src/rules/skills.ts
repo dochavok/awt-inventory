@@ -1,7 +1,7 @@
 // Skills in the rules core (section 6): the picker's two lists (SK-1, SK-1a)
 // and the warnings when adding a skill (SK-3). Pure functions.
 
-import { NotFoundError } from "../errors";
+import { NotFoundError, NotImplementedError } from "../errors";
 import { matchWords, searchWords } from "./words";
 import type {
   Character,
@@ -11,6 +11,7 @@ import type {
   MissingSkillLevel,
   Prerequisite,
   ReferenceData,
+  ReplacementNotice,
   Skill,
   SkillOption,
   SkillPicker,
@@ -242,6 +243,11 @@ export function missingSkillLevels(
     .map((row) => row.level)
     .sort((a, b) => a - b)
     .map((n) => ({ level: n, message: `Level ${n}: no skill recorded` }));
+}
+
+/** SK-9: the character's skills that the list has replaced, by the old skill's name. */
+export function replacementNotices(_sheet: CharacterSheet, _ref: ReferenceData): ReplacementNotice[] {
+  throw NotImplementedError.stub("replacementNotices", "M5");
 }
 
 /** The warnings for adding `skillId` to the character (SK-3). Empty when nothing is wrong. */

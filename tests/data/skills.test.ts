@@ -4,6 +4,8 @@
 
 import { expect } from "vitest";
 import { NotFoundError, ValidationError } from "../../src/errors";
+import { replacementNotices } from "../../src/rules/skills";
+import type { HowGained, SkillEntry } from "../../src/rules/types";
 import { rule } from "../support/rule";
 import { seedCharacter, seedProfile, world } from "../support/world";
 
@@ -250,5 +252,237 @@ rule(
     const names = (await bram.skills(id)).map((s) => s.name);
     expect(names, "Isolde's skills after accepting").toContain("Radiance");
     expect(names, "Isolde's skills after accepting").not.toContain("Glimmer");
+  },
+);
+
+/**
+ * Isolde with the `held` skills added while they were still in the list, then the list
+ * changed: each skill in `replaced` retired with what replaces it (SK-9), and every held
+ * skill that was retired before retired again.
+ */
+async function isoldeAfterListChange(
+  replaced: Record<string, string[]>,
+  held: { skillId: string; howGained?: HowGained; levelGained?: number; notes?: string }[],
+  options: { full?: boolean } = {},
+) {
+  const w = world();
+  const bram = w.as("bram");
+  await seedProfile(bram, "bram");
+  const isolde = await seedCharacter(bram, "isolde", options);
+  const id = isolde.character.id;
+  const skill = (skillId: string) => w.ref.skills.find((s) => s.id === skillId)!;
+  const wasRetired = new Set(held.filter((h) => skill(h.skillId).retired).map((h) => h.skillId));
+  const entries = new Map<string, SkillEntry>();
+  for (const h of held) {
+    skill(h.skillId).retired = false;
+    const { entry } = await bram.addSkill(id, {
+      skillId: h.skillId,
+      howGained: h.howGained ?? "level-up",
+      levelGained: h.levelGained ?? 7,
+      ...(h.notes ? { notes: h.notes } : {}),
+    });
+    entries.set(h.skillId, entry);
+  }
+  for (const skillId of wasRetired) skill(skillId).retired = true;
+  for (const [skillId, replacedBy] of Object.entries(replaced)) {
+    skill(skillId).retired = true;
+    skill(skillId).replacedBy = replacedBy;
+  }
+  const entry = (skillId: string) => entries.get(skillId)!.id;
+  return { w, bram, id, isolde, entry };
+}
+
+rule(
+  { req: ["SK-9"], m: "M5" },
+  "a replaced skill's notice names the change: replaced by, merged into or split into",
+  async () => {
+    const { bram, id } = await isoldeAfterListChange(
+      { "night-eyes": ["veil"], "quick-fingers": ["veil", "moonlit-step"] },
+      // Glimmer and Flicker are merged into Radiance in the test list; Isolde has only
+      // Glimmer. Old Chant is retired with nothing replacing it.
+      [{ skillId: "glimmer" }, { skillId: "night-eyes" }, { skillId: "quick-fingers" }, { skillId: "old-chant" }],
+    );
+    expect(
+      (await bram.skillReplacements(id)).map((n) => [n.skillId, n.replacedBy, n.message]),
+      "Isolde's skills to review",
+    ).toEqual([
+      ["glimmer", ["radiance"], "Glimmer and Flicker were merged into Radiance"],
+      ["night-eyes", ["veil"], "Night Eyes was replaced by Veil"],
+      ["quick-fingers", ["veil", "moonlit-step"], "Quick Fingers was split into Veil and Moonlit Step"],
+    ]);
+  },
+);
+
+rule(
+  { req: ["SK-9"], m: "M5" },
+  "the notice shows with the replaced skill on the Skills screen and on the character's page, and only there",
+  async () => {
+    const { w, bram, id } = await isoldeAfterListChange({}, [{ skillId: "glimmer" }]);
+    const skills = await bram.skills(id);
+    expect(
+      skills.map((s) => [s.name, s.replacement?.message]),
+      "Isolde's skills, with their notices",
+    ).toEqual([
+      ["Glimmer", "Glimmer and Flicker were merged into Radiance"],
+      ["Spark", undefined],
+      ["Ward", undefined],
+    ]);
+    // The character's page works it out from the sheet it has read already (NF-5).
+    expect(
+      replacementNotices(await bram.sheet(id), w.ref).map((n) => [n.entryId, n.message]),
+      "the notices on Isolde's page",
+    ).toEqual([[skills[0]!.entryId, "Glimmer and Flicker were merged into Radiance"]]);
+  },
+);
+
+rule(
+  { req: ["SK-9", "HI-1", "HI-3", "IN-10"], m: "M5" },
+  "accepting keeps How gained, Level gained and notes; the old skill's history stays and the replacement is recorded as acquired",
+  async () => {
+    const { w, bram, id, entry } = await isoldeAfterListChange({}, [
+      { skillId: "glimmer", howGained: "quest", levelGained: 6, notes: "Made-up note from the tower quest" },
+    ]);
+    w.clock.set("2026-07-01T12:00:00.000Z");
+    const { added } = await bram.acceptReplacement(entry("glimmer"));
+    const radiance = (await bram.skills(id)).find((s) => s.skillId === "radiance");
+    expect(radiance, "Isolde's Radiance").toMatchObject({
+      entryId: added[0]!.id,
+      howGained: "quest",
+      levelGained: 6,
+      notes: "Made-up note from the tower quest",
+    });
+    expect(
+      (await bram.skills(id)).map((s) => s.name),
+      "Isolde's skills after accepting",
+    ).toEqual(["Radiance", "Spark", "Ward"]);
+    expect(await bram.skillReplacements(id), "Isolde's skills to review after accepting").toEqual([]);
+    const history = await bram.history(id);
+    expect(
+      history.filter((r) => r.entryName === "Glimmer").map((r) => r.event),
+      "Glimmer's history after accepting",
+    ).toEqual(["acquired"]);
+    expect(
+      history.filter((r) => r.entryName === "Radiance").map((r) => [r.event, r.entryId, r.quantity, r.date, r.note]),
+      "Radiance's history",
+    ).toEqual([["acquired", added[0]!.id, 1, "2026-07-01T12:00:00.000Z", "Replaces Glimmer (skill list change)"]]);
+  },
+);
+
+rule(
+  { req: ["SK-9", "SK-3"], m: "M5" },
+  "accepting adds no replacement the character already has as often as it can be taken",
+  async () => {
+    // Ward is a starting skill Isolde has (once at most); Thick Hide can be taken 3 times.
+    const { bram, id, entry } = await isoldeAfterListChange(
+      { "quick-fingers": ["veil", "ward"], "night-eyes": ["thick-hide"] },
+      [
+        { skillId: "glimmer" },
+        { skillId: "flicker" },
+        { skillId: "quick-fingers" },
+        { skillId: "night-eyes" },
+        { skillId: "thick-hide" },
+      ],
+    );
+    const accepted = async (skillId: string) =>
+      (await bram.acceptReplacement(entry(skillId))).added.map((e) => e.skillId);
+    expect(await accepted("glimmer"), "added for Glimmer").toEqual(["radiance"]);
+    expect(await accepted("flicker"), "added for Flicker, Radiance already held").toEqual([]);
+    expect(await accepted("quick-fingers"), "added for Quick Fingers, Ward already held").toEqual(["veil"]);
+    expect(await accepted("night-eyes"), "added for Night Eyes, Thick Hide held once").toEqual(["thick-hide"]);
+    const held = (await bram.skills(id)).map((s) => s.name);
+    expect(held, "Isolde's skills after accepting all four").toEqual([
+      "Radiance",
+      "Spark",
+      "Thick Hide",
+      "Thick Hide",
+      "Veil",
+      "Ward",
+    ]);
+    expect(
+      (await bram.history(id)).filter((r) => r.note?.startsWith("Replaces")).map((r) => [r.entryName, r.note]),
+      "the records of what accepting added",
+    ).toEqual(
+      expect.arrayContaining([
+        ["Radiance", "Replaces Glimmer (skill list change)"],
+        ["Veil", "Replaces Quick Fingers (skill list change)"],
+        ["Thick Hide", "Replaces Night Eyes (skill list change)"],
+      ]),
+    );
+    expect(
+      (await bram.history(id)).filter((r) => r.note?.startsWith("Replaces")).length,
+      "how many records accepting added",
+    ).toBe(3);
+  },
+);
+
+rule(
+  { req: ["SK-9", "IN-15"], m: "M5" },
+  "Undo within 10 seconds puts the old skill back and takes the replacement and its record away; later it's refused",
+  async () => {
+    const { w, bram, id, entry } = await isoldeAfterListChange({}, [{ skillId: "glimmer" }]);
+    const before = { skills: await bram.skills(id), history: await bram.history(id) };
+    const first = await bram.acceptReplacement(entry("glimmer"));
+    w.clock.advanceSeconds(9);
+    await first.undo();
+    expect(await bram.skills(id), "Isolde's skills after Undo").toEqual(before.skills);
+    expect(await bram.history(id), "Isolde's history after Undo").toEqual(before.history);
+
+    const second = await bram.acceptReplacement(entry("glimmer"));
+    w.clock.advanceSeconds(15);
+    await expect(second.undo(), "Undo after 15 seconds").rejects.toThrow(ValidationError);
+    expect(
+      (await bram.skills(id)).map((s) => s.name),
+      "Isolde's skills after a late Undo",
+    ).toEqual(["Radiance", "Spark", "Ward"]);
+  },
+);
+
+rule(
+  { req: ["SK-9", "PV-1"], m: "M5" },
+  "only a replaced skill can be accepted, naming what was refused, and only by its owner",
+  async () => {
+    const { w, bram, id, isolde, entry } = await isoldeAfterListChange({}, [{ skillId: "glimmer" }]);
+    const spark = (await bram.skills(id)).find((s) => s.skillId === "spark")!;
+    const notReplaced = bram.acceptReplacement(spark.entryId);
+    await expect(notReplaced, "accepting Spark").rejects.toThrow(ValidationError);
+    await expect(notReplaced, "accepting Spark").rejects.toThrow(/Spark/);
+    const orb = (await bram.sheet(id)).entries.find((e) => e.category === "items")!;
+    const notASkill = bram.acceptReplacement(orb.id);
+    await expect(notASkill, "accepting the Glass Orb").rejects.toThrow(ValidationError);
+    await expect(notASkill, "accepting the Glass Orb").rejects.toThrow(/Glass Orb/);
+    const cass = w.as("cass");
+    await seedProfile(cass, "cass");
+    await expect(cass.acceptReplacement(entry("glimmer")), "Cass accepting Isolde's Glimmer").rejects.toThrow(
+      NotFoundError,
+    );
+    expect(
+      (await bram.skills(isolde.character.id)).map((s) => s.name),
+      "Isolde's skills after the refusals",
+    ).toEqual(["Glimmer", "Spark", "Ward"]);
+  },
+);
+
+rule(
+  { req: ["SK-9", "EQ-8", "SK-7"], m: "M5" },
+  "an arcane slot lost by accepting a replacement raises an alert naming the skill replaced",
+  async () => {
+    // Deep Study gives an arcane slot, so Isolde has 6; Radiance gives none.
+    const { bram, id, entry } = await isoldeAfterListChange(
+      { "deep-study": ["radiance"] },
+      [{ skillId: "deep-study" }],
+      { full: true },
+    );
+    for (let n = 1; n <= 5; n++) {
+      const charm = await bram.addEntry(id, { category: "items", name: `Made-up Charm ${n}`, arcane: true });
+      await bram.equip(charm.id, "arcane");
+    }
+    expect(await bram.alerts(id), "Isolde's alerts before accepting").toEqual([]);
+    await bram.acceptReplacement(entry("deep-study"));
+    const [alert] = await bram.alerts(id);
+    expect([alert?.scope, alert?.lost?.reason], "Isolde's alert after accepting").toEqual([
+      { type: "arcane" },
+      "replaced",
+    ]);
+    expect(alert?.message, "the alert's message").toContain("came from Deep Study, which you replaced");
   },
 );
