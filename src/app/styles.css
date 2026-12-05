@@ -1,17 +1,23 @@
 /* Phone first (NF-1): one column from 360 pixels wide, no sideways scrolling.
-   Text follows the phone's text size, and colours keep their contrast in dark
-   mode (NF-9). */
+   Text follows the phone's text size, and colours meet WCAG AA contrast in
+   light and dark mode (NF-9): 4.5:1 for text, 3:1 for the edges of fields and
+   buttons. Forest green and gold. */
 
 :root {
-  --bg: #f6f3fb;
+  --bg: #f4f6f1;
   --surface: #ffffff;
-  --text: #1d1530;
-  --muted: #5a5170;
-  --brand: #2b1d4f;
-  --accent: #8a5a00;
-  --border: #d6cfe4;
+  --text: #14231a;
+  --muted: #4f5f54;
+  --brand: #1f3d2b;
+  --on-brand: #f3dc9a;
+  --brand-edge: var(--brand);
+  --accent: #8a6a00;
+  --on-accent: #ffffff;
+  --border: #cfd8cc;
+  --field-border: #7a8a7e;
   --danger: #a4161a;
-  --ok: #1b6b3a;
+  --on-danger: #ffffff;
+  --ok: #2f6f3e;
   color-scheme: light dark;
   font-family:
     system-ui,
@@ -27,15 +33,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15101f;
-    --surface: #211a30;
-    --text: #f1edf8;
-    --muted: #bdb3d1;
-    --brand: #2b1d4f;
-    --accent: #e8b948;
-    --border: #3d3352;
+    --bg: #0f1a13;
+    --surface: #182a1f;
+    --text: #eef3ec;
+    --muted: #b4c2b6;
+    --brand: #1f3d2b;
+    --on-brand: #f3dc9a;
+    /* The green is too close to the dark page to show a button's shape: gold edges do. */
+    --brand-edge: var(--accent);
+    --accent: #d4af37;
+    --on-accent: #0f1a13;
+    --border: #2e4536;
+    --field-border: #6f8a77;
     --danger: #ff8a8a;
-    --ok: #7fd6a0;
+    --on-danger: #0f1a13;
+    --ok: #8fdca8;
   }
 }
 
@@ -55,7 +67,7 @@ body {
 
 .app-header {
   background: var(--brand);
-  color: #f7e7c0;
+  color: var(--on-brand);
   padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.75rem;
   font-weight: 700;
   display: flex;
@@ -87,7 +99,7 @@ body {
 
 .connection.offline {
   background: var(--accent);
-  color: #15101f;
+  color: var(--on-accent);
 }
 
 /* NF-14: in the page's flow, not over it, so it never covers what's being tapped. */
@@ -152,16 +164,16 @@ a.button {
   padding: 0.6rem 1rem;
   border-radius: 0.5rem;
   background: var(--brand);
-  color: #f7e7c0;
+  color: var(--on-brand);
   text-decoration: none;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-edge);
   font-weight: 600;
 }
 
 a.button.secondary {
   background: transparent;
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--field-border);
 }
 
 /* A category's filters (SE-3): side by side when they fit, one under the other on a narrow phone. */
@@ -183,7 +195,7 @@ textarea {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 0.5rem;
   background: var(--bg);
   color: var(--text);
@@ -277,7 +289,7 @@ input {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 0.5rem;
   background: var(--bg);
   color: var(--text);
@@ -289,16 +301,16 @@ button {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-edge);
   background: var(--brand);
-  color: #f7e7c0;
+  color: var(--on-brand);
   cursor: pointer;
 }
 
 button.secondary {
   background: transparent;
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--field-border);
 }
 
 button.link-button {
@@ -313,7 +325,7 @@ button.link-button {
 button.danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
 }
 
 button:disabled {
