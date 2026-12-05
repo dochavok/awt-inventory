@@ -86,12 +86,19 @@ function entryArb(ref: ReferenceData, characterId: string, index: number): fc.Ar
           grants,
         }) as Entry,
     ),
-    fc
-      .tuple(fc.boolean(), rarity, grantsArb(ref, id))
-      .map(
-        ([arcane, r, grants]) =>
-          ({ ...base, category: "items", name: `Item ${index}`, arcane, ...(r ? { rarity: r } : {}), grants }) as Entry,
-      ),
+    // Only an arcane item gets a rarity here: a plain one is active (IN-17), so with a rarity it
+    // could start the character over a limit that adding it couldn't reach (EQ-10).
+    fc.tuple(fc.boolean(), rarity, grantsArb(ref, id)).map(
+      ([arcane, r, grants]) =>
+        ({
+          ...base,
+          category: "items",
+          name: `Item ${index}`,
+          arcane,
+          ...(arcane && r ? { rarity: r } : {}),
+          grants,
+        }) as Entry,
+    ),
     fc
       .tuple(fc.boolean(), grantsArb(ref, id))
       .map(([active, grants]) => ({ ...base, category: "allies", name: `Ally ${index}`, active, grants }) as Entry),
