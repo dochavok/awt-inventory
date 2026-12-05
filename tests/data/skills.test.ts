@@ -456,6 +456,20 @@ rule(
 );
 
 rule(
+  { req: ["SK-9", "IN-15", "CH-6"], m: "M5" },
+  "Undo of accepting is refused once the character has been deleted, and writes nothing back",
+  async () => {
+    const { w, bram, id, entry } = await isoldeAfterListChange({}, [{ skillId: "glimmer" }]);
+    const glimmer = entry("glimmer");
+    const { undo } = await bram.acceptReplacement(glimmer);
+    await bram.deleteCharacter(id, "Isolde");
+    w.clock.advanceSeconds(5);
+    await expect(undo(), "Undo after Isolde was deleted").rejects.toThrow(NotFoundError);
+    expect(w.db.entries.has(glimmer), "Glimmer's entry, written back after the delete").toBe(false);
+  },
+);
+
+rule(
   { req: ["SK-9", "PV-1"], m: "M5" },
   "only a replaced skill can be accepted, naming what was refused, and only by its owner",
   async () => {

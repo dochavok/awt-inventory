@@ -43,7 +43,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
   if (!screen.data) return <Loading error={screen.error} />;
   const { character, skills, missingLevels } = screen.data;
   const reload = () => void action.run(screen.refresh);
-  // This screen's address: where a removed skill's Undo is offered.
+  // This screen's address: where Undo is offered for a removed skill or an accepted replacement.
   const here = `characters/${character.id}/skills`;
   return (
     <>
@@ -59,7 +59,8 @@ export function Skills({ services, id }: { services: Services; id: string }) {
           {skills.map((s) => (
             <li key={s.entryId} className="card">
               <strong className="name">{s.name}</strong>
-              {s.retired && <span className="tag">No longer in the list</span>}
+              {/* A replaced skill says what replaced it instead (SK-9). */}
+              {s.retired && !s.replacement && <span className="tag">No longer in the list</span>}
               <p className="hint">
                 {s.tree} · {s.usage} · {SKILL_TIER_NAMES[s.tier]}
               </p>

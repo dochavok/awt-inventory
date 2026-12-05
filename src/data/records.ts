@@ -3,7 +3,7 @@
 // (backend.ts): the in-memory database in tests, Firestore in the app.
 //
 // A method a later milestone builds throws NotImplementedError naming the
-// milestone (`later` in store.ts).
+// milestone, through `later` in store.ts (none waits for one just now).
 
 import {
   AccessDeniedError,
@@ -1227,7 +1227,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       );
       // The swap no longer explains an alert once the old skill is back.
       const undo = undoable(oldName, `accepting the replacement of ${oldName}`, causes, async () => {
-        checkCount(await storedEntriesOf(characterId), 1 - added.length);
+        // As deleting's Undo: refused if the character has gone meanwhile (CH-6), and NF-6.
+        checkCount((await sheetFor(characterId)).entries, 1 - added.length);
         await write([
           { op: "set-entry", value: old },
           ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id })),

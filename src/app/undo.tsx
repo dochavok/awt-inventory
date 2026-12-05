@@ -1,6 +1,7 @@
-// IN-15: after a delete, Undo is offered for about 10 seconds. An entry is
-// deleted on its own page and the offer shows on the list it was in, so the
-// offer is kept here, with that list's address, for the bar on that list.
+// IN-15: after a delete, Undo is offered for about 10 seconds; so it is after
+// accepting a skill's replacement (SK-9). An entry is deleted on its own page
+// and the offer shows on the list it was in, so the offer is kept here, with
+// that list's address, for the bar on that list.
 
 import { useEffect, useState } from "react";
 import { UNDO_SECONDS } from "../data/records";
@@ -12,7 +13,7 @@ const UNDO_MS = UNDO_SECONDS * 1000;
 interface Offer {
   message: string;
   undo: () => Promise<void>;
-  /** The address of the list the deleted record was in, where the offer shows. */
+  /** The address of the list the change was made from (for a delete, the list the record was in), where the offer shows. */
   at: string;
   /** When the offer ends (Date.now() time). */
   until: number;
@@ -21,7 +22,7 @@ interface Offer {
 let pending: Offer | undefined;
 const listeners = new Set<(offer: Offer) => void>();
 
-/** Offers Undo for a delete just made, on the list at the address `at`. */
+/** Offers Undo for a change just made (a delete, or accepting a replacement), on the list at the address `at`. */
 export function offerUndo(message: string, undo: () => Promise<void>, at: string): void {
   pending = { message, undo, at, until: Date.now() + UNDO_MS };
   for (const listener of listeners) listener(pending);
