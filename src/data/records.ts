@@ -3,7 +3,7 @@
 // (backend.ts): the in-memory database in tests, Firestore in the app.
 //
 // A method a later milestone builds throws NotImplementedError naming the
-// milestone, through `later` in store.ts (none waits for one just now).
+// milestone, through `later` in store.ts.
 
 import {
   AccessDeniedError,
@@ -67,7 +67,7 @@ import type {
 import type { Backend, Change, NotMine, StoredCharacter, StoredEntry, StoredRecord } from "./backend";
 import { matchesFilter, searchEntries } from "./search";
 import { buildSheet, byName, renderPdf } from "./sheet";
-import { requireUid, type InventoryStore, type StoreContext } from "./store";
+import { later, requireUid, type InventoryStore, type StoreContext } from "./store";
 import type {
   EntryListItem,
   EntrySnapshot,
@@ -1440,6 +1440,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       };
       return file;
     },
+
+    previewImport: later("Import", "M5"),
+    importFile: later("Import", "M5"),
 
     // ---------------------------------------------------------------- reports (SP)
     async sendReport(input) {

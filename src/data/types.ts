@@ -245,6 +245,34 @@ export interface ExportFile {
   todo: unknown[];
 }
 
+/**
+ * What importing a file would do (IM-1). While there are `problems`, nothing can be imported
+ * and the rest is empty.
+ */
+export interface ImportPreview {
+  /** Every problem in the file, each naming its character and entry, e.g. "Wren, Short Sword: hands must be 1 or 2". */
+  problems: string[];
+  /** Character by character, in the file's order. */
+  characters: ImportCharacterPreview[];
+  /** Titles new to the account, each with the character it belongs to, if not player-level. */
+  titles: { name: string; character?: string }[];
+}
+
+export interface ImportCharacterPreview {
+  name: string;
+  /** New to the account, or merged into the user's character of that name. */
+  isNew: boolean;
+  /**
+   * Entries added, by name (a skill by its name in the skill list), each with what the app says
+   * about it: a skill's warnings (SK-3), a retired skill, an item saved inactive (EQ-10, EQ-11).
+   */
+  added: { category: Category; name: string; quantity: number; notes: string[] }[];
+  /** Quantity changes, e.g. "Healing Potion 3 → 4". */
+  changes: string[];
+  /** Manual grants added, by reason. */
+  manualGrants: string[];
+}
+
 // ---------------------------------------------------------------- reports (SP-1 to SP-3)
 
 export type ReportKind = "missing-skill" | "bug" | "idea" | "account-problem";

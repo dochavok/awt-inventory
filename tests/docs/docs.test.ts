@@ -55,6 +55,26 @@ rule({ req: ["DOC-2"], m: "M5" }, "from M5 the guide has a Permissions and rarit
   expect(titles(), "the guide's page titles").toContain("Permissions and rarity");
 });
 
+rule(
+  { req: ["DOC-2", "IM-1"], m: "M5" },
+  "the Importing page describes every field, and offers the template, the JSON Schema, the skill list and a sample prompt",
+  () => {
+    const text = page("Importing")?.text ?? "";
+    expect(text, "the Importing page").not.toBe("");
+    const fields = [
+      ...["formatVersion", "characters", "character", "entries", "manualGrants", "history", "titles", "scope"],
+      ...["name", "className", "level", "notes", "retired", "category", "quantity", "description", "itemFamily"],
+      ...["rarity", "hands", "range", "weaponGroup", "slotKind", "arcane", "active", "allyType", "hearts", "tier"],
+      ...["skillId", "howGained", "levelGained", "grants", "reason"],
+    ];
+    for (const field of fields) expect(text, `the Importing page describing \`${field}\``).toContain(`\`${field}\``);
+    for (const example of ["import-template", "import-schema", "import-skills"]) {
+      expect(text, `the Importing page's generated ${example}`).toContain(`<!-- generated: ${example} -->`);
+    }
+    expect(text, "the Importing page's sample prompt").toMatch(/prompt/i);
+  },
+);
+
 rule({ req: ["DOC-2"], m: "M3" }, "the glossary page explains every term in the requirements' glossary", () => {
   const requirements = readFileSync(new URL("inventory-requirements.md", ROOT), "utf8");
   const section = requirements.split("## 2. Glossary")[1]!.split("\n## ")[0]!;

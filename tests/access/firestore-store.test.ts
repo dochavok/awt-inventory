@@ -598,3 +598,57 @@ rule(
     await db.waitForPendingWrites();
   },
 );
+
+rule(
+  { req: ["IM-1", "EX-4"], m: "M5" },
+  "through Firestore, a backup imported into another account brings its entries, grants, titles and history",
+  async () => {
+    const bram = await signedUp("bram");
+    const aldric = await seedCharacter(bram.store, "aldric", { full: true });
+    await bram.store.addManualGrant(aldric.character.id, "DM ruling, Faire 2026", [{ kind: "cm", amount: 5 }]);
+    const backup = await bram.store.exportJson();
+    const bramsHistory = await bram.store.history(aldric.character.id);
+
+    const cass = await signedUp("cass");
+    expect((await cass.store.previewImport(JSON.stringify(backup))).problems, "problems in Bram's backup").toEqual([]);
+    await cass.store.importFile(JSON.stringify(backup));
+    await synced(cass);
+    const [copy] = await cass.store.listCharacters("main");
+    expect(copy?.name, "Cass's imported character").toBe("Aldric");
+    const path = `users/${uid("cass")}/characters/${copy!.id}`;
+    expect(await storedCount(`${path}/entries`), "Cass's Aldric's stored entries").toBe(18);
+    expect(await storedCount(`${path}/history`), "Cass's Aldric's stored history").toBe(bramsHistory.length);
+    const sheet = await cass.store.sheet(copy!.id);
+    expect(
+      sheet.manualGrants.map((m) => m.reason),
+      "Cass's Aldric's manual grants",
+    ).toEqual(["DM ruling, Faire 2026"]);
+    expect(
+      (await cass.store.listTitles()).map((t) => t.name),
+      "Cass's titles",
+    ).toEqual(["Friend of the Forest"]);
+    expect(sheet.equipped, "Cass's Aldric's equipped entries").toEqual([]);
+  },
+);
+
+rule(
+  { req: ["IM-1", "NF-6"], m: "M5" },
+  "through Firestore, an import of more writes than one batch holds is stored in full",
+  async () => {
+    const bram = await signedUp("bram");
+    const entries = Array.from({ length: 300 }, (_, i) => ({
+      category: "consumables",
+      name: `Made-up Tonic ${String(i + 1).padStart(3, "0")}`,
+      quantity: 2,
+    }));
+    const file = JSON.stringify({
+      characters: [{ character: { name: "Wren", className: "Rogue", level: 3 }, entries }],
+    });
+    await bram.store.importFile(file);
+    await synced(bram);
+    const [wren] = await bram.store.listCharacters("main");
+    const path = `users/${uid("bram")}/characters/${wren!.id}`;
+    expect(await storedCount(`${path}/entries`), "Wren's stored entries").toBe(300);
+    expect(await storedCount(`${path}/history`), "Wren's stored history").toBe(300);
+  },
+);
