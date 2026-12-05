@@ -896,6 +896,32 @@ rule(
 );
 
 rule(
+  { req: ["EQ-10", "IN-17", "GR-3"], m: "M5" },
+  "an item's own Legendary allowance doesn't let it in: made active by an edit or the switch, it's refused the same way",
+  async () => {
+    const { bram, characterId } = await bramWithAldric({ full: true });
+    const idol = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Sun Idol",
+      rarity: "legendary",
+      arcane: false,
+      active: false,
+      grants: [{ kind: "allowance", rarity: "legendary", amount: 1 }],
+    });
+    const refusal = "Sun Idol can't be made active: Legendary allows 1 equipped or active at once, and Duskfang is.";
+    await expect(bram.updateEntry(idol.id, { active: true }), "ticking Active on the Sun Idol").rejects.toMatchObject({
+      field: "active",
+      message: refusal,
+    });
+    await expect(bram.setActive(idol.id, true), "making the Sun Idol active").rejects.toMatchObject({
+      field: "active",
+      message: refusal,
+    });
+    expect(await bram.entry(idol.id), "the Sun Idol after both refusals").toMatchObject({ active: false });
+  },
+);
+
+rule(
   { req: ["EQ-10", "IN-17"], m: "M5" },
   "an edit that would make an item count beyond the limit saves it inactive, saying why: a rarity changed to Legendary, or an arcane one made plain",
   async () => {

@@ -739,10 +739,12 @@ browserRule(
       await expect(rowFor(page, idol), `${idol} in the list`).toContainText("Active");
     }
     await addEntry(page, "Moon Idol", withRarity);
-    const names = held.length === 1 ? held[0]! : `${held.slice(0, -1).join(", ")} and ${held.at(-1)}`;
-    await expect(page.getByRole("status").filter({ hasText: "Moon Idol" }), "the notice adding Moon Idol").toHaveText(
-      `Moon Idol added, but inactive. ${rarity} allows ${limit} equipped or active at once, and ${names} ${held.length === 1 ? "is" : "are"}.`,
+    const notice = page.getByRole("status").filter({ hasText: "Moon Idol" });
+    await expect(notice, "the notice adding Moon Idol").toContainText(
+      `Moon Idol added, but inactive. ${rarity} allows ${limit} equipped or active at once, and `,
     );
+    // What holds the limit is named, in whatever order the database gives them.
+    for (const idol of held) await expect(notice, `the notice naming ${idol}`).toContainText(idol);
     await expect(rowFor(page, "Moon Idol"), "Moon Idol in the list").not.toContainText("Active");
 
     await openEntry(page, "Moon Idol");

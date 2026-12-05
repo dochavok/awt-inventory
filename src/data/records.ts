@@ -321,15 +321,20 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
   /**
    * Why an item can't count toward its rarity on its character (EQ-10, EQ-11, IN-17): the block's
-   * message, or undefined if it can. The item is checked as given (added, edited or stored), in
-   * `sheet` if the caller has read it, otherwise in one read only when the rarity has a limit or
-   * a minimum level (NF-5).
+   * message, or undefined if it can. The item is checked as given (added, edited or stored), but
+   * inactive, so its own grants don't count yet, as an entry's don't when it's equipped (EQ-10).
+   * In `from.sheet` if the caller has read it, otherwise read only when the rarity has a limit
+   * or a minimum level, and only what the caller hasn't (`from.known`, NF-5).
    */
-  async function rarityRefusal(item: Entry & { characterId: Id }, sheet?: CharacterSheet): Promise<string | undefined> {
+  async function rarityRefusal(
+    item: Entry & { characterId: Id },
+    from: { sheet?: CharacterSheet; known?: Known } = {},
+  ): Promise<string | undefined> {
     const rarity = "rarity" in item ? ref.rarities.find((r) => r.id === item.rarity) : undefined;
     if (rarity?.limit === undefined && rarity?.minLevel === undefined) return undefined;
-    const read = sheet ?? (await sheetFor(item.characterId));
-    const withIt = { ...read, entries: [...read.entries.filter((e) => e.id !== item.id), item] };
+    const read = from.sheet ?? (await sheetFor(item.characterId, from.known));
+    const inactive = { ...item, active: false } as Entry;
+    const withIt = { ...read, entries: [...read.entries.filter((e) => e.id !== item.id), inactive] };
     return rarityBlock(withIt, ref, item.id)?.block?.message;
   }
 
@@ -796,19 +801,21 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
 
     // ---------------------------------------------------------------- entries (IN)
     async addEntry(characterId, input, options = {}) {
-      await ownCharacter(characterId);
+      const character = await storedCharacter(characterId);
       const fields = check.itemEntry(input as unknown as Record<string, unknown>, ref);
       const given = (input as { grants?: unknown }).grants;
       if (Array.isArray(given) && given.length > 0) check.grantsAllowed(fields.category);
       const grants = newGrants(given);
-      checkCount(await entriesOf(characterId));
+      const stored = await storedEntriesOf(characterId);
+      checkCount(stored.map(plainEntry));
       const gain = gainOptions(options);
       const entry = { ...fields, id: backend.newId("entry", characterId), characterId } as ItemEntry;
       if (grants.length > 0) entry.grants = grants;
       // EQ-10, EQ-11: an item that would count beyond its rarity's rules is added inactive, saying why.
       let inactiveBecause: string | undefined;
       if (entry.category === "items" && isActive(entry)) {
-        inactiveBecause = await rarityRefusal(entry);
+        const known = { characters: [character], entries: new Map([[characterId, stored]]) };
+        inactiveBecause = await rarityRefusal(entry, { known });
         if (inactiveBecause !== undefined) entry.active = false;
       }
       await write([{ op: "set-entry", value: entry }, acquired(entry, entry.quantity, gain).change]);
@@ -1047,7 +1054,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
           }
           if (back.category === "items" && isActive(back)) {
             const item = { ...plainEntry(back), characterId: entry.characterId };
-            if ((await rarityRefusal(item, sheet)) !== undefined) back.active = false;
+            if ((await rarityRefusal(item, { sheet })) !== undefined) back.active = false;
           }
           await write([
             { op: "set-entry", value: back },
