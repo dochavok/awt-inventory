@@ -3,8 +3,9 @@
 // privacy note opens from the account page (PV-4), working offline across a
 // reload and the offline bar (NF-3), how fast a character's page opens on
 // slow signal and that the app opens, and email sign-in works, while Google's
-// sign-in service doesn't answer (NF-4), and that every select is named by its label alone for
-// the screen reader (NF-9). Each test signs up its own made-up player.
+// sign-in service doesn't answer (NF-4), that every select is named by its label alone for
+// the screen reader, and that colours meet WCAG AA contrast in light and dark mode (NF-9).
+// Each test signs up its own made-up player.
 
 import { existsSync, readFileSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -555,5 +556,124 @@ browserRule(
     const add = page.getByRole("form").filter({ has: page.getByLabel("Level gained") });
     await expectSelectsNamed(add, "the form to add a skill", ["How gained"]);
     await expectHinted(add, "spinbutton", "Level gained", /^From 1 to \d+\.$/);
+  },
+);
+
+interface ContrastAudit {
+  texts: number;
+  edges: number;
+  failures: string[];
+}
+
+/**
+ * NF-9 (WCAG 2.2 AA): every piece of text on the screen against its background
+ * (4.5:1), and the edge of every field and button that draws a box against what's
+ * around it (3:1). Disabled controls are exempt. Counts what it checked, so a
+ * screen that checked nothing can't pass.
+ */
+async function auditContrast(page: Page): Promise<ContrastAudit> {
+  return page.evaluate(() => {
+    type Rgba = [number, number, number, number];
+    const parse = (css: string): Rgba => {
+      const [r, g, b, a = 1] = (/^rgba?\(([^)]+)\)$/.exec(css)?.[1] ?? "").split(/[\s,/]+/).map(Number);
+      if (r === undefined || g === undefined || b === undefined || [r, g, b, a].some(Number.isNaN)) {
+        throw new Error(`a colour the audit can't read: ${css}`);
+      }
+      return [r, g, b, a];
+    };
+    const over = ([r, g, b, a]: Rgba, [ur, ug, ub]: Rgba): Rgba => [
+      r * a + ur * (1 - a),
+      g * a + ug * (1 - a),
+      b * a + ub * (1 - a),
+      1,
+    ];
+    const channel = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const lum = ([r, g, b]: Rgba) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    const ratio = (x: Rgba, y: Rgba) => (Math.max(lum(x), lum(y)) + 0.05) / (Math.min(lum(x), lum(y)) + 0.05);
+    /** The colour behind an element: its own and its ancestors' backgrounds, layered. */
+    const behind = (el: Element | null): Rgba => {
+      const layers: Rgba[] = [];
+      for (let e = el; e; e = e.parentElement) {
+        const c = parse(getComputedStyle(e).backgroundColor);
+        if (c[3] > 0) layers.push(c);
+        if (c[3] === 1) break;
+      }
+      return layers.reduceRight<Rgba>((under, top) => over(top, under), [255, 255, 255, 1]);
+    };
+    const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+    const disabled = (el: Element) => el.closest(":disabled") !== null;
+    const what = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
+
+    const failures: string[] = [];
+    let texts = 0;
+    for (const el of document.body.querySelectorAll("*")) {
+      const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== "");
+      if (!ownText || !shown(el) || disabled(el)) continue;
+      texts++;
+      const bg = behind(el);
+      const r = ratio(over(parse(getComputedStyle(el).color), bg), bg);
+      if (r < 4.5) failures.push(`text ${what(el)}: ${r.toFixed(2)}:1`);
+    }
+
+    let edges = 0;
+    const controls =
+      "input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, button, a.button";
+    for (const el of document.body.querySelectorAll(controls)) {
+      if (!shown(el) || disabled(el)) continue;
+      const style = getComputedStyle(el);
+      const around = behind(el.parentElement);
+      const fill = parse(style.backgroundColor);
+      const border = parse(style.borderTopColor);
+      const bordered = style.borderTopStyle !== "none" && parseFloat(style.borderTopWidth) > 0 && border[3] > 0;
+      if (!bordered && fill[3] === 0) continue; // text alone, like a link: its text was checked above
+      edges++;
+      const r = Math.max(
+        bordered ? ratio(over(border, around), around) : 0,
+        fill[3] > 0 ? ratio(over(fill, around), around) : 0,
+      );
+      if (r < 3) failures.push(`edge of ${what(el)}: ${r.toFixed(2)}:1`);
+    }
+    return { texts, edges, failures };
+  });
+}
+
+browserRule(
+  { req: ["NF-9"], m: "M4" },
+  "text, fields and buttons meet WCAG AA contrast on the main screens, in light and dark mode",
+  async ({ page, context }) => {
+    const player = await signUp(page);
+    const id = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+    const check = async (screen: string, scheme: string) => {
+      const audit = await auditContrast(page);
+      expect(audit.texts, `the texts checked on ${screen} in ${scheme} mode`).toBeGreaterThan(3);
+      expect(audit.edges, `the fields and buttons checked on ${screen} in ${scheme} mode`).toBeGreaterThan(0);
+      expect(audit.failures, `what falls short on ${screen} in ${scheme} mode`).toEqual([]);
+    };
+
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/#/characters");
+      await expect(heading("Your characters"), "the characters screen").toBeVisible();
+      await check("the characters screen", scheme);
+      await page.goto("/#/characters/new");
+      await expect(heading("New character"), "the new character form").toBeVisible();
+      await check("the new character form", scheme);
+      await page.goto("/#/account");
+      await expect(heading("Your account"), "the account page").toBeVisible();
+      await page.getByLabel(/to confirm/).fill(player.displayName);
+      await expect(page.getByRole("button", { name: "Delete my account" }), "the delete button, ready").toBeEnabled();
+      await check("the account page", scheme);
+      await page.goto(`/#/characters/${id}`);
+      await expect(heading("Wren"), "Wren's page").toBeVisible();
+      await check("Wren's page", scheme);
+      await context.setOffline(true);
+      await expect(connection(page), `the connection bar offline in ${scheme} mode`).toContainText(/offline/i, {
+        timeout: 10_000,
+      });
+      await check("Wren's page offline", scheme);
+      await context.setOffline(false);
+      await expect(connection(page), "the connection bar back online").toBeHidden({ timeout: 20_000 });
+    }
   },
 );

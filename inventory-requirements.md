@@ -499,7 +499,7 @@ These describe *how well* the app must work, not what it does. **M2+** means the
 
 **NF-8 · Must · M2+: Times** are stored in UTC and shown in the user's local time.
 
-**NF-9 · Should · M2+: Accessibility.** Text follows the phone's text size setting, colours have enough contrast (including in dark mode), and screens work with the phone's screen reader for the main tasks.
+**NF-9 · Should · M2+: Accessibility.** Text follows the phone's text size setting, colours meet WCAG 2.2 level AA contrast in both light and dark mode (at least 4.5:1 for all text against its background, and 3:1 for the edge of each field and button that draws a box, against what's around it; disabled controls are exempt), and screens work with the phone's screen reader for the main tasks.
 
 **NF-10 · Must · M3: Backups.** The database is backed up every night to separate storage, encrypted, and kept for 30 days. A restore is tested once before the first release, following a written runbook.
 
