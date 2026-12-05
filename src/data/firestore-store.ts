@@ -804,7 +804,7 @@ export function createFirestoreStore(
     await flush();
   }
 
-  return Object.assign(createRecordsStore(backend, context, "FirestoreStore"), { resendWaitingReports });
+  return Object.assign(createRecordsStore(backend, context), { resendWaitingReports });
 }
 
 /**

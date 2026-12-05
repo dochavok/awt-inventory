@@ -66,6 +66,26 @@ artifacts: the file is the source, and keeping the artifacts in step with
 it is a separate task. The game's owner agreed (Q10) to the card text and the level chart's
 numbers being kept in this public repository; they remain the owner's (RD-8).
 
+A skill changes in one of two ways (SK-9):
+
+- **A minor change** (a clarification or adjustment, a new name or tree):
+  edit the skill in place, keeping its `id`. Every character shows the change
+  straight away.
+- **A major change** (what the skill does changes): add the new card with a
+  new `id`, and mark the old skill `retired: true` with `replacedBy:` the new
+  ID. Skills merged into one each name that one ID; a skill split into several
+  names each of them, as `replacedBy: [bane, jinx]`. Keep the old skill's
+  entry and its grants in `skill-grants.yaml`: characters keep the old skill,
+  with its text and grants, until their player accepts the replacement on the
+  Skills screen. Never change or reuse an old `id`. CI refuses a `replacedBy`
+  on a skill that isn't retired, or naming the skill itself, a retired skill,
+  or one skill twice (RD-4): when a replacement is itself replaced later,
+  point the older links to the newest card. If a replacement is retired with
+  nothing replacing it (or its trees are), take it out of the older skills'
+  `replacedBy`, and remove the field only when nothing is left: characters
+  still holding such a skill then lose the notice, and it shows "No longer in
+  the list".
+
 Card text is shown in the app while `SHOW_SKILL_TEXT` is `true` in
 `src/app/settings.ts`. To turn it off (for example, if the owner withdraws
 agreement), set it to `false` and deploy: skills are then shown without their

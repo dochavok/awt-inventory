@@ -1,8 +1,9 @@
-// Skills in the rules core (section 6): the picker's two lists (SK-1, SK-1a)
-// and the warnings when adding a skill (SK-3). Pure functions.
+// Skills in the rules core (section 6): the picker's two lists (SK-1, SK-1a),
+// the warnings when adding a skill (SK-3), the record check (SK-6), and skills
+// the list has replaced (SK-9). Pure functions.
 
 import { NotFoundError } from "../errors";
-import { matchWords, searchWords } from "./words";
+import { listNames, matchWords, searchWords } from "./words";
 import type {
   Character,
   CharacterSheet,
@@ -11,6 +12,8 @@ import type {
   MissingSkillLevel,
   Prerequisite,
   ReferenceData,
+  Replacement,
+  ReplacementNotice,
   Skill,
   SkillOption,
   SkillPicker,
@@ -103,7 +106,7 @@ function ranked(c: Context, skill: Skill): { placement: SkillPlacement; tree: Sk
 }
 
 /** RD-3: a skill that's retired, or whose trees all are, isn't newly offered or added. */
-function retiredSkill(skill: Skill, tree: (id: Id) => SkillTree | undefined): boolean {
+export function retiredSkill(skill: Skill, tree: (id: Id) => Pick<SkillTree, "retired"> | undefined): boolean {
   return skill.retired === true || placements(skill).every((p) => tree(p.tree)?.retired);
 }
 
@@ -242,6 +245,76 @@ export function missingSkillLevels(
     .map((row) => row.level)
     .sort((a, b) => a - b)
     .map((n) => ({ level: n, message: `Level ${n}: no skill recorded` }));
+}
+
+/**
+ * SK-9: what replaced `skillId` in the list, and the notice naming the change: replaced by,
+ * merged into (with every skill replaced by the same one card) or split into. Undefined if
+ * nothing replaced it.
+ */
+export function replacementOf(skillId: Id, ref: ReferenceData): Replacement | undefined {
+  const skill = ref.skills.find((s) => s.id === skillId);
+  const replacedBy = skill?.replacedBy ?? [];
+  const [only] = replacedBy;
+  if (!skill || only === undefined) return undefined;
+  const name = (id: Id) => skillName(id, ref);
+  if (replacedBy.length > 1) {
+    return { replacedBy, message: `${skill.name} was split into ${listNames(replacedBy.map(name))}` };
+  }
+  const merged = ref.skills.filter((s) => s.id !== skill.id && s.replacedBy?.length === 1 && s.replacedBy[0] === only);
+  const message =
+    merged.length > 0
+      ? `${listNames([skill.name, ...merged.map((s) => s.name)])} were merged into ${name(only)}`
+      : `${skill.name} was replaced by ${name(only)}`;
+  return { replacedBy, message };
+}
+
+/** A skill's name in the list, or its ID if the list doesn't have it. */
+export function skillName(skillId: Id, ref: ReferenceData): string {
+  return ref.skills.find((s) => s.id === skillId)?.name ?? skillId;
+}
+
+/** SK-9: the character's skills that the list has replaced, by the old skill's name. */
+export function replacementNotices(sheet: CharacterSheet, ref: ReferenceData): ReplacementNotice[] {
+  return sheet.entries
+    .flatMap((entry) => {
+      if (entry.category !== "skills") return [];
+      const replacement = replacementOf(entry.skillId, ref);
+      return replacement ? [{ entryId: entry.id, skillId: entry.skillId, ...replacement }] : [];
+    })
+    .sort((a, b) => skillName(a.skillId, ref).localeCompare(skillName(b.skillId, ref)));
+}
+
+/**
+ * SK-9: what accepting the replacement of `oldId` did, for the Undo bar: what it added, or
+ * that it only removed the old skill, which `characterName` already has the replacement of.
+ */
+export function acceptedMessage(
+  oldId: Id,
+  replacement: Replacement,
+  added: Id[],
+  characterName: string,
+  ref: ReferenceData,
+): string {
+  const name = (id: Id) => skillName(id, ref);
+  return added.length > 0
+    ? `${name(oldId)} replaced by ${listNames(added.map(name))}.`
+    : `${name(oldId)} removed: ${characterName} already has ${listNames(replacement.replacedBy.map(name))}.`;
+}
+
+/**
+ * SK-9: the skills accepting the replacement of `entryId` adds: each replacement, unless the
+ * character already has it as often as it can be taken (the old skill's own entry aside).
+ */
+export function replacementsToAdd(sheet: CharacterSheet, ref: ReferenceData, entryId: Id): Id[] {
+  const entry = sheet.entries.find((e) => e.id === entryId);
+  const replacement = entry?.category === "skills" ? replacementOf(entry.skillId, ref) : undefined;
+  if (!replacement) return [];
+  const taken = takenCounts({ ...sheet, entries: sheet.entries.filter((e) => e.id !== entryId) });
+  return replacement.replacedBy.filter((id) => {
+    const max = ref.skills.find((s) => s.id === id)?.maxTimes ?? 1;
+    return (taken.get(id) ?? 0) < max;
+  });
 }
 
 /** The warnings for adding `skillId` to the character (SK-3). Empty when nothing is wrong. */

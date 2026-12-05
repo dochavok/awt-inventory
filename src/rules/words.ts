@@ -1,6 +1,11 @@
 // How a search matches text (SE-1), shared by search and the skill picker
-// (SK-1): ignoring case and accents, each word typed anywhere in a word.
-// Pure functions.
+// (SK-1): ignoring case and accents, each word typed anywhere in a word; and
+// names listed in a message. Pure functions.
+
+/** "A", "A and B", "A, B and C". */
+export function listNames(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
 
 /**
  * The words in a text, lower-cased and without accents (SE-1): letters and

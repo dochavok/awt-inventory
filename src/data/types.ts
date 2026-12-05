@@ -11,6 +11,7 @@ import type {
   Id,
   ItemEntry,
   ManualGrant,
+  Replacement,
   SkillTier,
   Title,
   TitleScope,
@@ -98,6 +99,8 @@ export interface SkillView {
   levelGained: number;
   notes?: string;
   retired: boolean;
+  /** SK-9: what replaced the skill in the list, while the character holds it. */
+  replacement?: Replacement;
 }
 
 export interface EntryListItem {

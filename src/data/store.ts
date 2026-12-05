@@ -17,6 +17,7 @@ import type {
   OverLimitAlert,
   PermissionMark,
   ReferenceData,
+  ReplacementNotice,
   SheetChange,
   SkillPicker,
   SkillWarning,
@@ -158,9 +159,14 @@ export interface InventoryStore {
   /** Adds a skill from the list, with any warnings (SK-1, SK-3). Unknown or retired skills are refused (SK-5, RD-3). */
   addSkill(characterId: Id, input: NewSkill): Promise<{ entry: SkillEntry; warnings: SkillWarning[] }>;
   skills(characterId: Id): Promise<SkillView[]>;
-  /** SK-9: skills the list has merged or renamed, waiting for the player to accept. */
-  skillReplacements(characterId: Id): Promise<{ entryId: Id; skillId: Id; replacedBy: Id[]; message: string }[]>;
-  acceptReplacement(entryId: Id): Promise<SkillEntry[]>;
+  /** SK-9: the character's skills that the list has replaced, by the old skill's name. */
+  skillReplacements(characterId: Id): Promise<ReplacementNotice[]>;
+  /**
+   * SK-9: swaps a replaced skill for what replaced it, keeping its own fields; returns what
+   * was added (nothing already held as often as allowed), a message saying so for the Undo
+   * bar, and Undo for about 10 seconds.
+   */
+  acceptReplacement(entryId: Id): Promise<{ added: SkillEntry[]; message: string; undo(): Promise<void> }>;
 
   // ---------------------------------------------------------------- grants and equipping (GR, EQ)
   addGrant(target: GrantTarget, grant: NewGrant): Promise<Grant>;

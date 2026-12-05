@@ -207,11 +207,12 @@ A skill in several trees is checked against each of them, and the app gives the 
 
 **SK-8 · Must · M2: Permanent IDs.** Each skill in the list has a permanent ID, and characters refer to skills by ID, never by name.
 
-**SK-9 · Should · M5: When the skill list changes.**
+**SK-9 · Should · M5: When the skill list changes.** The maintainer changes a skill in one of two ways:
 
-- **Changed text or effects** take effect for every character straight away.
-- **A removed skill** is retired, not deleted, and stays readable on characters that have it.
-- **Merged or renamed skills** are recorded with a *replaced by* link. Affected characters get a notice to review them ("Hex and Curse were merged into Malediction"), and the player chooses to accept the replacement.
+- **A minor change** (a clarification or adjustment, a new name or tree): the skill keeps its ID, and the change takes effect for every character straight away.
+- **A major change** (what the skill does changes): the new card is added with a new ID, and the old skill is retired with a *replaced by* link to it. Several skills merged into one each link to it; a skill split into several links to each of them.
+
+A retired skill, whether replaced or simply removed, is never deleted: characters that have it keep it, readable and with its own text and effects, until their player changes it. A character holding a replaced skill gets a notice to review it, naming the change: "Hex was replaced by Malediction", "Hex and Curse were merged into Malediction" (every skill replaced by the same card, whether or not the character has them all), or "Hex was split into Bane and Jinx"; and the player can accept the replacement in one step, without reworking the rest of the character. The notice shows on the character's page, linking to its Skills screen, and on the Skills screen with the replaced skill, where the player accepts it. The notice stays while the character holds the replaced skill, and never blocks anything. Accepting replaces the old skill with its replacement (each of them, if it was split), keeping the old skill's *How gained*, *Level gained* and notes. The old skill's history records stay, and each replacement is recorded as *acquired*, dated the day it's accepted, with the note "Replaces Glimmer (skill list change)". A replacement the character already has as often as it can be taken isn't added again: accepting then only removes the old skill. Accepting can be undone, like removing a skill (IN-15). Players can rework a character's skills at any time by removing and adding them (SK-1, SK-4).
 
 ## 7. History
 
@@ -449,6 +450,7 @@ The game's fixed lists are data files in the repository, not part of the code or
 
 - the format is valid;
 - every reference points to an existing entry;
+- a *replaced by* link (SK-9) is only on a retired skill, and names skills that aren't retired, each once and never the skill itself;
 - there are no duplicate IDs or names;
 - no entry that has been released disappears (retire it instead);
 - the level chart has every level from 1 to its highest level for every class.

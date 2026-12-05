@@ -2,7 +2,8 @@
 // checks, reads and changes. Where the records live is the backend's job
 // (backend.ts): the in-memory database in tests, Firestore in the app.
 //
-// Methods for later milestones throw NotImplementedError naming the milestone.
+// A method a later milestone builds throws NotImplementedError naming the
+// milestone, through `later` in store.ts (none waits for one just now).
 
 import {
   AccessDeniedError,
@@ -32,7 +33,17 @@ import {
   entryName as nameOf,
   titleApplies,
 } from "../rules/grants";
-import { placements, skillPicker as pickSkills, skillRetired, skillWarnings } from "../rules/skills";
+import {
+  acceptedMessage,
+  placements,
+  skillPicker as pickSkills,
+  replacementNotices,
+  replacementOf,
+  replacementsToAdd,
+  skillRetired,
+  skillWarnings,
+} from "../rules/skills";
+import { listNames } from "../rules/words";
 import type {
   CharacterSheet,
   Character,
@@ -56,7 +67,7 @@ import type {
 import type { Backend, Change, NotMine, StoredCharacter, StoredEntry, StoredRecord } from "./backend";
 import { matchesFilter, searchEntries } from "./search";
 import { buildSheet, byName, renderPdf } from "./sheet";
-import { later as laterIn, requireUid, type InventoryStore, type StoreContext } from "./store";
+import { requireUid, type InventoryStore, type StoreContext } from "./store";
 import type {
   EntryListItem,
   EntrySnapshot,
@@ -130,10 +141,9 @@ function changedFields(before: object, after: object, skip: string[]): Record<st
   return out;
 }
 
-export function createRecordsStore(backend: Backend, context: StoreContext, label: string): InventoryStore {
+export function createRecordsStore(backend: Backend, context: StoreContext): InventoryStore {
   const { clock, ref, settings } = context;
   const now = () => toStoredTime(clock.now());
-  const later = (what: string, milestone: string) => laterIn(`${label}.${what}`, milestone);
 
   // ---------------------------------------------------------------- access (PV-1)
 
@@ -263,9 +273,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
     if (clash) throw new ValidationError("name", `You already have a character called ${clash.name}.`);
   }
 
-  /** NF-6: refuses another entry when a character already has the most it can (`entries` are its own). */
-  function checkCount(entries: Entry[]): void {
-    if (entries.length >= check.LIMITS.entriesPerCharacter) {
+  /** NF-6: refuses `adding` more entries when a character would have more than it can (`entries` are its own). */
+  function checkCount(entries: Entry[], adding = 1): void {
+    if (entries.length + adding > check.LIMITS.entriesPerCharacter) {
       throw new ValidationError(
         "entries",
         `A character can have at most ${check.LIMITS.entriesPerCharacter.toLocaleString("en-US")} entries.`,
@@ -394,6 +404,24 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
     return kept.map((k) => k.mine);
   }
 
+  /**
+   * An Undo for about 10 seconds (IN-15), once only: `restore` puts things back, and then the
+   * `causes` the change kept no longer explain an alert (EQ-8). `name` is what's brought back.
+   */
+  function undoable(name: string, action: string, causes: SheetChange[], restore: () => Promise<void>) {
+    const doneAt = clock.now().getTime();
+    let undone = false;
+    return async (): Promise<void> => {
+      if (undone) throw new ValidationError("undo", `${name} was brought back already.`);
+      if (clock.now().getTime() - doneAt > UNDO_SECONDS * 1000) {
+        throw new ValidationError("undo", `It's too late to undo ${action}.`);
+      }
+      await restore();
+      causes.forEach(forget);
+      undone = true;
+    };
+  }
+
   /** Forgets `change` as its character's cause, if it still is (a later change keeps its own). */
   function forget(change: SheetChange): void {
     const id = change.before.character.id;
@@ -448,6 +476,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
     };
     if (settings.showSkillText && skill?.text !== undefined) view.text = skill.text;
     if (entry.notes !== undefined) view.notes = entry.notes;
+    const replacement = replacementOf(entry.skillId, ref);
+    if (replacement) view.replacement = replacement;
     return view;
   }
 
@@ -1056,14 +1086,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         "deleted",
         losingFrom(entry),
       );
-      const deletedAt = clock.now().getTime();
-      let undone = false;
       return {
-        async undo() {
-          if (undone) throw new ValidationError("undo", `${entryName(entry)} was brought back already.`);
-          if (clock.now().getTime() - deletedAt > UNDO_SECONDS * 1000) {
-            throw new ValidationError("undo", `It's too late to undo deleting ${entryName(entry)}.`);
-          }
+        // The deletion no longer explains an alert once the entry is back.
+        undo: undoable(entryName(entry), `deleting ${entryName(entry)}`, causes, async () => {
           // NF-6: Undo can't take the character past its entries, and the entry comes back where it
           // was equipped only if that's still allowed (EQ-2, EQ-7, EQ-10); otherwise unequipped. An
           // active item comes back active only if its rarity still allows it (EQ-10, EQ-11, IN-17).
@@ -1083,10 +1108,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
             { op: "set-entry", value: back },
             ...records.map((h): Change => ({ op: "set-history", value: h })),
           ]);
-          // The deletion no longer explains an alert: the entry is back.
-          causes.forEach(forget);
-          undone = true;
-        },
+        }),
       };
     },
 
@@ -1152,8 +1174,83 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
         .sort(byName);
     },
 
-    skillReplacements: later("skillReplacements", "M5"),
-    acceptReplacement: later("acceptReplacement", "M5"),
+    async skillReplacements(characterId) {
+      return replacementNotices(await sheetFor(characterId), ref);
+    },
+
+    async acceptReplacement(entryId) {
+      const old = await storedEntry(entryId);
+      if (old.category !== "skills") {
+        throw new ValidationError("entryId", `${entryName(old)} isn't a skill, so nothing replaces it.`);
+      }
+      const oldName = entryName(old);
+      const replacement = replacementOf(old.skillId, ref);
+      if (!replacement) throw new ValidationError("entryId", `${oldName} hasn't been replaced in the skill list.`);
+      const { characterId } = old;
+      const known: Known = {};
+      const sheet = await sheetFor(characterId, known);
+      // SK-9: each replacement with the old skill's own fields, unless already held as often as allowed.
+      const added = replacementsToAdd(sheet, ref, entryId).map((skillId): SkillEntry => {
+        const entry: SkillEntry = {
+          id: backend.newId("entry", characterId),
+          characterId,
+          category: "skills",
+          skillId,
+          howGained: old.howGained,
+          levelGained: old.levelGained,
+          quantity: 1,
+        };
+        if (old.notes !== undefined) entry.notes = old.notes;
+        return entry;
+      });
+      // NF-6: a split can add more than it takes away.
+      checkCount(sheet.entries, added.length - 1);
+      // The old skill's history stays (SK-9, HI-4); each replacement is recorded as acquired.
+      const gain = { date: now(), note: `Replaces ${oldName} (skill list change)`, source: undefined, link: undefined };
+      const records = added.map((entry) => acquired(entry, 1, gain));
+      // Its grants go, which may raise an alert naming it (EQ-8).
+      const causes = await writeLosing(
+        [
+          { op: "delete", kind: "entry", id: entryId },
+          ...added.map((entry): Change => ({ op: "set-entry", value: entry })),
+          ...records.map((r) => r.change),
+        ],
+        "replaced",
+        losingFrom(old),
+        known,
+      );
+      const message = acceptedMessage(
+        old.skillId,
+        replacement,
+        added.map((e) => e.skillId),
+        sheet.character.name,
+        ref,
+      );
+      // The swap no longer explains an alert once the old skill is back.
+      const undo = undoable(oldName, `accepting the replacement of ${oldName}`, causes, async () => {
+        // As deleting's Undo: refused if the character has gone meanwhile (CH-6).
+        const { entries } = await sheetFor(characterId);
+        // A replacement removed since took its records with it (IN-15), and its own Undo could
+        // bring it back beside the old skill: undoing the swap waits until it's back. Best-effort:
+        // a delete from another phone at the same moment isn't seen.
+        const gone = added.filter((a) => !entries.some((e) => e.id === a.id));
+        if (gone.length > 0) {
+          const names = gone.map(entryName);
+          throw new ValidationError(
+            "undo",
+            `${listNames(names)} ${names.length === 1 ? "was" : "were"} removed since: bring ${names.length === 1 ? "it" : "them"} back first to undo accepting.`,
+          );
+        }
+        // NF-6 counts only what stays, so this refuses only when accepting added nothing.
+        checkCount(entries.filter((e) => !added.some((a) => a.id === e.id)));
+        await write([
+          { op: "set-entry", value: old },
+          ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id })),
+          ...records.map((r): Change => ({ op: "delete", kind: "history", id: r.record.id })),
+        ]);
+      });
+      return { added, message, undo };
+    },
 
     // ---------------------------------------------------------------- grants and equipping (GR, EQ)
     async addGrant(target, input) {
