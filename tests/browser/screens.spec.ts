@@ -567,9 +567,10 @@ interface ContrastAudit {
 
 /**
  * NF-9 (WCAG 2.2 AA): every piece of text on the screen against its background
- * (4.5:1), and the edge of every field and button that draws a box against what's
- * around it (3:1). Disabled controls are exempt. Counts what it checked, so a
- * screen that checked nothing can't pass.
+ * (4.5:1), fields' own text and placeholders included, and the edge of every field
+ * and button that draws a box against what's around it (3:1). Disabled controls
+ * and the browser's own checkboxes are exempt. Counts what it checked, so a screen
+ * that checked nothing can't pass.
  */
 async function auditContrast(page: Page): Promise<ContrastAudit> {
   return page.evaluate(() => {
@@ -615,10 +616,27 @@ async function auditContrast(page: Page): Promise<ContrastAudit> {
       if (r < 4.5) failures.push(`text ${what(el)}: ${r.toFixed(2)}:1`);
     }
 
+    // A field's own text (what's typed or chosen), and its placeholder while it's empty.
+    const fields = "input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea";
+    for (const el of document.body.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      fields,
+    )) {
+      if (!shown(el) || disabled(el)) continue;
+      const name = `${el.tagName.toLowerCase()} "${el.labels?.[0]?.textContent?.trim() ?? ""}"`;
+      const own: [string, string][] = [[`text in ${name}`, getComputedStyle(el).color]];
+      if (!(el instanceof HTMLSelectElement) && el.placeholder !== "" && el.value === "") {
+        own.push([`placeholder of ${name}`, getComputedStyle(el, "::placeholder").color]);
+      }
+      const bg = behind(el);
+      for (const [label, colour] of own) {
+        texts++;
+        const r = ratio(over(parse(colour), bg), bg);
+        if (r < 4.5) failures.push(`${label}: ${r.toFixed(2)}:1`);
+      }
+    }
+
     let edges = 0;
-    const controls =
-      "input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, button, a.button";
-    for (const el of document.body.querySelectorAll(controls)) {
+    for (const el of document.body.querySelectorAll(`${fields}, button, a.button`)) {
       if (!shown(el) || disabled(el)) continue;
       const style = getComputedStyle(el);
       const around = behind(el.parentElement);
@@ -667,7 +685,16 @@ browserRule(
           await expect(page.getByRole("button", { name: "Delete my account" }), "the delete button").toBeEnabled();
         },
       ],
-      ["Wren's page", `/#/characters/${id}`, "Wren"],
+      [
+        "Wren's page, with a die field and its placeholder",
+        `/#/characters/${id}`,
+        "Wren",
+        async () => {
+          const grant = page.getByRole("form", { name: "Add a manual grant" });
+          await grant.getByRole("combobox", { name: "Kind", exact: true }).selectOption({ label: "Extra die" });
+          await expect(grant.getByLabel("Die"), "the empty die field").toHaveValue("");
+        },
+      ],
     ];
     for (const [screen, address, title, prepare] of screens) {
       await page.goto(address);

@@ -203,6 +203,12 @@ textarea {
   color: var(--text);
 }
 
+/* The browser's own placeholder grey is too faint for NF-9. */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 textarea {
   min-height: 5rem;
   resize: vertical;
