@@ -783,6 +783,19 @@ rule(
 );
 
 rule(
+  { req: ["IN-17", "NF-3"], m: "M5" },
+  "an arcane item left holding an active setting by two phones' changes can still be edited, and loses the setting",
+  async () => {
+    const { w, bram, id } = await bramWithAldric();
+    // Phone A made the Amber Charm arcane while phone B made it inactive: both changes kept (NF-3).
+    Object.assign(w.db.entries.get(id("aldric-charm"))!, { active: false });
+    const edited = await bram.updateEntry(id("aldric-charm"), { notes: "Polished" });
+    expect(edited.notes, "the Amber Charm's notes after the edit").toBe("Polished");
+    expect(await bram.entry(id("aldric-charm")), "the Amber Charm as stored").not.toHaveProperty("active");
+  },
+);
+
+rule(
   { req: ["IN-17", "IN-14"], m: "M5" },
   "an active item is made inactive when part of it is given away",
   async () => {

@@ -344,10 +344,10 @@ function fieldsOf(category: ItemCategory, entry: ItemEntry | undefined, ref: Ref
 }
 
 /**
- * The entry as the store takes it, adding or editing. Text goes as typed: the store
- * trims it, and empty text means none (or clears it when editing).
+ * The entry as the store takes it, adding or editing (`before` is the entry edited). Text goes
+ * as typed: the store trims it, and empty text means none (or clears it when editing).
  */
-function entryFrom(category: ItemCategory, f: Fields): Record<string, unknown> {
+function entryFrom(category: ItemCategory, f: Fields, before?: ItemEntry): Record<string, unknown> {
   // An empty number field means none: null clears it when editing (IN-8).
   const count = (value: string) => (value.trim() === "" ? null : Number(value));
   const base = {
@@ -369,9 +369,12 @@ function entryFrom(category: ItemCategory, f: Fields): Record<string, unknown> {
       };
     case "armor":
       return { ...base, rarity: f.rarity, slotKind: f.slotKind };
-    case "items":
-      // IN-17: only an item that isn't arcane has an active setting.
-      return { ...base, rarity: f.rarity, arcane: f.arcane, ...(f.arcane ? {} : { active: f.active }) };
+    case "items": {
+      // IN-17: only an item that isn't arcane has an active setting. An edit sends it only if
+      // it changes, so an edit to other fields never overwrites another phone's change (NF-3).
+      const changed = !before || f.active !== isActive(before);
+      return { ...base, rarity: f.rarity, arcane: f.arcane, ...(!f.arcane && changed ? { active: f.active } : {}) };
+    }
     case "allies":
       return { ...base, allyType: f.allyType, hearts: count(f.hearts), active: f.active };
     case "components":
@@ -569,7 +572,7 @@ function EntryForm({
       if (f.link.trim()) gain.link = f.link.trim();
       const date = pickedDate(f.gained);
       if (date) gain.date = date;
-      const fields = entryFrom(category, f);
+      const fields = entryFrom(category, f, entry);
       let message = "Saved.";
       if (entry) await store.updateEntry(entry.id, fields as EntryPatch, gain);
       else message = `${(await store.addEntry(character.id, fields as unknown as NewEntry, gain)).name} added.`;

@@ -800,11 +800,13 @@ export function createRecordsStore(backend: Backend, context: StoreContext, labe
       const { id: _id, characterId: _c, ...current } = entry;
       // A field left undefined is unchanged; empty text, or null for a number, clears an optional one.
       const merged: Record<string, unknown> = { ...current };
-      // IN-17: making an item arcane or not arcane sets it active (an arcane item has no setting).
-      if (patch.arcane !== undefined && entry.category === "items" && patch.arcane !== entry.arcane) {
-        delete merged.active;
-      }
       for (const [key, value] of Object.entries(patch)) if (value !== undefined) merged[key] = value;
+      // IN-17: making an item arcane or not arcane sets it active, and an arcane item has no
+      // setting, even one two phones' changes left on it (NF-3); only the edit itself may set one.
+      if (entry.category === "items" && patch.active === undefined) {
+        const arcaneChanged = patch.arcane !== undefined && patch.arcane !== entry.arcane;
+        if (merged.arcane === true || arcaneChanged) delete merged.active;
+      }
       merged.category = entry.category;
       const fields = check.itemEntry(merged, ref, entry as unknown as Record<string, unknown>);
       const next = { ...fields, id: entry.id, characterId: entry.characterId } as ItemEntry;
