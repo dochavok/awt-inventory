@@ -1032,7 +1032,7 @@ rule(
       characters: [
         {
           character: { name: "Wren", className: "Rogue", level: 3 },
-          history: [record({ date: "2026-06-01T10:00" }), record({ date: "2099-01-01T00:00:00Z" }), record({})],
+          history: [record({ date: "2026-06-01T10:00:00" }), record({ date: "2099-01-01T00:00:00Z" }), record({})],
         },
       ],
     };
