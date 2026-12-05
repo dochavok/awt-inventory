@@ -45,7 +45,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | IN-14 | Must | M2 | access/firestore-store.test.ts (1), browser/equipping.spec.ts (1), browser/inventory.spec.ts (2), data/grants.test.ts (5), data/inventory.test.ts (7) |
 | IN-15 | Must | M2 | access/firestore-store.test.ts (2), access/privacy.test.ts (1), browser/inventory.spec.ts (2), data/grants.test.ts (3), data/inventory.test.ts (3), data/limits.test.ts (1), data/skills.test.ts (1) |
 | IN-16 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (2), data/inventory.test.ts (3) |
-| IN-17 | Must | M5 | browser/equipping.spec.ts (1), data/grants.test.ts (2), data/inventory.test.ts (5), rules/totals.test.ts (1) |
+| IN-17 | Must | M5 | browser/equipping.spec.ts (1), data/grants.test.ts (2), data/inventory.test.ts (6), rules/totals.test.ts (1) |
 | SK-1 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (1), data/skills.test.ts (1), rules/skills.test.ts (10) |
 | SK-1a | Must | M2 | browser/inventory.spec.ts (2), data/skills.test.ts (1), refdata/refdata.test.ts (1), rules/skills.test.ts (8) |
 | SK-2 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (3), browser/search-export.spec.ts (1), data/search-export.test.ts (2), data/skills.test.ts (4), refdata/refdata.test.ts (1) |
@@ -116,7 +116,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | RD-8 | Must | M2 | refdata/refdata.test.ts (2) |
 | NF-1 | Must | M2+ | browser/equipping.spec.ts (2), browser/inventory.spec.ts (2), browser/phone.spec.ts (1), browser/screens.spec.ts (3), browser/search-export.spec.ts (1) |
 | NF-2 | Must | M2 | browser/phone.spec.ts (2) |
-| NF-3 | Must | M3 | access/firestore-store.test.ts (2), access/offline.test.ts (29), access/privacy.test.ts (7), browser/screens.spec.ts (5), browser/search-export.spec.ts (3), data/grants.test.ts (2), data/inventory.test.ts (1), rules/equipping.test.ts (1), server/reports.test.ts (1) |
+| NF-3 | Must | M3 | access/firestore-store.test.ts (2), access/offline.test.ts (29), access/privacy.test.ts (7), browser/screens.spec.ts (5), browser/search-export.spec.ts (3), data/grants.test.ts (2), data/inventory.test.ts (2), rules/equipping.test.ts (1), server/reports.test.ts (1) |
 | NF-4 | Must | M2+ | browser/screens.spec.ts (4), refdata/build.test.ts (2), rules/speed.test.ts (1) |
 | NF-5 | Must | M2+ | data/grants.test.ts (10), ops/operations.test.ts (1) |
 | NF-6 | Must | M2+ | access/firestore-store.test.ts (4), access/privacy.test.ts (9), data/characters.test.ts (1), data/grants.test.ts (1), data/inventory.test.ts (1), data/limits.test.ts (8), refdata/refdata.test.ts (1) |

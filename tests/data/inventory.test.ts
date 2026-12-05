@@ -796,6 +796,21 @@ rule(
 );
 
 rule(
+  { req: ["IN-17", "NF-3"], m: "M5" },
+  "an arcane item left holding an inactive setting by two phones' changes is active once made not arcane",
+  async () => {
+    const { w, bram, characterId, id } = await bramWithAldric();
+    // Phone A made the Amber Charm arcane while phone B made it inactive: both changes kept (NF-3).
+    Object.assign(w.db.entries.get(id("aldric-charm"))!, { active: false });
+    await bram.updateEntry(id("aldric-charm"), { arcane: false });
+    expect(await itemsMarked(bram, characterId), "Aldric's items, the Amber Charm made not arcane").toEqual([
+      ["Amber Charm", true],
+      ["Hooded Lantern", true],
+    ]);
+  },
+);
+
+rule(
   { req: ["IN-17", "IN-14"], m: "M5" },
   "an active item is made inactive when part of it is given away",
   async () => {
