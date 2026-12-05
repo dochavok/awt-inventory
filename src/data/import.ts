@@ -551,7 +551,8 @@ function planEntries(
     }
     const match = matches[0];
     if (match) {
-      if (match.quantity !== fields.quantity) {
+      // Only a quantity the file gives changes it: one left out keeps the entry's own (IM-1).
+      if (raw.quantity !== undefined && match.quantity !== fields.quantity) {
         const stored = existing!.entries.find((e) => e.id === match.id)!;
         plan.quantities.push({ entry: stored, by: fields.quantity - match.quantity });
         preview.changes.push(`${match.name} ${match.quantity} → ${fields.quantity}`);

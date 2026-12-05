@@ -560,6 +560,24 @@ rule(
   },
 );
 
+rule(
+  { req: ["IM-1"], ...M5 },
+  "a matching entry the file gives no quantity keeps its own, and nothing is recorded for it",
+  async () => {
+    const { bram, aldric, id } = await bramWithAldric();
+    const draught = aldric.entries.get("aldric-draught")!;
+    const file = {
+      characters: [{ character: { name: "Aldric" }, entries: [{ category: "consumables", name: "Healing Draught" }] }],
+    };
+    const preview = await bram.previewImport(json(file));
+    expect(previewOf(preview, "Aldric")?.changes, "Aldric's quantity changes").toEqual([]);
+    await bram.importFile(json(file));
+    expect((await bram.entry(draught.id)).quantity, "the Healing Draught's quantity after importing").toBe(3);
+    const imported = (await bram.history(id)).filter((r) => r.note === "Import");
+    expect(imported, "Aldric's history noted Import").toEqual([]);
+  },
+);
+
 rule({ req: ["IM-1", "IN-12"], ...M5 }, "a lower quantity in the file is recorded as used, noted Import", async () => {
   const { bram, aldric, id } = await bramWithAldric();
   const file = {
