@@ -521,7 +521,7 @@ These describe *how well* the app must work, not what it does. **M2+** means the
 
 **NF-15 · Must · M4: Not shown inside other sites.** The app's pages can't be shown inside another website's page. Every page the app serves tells the browser so.
 
-**NF-16 · Must · M4: Only the app's own code.** Every page the app serves tells the browser to run only the app's own scripts, never code written into the page itself, apart from the one script Google sign-in needs from Google. The page connects only to the services the app uses: sign-in and the database (Firebase Authentication and Cloud Firestore), Google sign-in's page on the app's sign-in domain, and error reports (Sentry, NF-12). It loads its styles, images and other files only from the app itself, and no plugins. Browser features the app doesn't use (camera, microphone, location, motion sensors, payments, USB and the like) are turned off for it.
+**NF-16 · Must · M4: Only the app's own code.** Every page the app serves tells the browser to run only the app's own scripts, never code written into the page itself, apart from the one script Google sign-in needs from Google. The page connects only to the services the app uses: sign-in and the database (Firebase Authentication and Cloud Firestore) and error reports (Sentry, NF-12). Google sign-in's page is served from the app's own address. It loads its styles, images and other files only from the app itself, and no plugins. Browser features the app doesn't use (camera, microphone, location, motion sensors, payments, USB and the like) are turned off for it.
 
 ## 15. Testing
 

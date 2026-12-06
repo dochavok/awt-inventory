@@ -10,6 +10,7 @@ import { parse } from "yaml";
 import { backupPlan } from "../../src/server/backup";
 import { rule } from "../support/rule";
 import { exportRequest } from "../../src/server/backup";
+import { firebaseConfig } from "../../src/app/firebase-config";
 
 const ROOT = new URL("../../", import.meta.url);
 
@@ -416,7 +417,6 @@ rule(
         "default-src",
         "form-action",
         "frame-ancestors",
-        "frame-src",
         "object-src",
         "script-src",
       ]);
@@ -431,13 +431,36 @@ rule(
           "https://*.ingest.us.sentry.io",
         ].sort(),
       );
-      expect(sources("frame-src"), `${path}'s frame-src: Google sign-in's page`).toEqual([
-        "https://awt-inventory.firebaseapp.com",
-      ]);
+      // No frame-src: frames fall back to default-src, so Google sign-in's page is on the app's own address.
+      expect(policy.has("frame-src"), `${path}'s frame-src: Google sign-in's page, on the app's own address`).toBe(
+        false,
+      );
       expect(sources("object-src"), `${path}'s object-src: plugins`).toEqual(["'none'"]);
       expect(sources("base-uri"), `${path}'s base-uri`).toEqual(["'none'"]);
       expect(sources("form-action"), `${path}'s form-action`).toEqual(["'self'"]);
     }
+  },
+);
+
+rule(
+  { req: ["NF-16"], m: "M4" },
+  "Google sign-in's page is on the address the app was opened at; the emulator build has none",
+  () => {
+    const project = { VITE_FIREBASE_API_KEY: "key", VITE_FIREBASE_PROJECT_ID: "awt-test", VITE_FIREBASE_APP_ID: "app" };
+    // The host with a port only checks the whole host is used, port included; sign-in itself needs Hosting.
+    for (const host of ["awt-inventory.web.app", "awt-inventory.firebaseapp.com", "localhost:5000"]) {
+      const opened = firebaseConfig(project, host);
+      expect(opened.emulators, `opened at ${host}: the real project`).toBe(false);
+      expect(opened.config, `opened at ${host}: the project, with the sign-in domain on that address`).toEqual({
+        apiKey: "key",
+        authDomain: host,
+        projectId: "awt-test",
+        appId: "app",
+      });
+    }
+    const local = firebaseConfig({}, "localhost:4173");
+    expect(local.emulators, "with no project: the emulators").toBe(true);
+    expect(local.config, "with no project: no sign-in domain").not.toHaveProperty("authDomain");
   },
 );
 

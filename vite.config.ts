@@ -11,7 +11,7 @@ const { version } = JSON.parse(readFileSync(new URL("./package.json", import.met
 /**
  * TF-13: the preview (what the browser tests run against) sends the headers
  * firebase.json gives every page of the live site (NF-15, NF-16), with only the
- * local emulators added to where the page may connect and frame. The dev server
+ * local emulators added to where the page may connect. The dev server
  * doesn't: Vite's development page needs a script written into it.
  */
 function liveSiteHeaders(): Record<string, string> {
@@ -23,10 +23,7 @@ function liveSiteHeaders(): Record<string, string> {
   const all = firebase.hosting.headers.find((r) => r.source === "**")?.headers ?? [];
   const address = ({ host, port }: Emulator) => `http://${host}:${port}`;
   const { auth, firestore } = firebase.emulators;
-  const added: Record<string, string> = {
-    "connect-src": `${address(auth)} ${address(firestore)}`,
-    "frame-src": address(auth),
-  };
+  const added: Record<string, string> = { "connect-src": `${address(auth)} ${address(firestore)}` };
   return Object.fromEntries(
     all.map(({ key, value }) => {
       if (key.toLowerCase() !== "content-security-policy") return [key, value];
