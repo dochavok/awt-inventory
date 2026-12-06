@@ -1,6 +1,6 @@
 # Equipping and totals
 
-reviewed: 2026-11-25
+reviewed: 2026-12-05
 
 A character's totals are never typed in. The app works them out from the level chart and from **grants**: what the character's equipped entries, skills, titles and manual grants add.
 
@@ -90,7 +90,7 @@ Damage 2 hearts
 
 ## Over-limit alerts
 
-Losing a grant can leave a character with more equipped than it's now allowed: for example, trading the item that gave a second Back slot, moving a title to another character, or lowering the level. The app never unequips anything itself. Instead the character's page and its equipment page show an alert, naming the slot (or arcane slots), how many are equipped and allowed, and the grant that was lost where the app knows it. For the sample character, after trading an item that gave an extra slot:
+Losing a grant can leave a character with more equipped than it's now allowed: for example, trading the item that gave a second Back slot, moving a title to another character, or lowering the level. The app never unequips anything itself. Instead the character's page and its equipment page show an alert, naming the slot (or arcane slots, or a rarity such as Legendary), how many are equipped and allowed, and the grant that was lost where the app knows it. For the sample character, after trading an item that gave an extra slot:
 
 <!-- generated: alert-example -->
 > Back: 2 equipped, 1 allowed. The extra slot came from Wayfarer's Sash, which you traded.

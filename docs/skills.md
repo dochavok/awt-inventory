@@ -1,6 +1,6 @@
 # Skills
 
-reviewed: 2026-11-27
+reviewed: 2026-12-05
 
 Skills and spells aren't typed in: you pick them from the game's skill list. On this page, "skill" covers spells too.
 
@@ -50,7 +50,7 @@ Level 9: no skill recorded
 
 ## Removing a skill
 
-**Remove** a skill added by mistake, like deleting any entry: **Undo** is offered for about 10 seconds. Skills can't be marked used or traded.
+**Remove** a skill added by mistake, like deleting any entry: the app asks first (**Remove for good**), then offers **Undo** for about 10 seconds. Skills can't be marked used or traded.
 
 ## When the skill list changes
 

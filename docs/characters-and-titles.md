@@ -1,6 +1,6 @@
 # Characters and titles
 
-reviewed: 2026-11-30
+reviewed: 2026-12-05
 
 ## Your characters
 
@@ -14,7 +14,7 @@ Choose **Add a character**, then give its name, class (Warrior, Mage or Rogue) a
 
 On a character's page, choose **Edit** to change its name, level or notes. Every change of level is recorded in the character's history, for example "Level 12 → 13".
 
-A character's page also links to its **Equipment**, each category of its inventory, its history and **Search**, and **Print or export** makes its printable sheet: see [Search and export](search-and-export.md).
+A character's page also links to its **Equipment**, each category of its inventory, its history and **Search**, and **Print or export** makes its printable sheet: see [Search and export](search-and-export.md). If the game's skill list has changed a skill the character has, **Skills to review** says so and links to its Skills screen: see [Skills](skills.md).
 
 ### Totals and manual grants
 

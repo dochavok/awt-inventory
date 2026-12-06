@@ -1,6 +1,6 @@
 # Getting started
 
-reviewed: 2026-11-29
+reviewed: 2026-12-05
 
 AWT Inventory keeps your Adventures from the Wizards Tower characters' records on your phone: what they own, what's equipped, their skills, titles and history. It's your own record, not an official one.
 
@@ -27,7 +27,7 @@ Added to the home screen, the app opens full screen with its own icon.
 
 ## Your account
 
-**Account**, at the top of every screen, is where you change your display name, sign out, read the privacy note, print or export your characters ([Search and export](search-and-export.md)), or delete your account. Deleting it removes everything in it for good: type your display name to confirm.
+**Account**, at the top of every screen, is where you change your display name, sign out, read the privacy note, print or export your characters ([Search and export](search-and-export.md)), send a report to the maintainer (a missing skill, a bug, an idea or an account problem), or delete your account. Deleting it removes everything in it for good: type your display name to confirm.
 
 ## Without signal
 
@@ -39,7 +39,7 @@ If the server refuses a change once it's sent, the app says which one and undoes
 
 ## New versions
 
-When a new version of the app comes out, the app finds it while it's open with signal: as you open it, when you come back to it, and every hour. A bar at the top then says **A new version is ready**. Tap **Reload** when it suits you, to switch to it. The app never reloads by itself, so nothing you're typing is lost. The one exception: if the app has stopped with an error, it switches to a new version by itself as soon as it finds one.
+When a new version of the app comes out, the app finds it while it's open with signal: as you open it, when you come back to it or signal comes back, and every hour. A bar at the top then says **A new version is ready**. Tap **Reload** when it suits you, to switch to it. The app never reloads by itself, so nothing you're typing is lost. The one exception: if the app has stopped with an error, it switches to a new version by itself as soon as it finds one.
 
 ## Help
 

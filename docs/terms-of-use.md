@@ -1,6 +1,6 @@
 # Terms of use
 
-reviewed: 2026-11-12
+reviewed: 2026-12-05
 
 - Accounts are for ages 13 and up.
 - This app is your own record, not an official one. The DMs and the game's rules decide what a character has.

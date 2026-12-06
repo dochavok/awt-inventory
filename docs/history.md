@@ -1,6 +1,6 @@
 # History
 
-reviewed: 2026-11-12
+reviewed: 2026-12-05
 
 Each character has its own history, newest first: open **History** from the character's page. It records:
 
@@ -11,6 +11,8 @@ Each character has its own history, newest first: open **History** from the char
 - **class corrections**.
 
 Each record has its date, the entry it's about, a quantity where one applies, and an optional note. When an entry leaves the inventory, its record keeps a copy of the entry as it was, so the record still reads properly once the entry is gone.
+
+Importing a file records what it adds or changes as acquired or used, noted "Import" ([Importing](importing.md)). Accepting a replaced skill keeps the old skill's records and records the new one as acquired, noting what it replaces ([Skills](skills.md)).
 
 ## Dates
 

@@ -1,22 +1,33 @@
 # Troubleshooting
 
-reviewed: 2026-11-30
+reviewed: 2026-12-05
 
 Every refusal and warning the app shows, and what to do about it.
 
 ## Any text
 
 - **"The … has a broken character, such as half of an emoji":** text pasted from elsewhere can be cut off in the middle of an emoji. Delete the odd character at the cut, or type the text again.
+- **"The … can be at most … characters":** each field has a length limit. Shorten the text; long details fit in the notes.
 
 ## Signing up and signing in
 
-- **"Not open yet":** until release 1.0 only invited email addresses can sign up. Ask the maintainer to add yours. If you see it after verifying your email, your address was taken off the list since you signed up: once it's added back, open the app again and your account is finished. **Sign out** leaves in the meantime.
+- **"Sign-up is not open yet":** until release 1.0 only invited email addresses can sign up. Ask the maintainer to add yours. If you see it after verifying your email, your address was taken off the list since you signed up: once it's added back, open the app again and your account is finished. **Sign out** leaves in the meantime.
 - **Nothing can be saved:** an email account must be verified first. Open the link in the email the app sent, then choose **I've verified it**. **Send the email again** sends a new one.
 - **"Finish creating your account":** your email is verified, but this phone didn't keep the display name you chose at sign-up (you signed up on another phone, or reset your password). Choose a display name, accept the terms, and choose **Finish**.
 - **"That email and password don't match an account":** check both, or choose **Forgot your password?**.
+- **"There's already an account with that email":** you've signed up before. Sign in instead, or choose **Forgot your password?**.
+- **"There's no account for that Google account yet":** choose **Create an account** and sign up with Google there.
+- **"Google sign-in was closed before it finished"** or **"The browser blocked the Google sign-in window":** try again; if the window is blocked, allow pop-ups for the app in the browser's settings.
+- **"Too many tries":** sign-in pauses after many wrong passwords. Wait a few minutes, then try again, or choose **Forgot your password?**.
+- **"No signal":** signing in and creating an account need signal. Try again once you're connected.
 - **"Choose a longer password: at least 12 characters":** a password needs at least 12 characters. Spaces count, so a few words together make a good one.
 - **"Passwords now need at least 12 characters":** first check you typed the whole password. If you did, it was set before the 12-character minimum. Choose **Forgot your password?** and follow the email to set a longer one. Signing in with Google isn't affected.
 - **"Couldn't reach Google":** the app couldn't load Google sign-in, so your phone may have no route to Google just now. Close the app fully and open it again to retry. If your account has an email address and password, signing in with those still works.
+
+## Your account
+
+- **Deleting your account is greyed out:** type your display name exactly as it's shown, capitals included.
+- **"For your safety, sign out and sign in again, then try once more":** deleting your account needs a recent sign-in. Sign out, sign in again, and delete it straight away.
 
 ## Characters
 
@@ -32,6 +43,7 @@ Every refusal and warning the app shows, and what to do about it.
 - **"It's too late to undo":** **Undo** is offered for about 10 seconds after deleting an entry. After that, add the entry again.
 - **"That use … was restored already":** each use can be restored once.
 - **"… is no longer in the inventory":** a use can't be restored once the rest of the entry was deleted. Add it again instead.
+- **"… is already at the most a quantity can be":** a quantity goes up to 9,999, so a use can't be restored past it.
 - **"… added, but inactive"** or **"Saved, but inactive":** an item that isn't arcane counts toward its rarity's limit while it's active, and that limit is reached, or the character is below the rarity's minimum level. The app gives the reason. Untick **Active** on another item of that rarity, or unequip one, then tick **Active** on this one. See [Permissions and rarity](permissions-and-rarity.md).
 - **"Saved, and unequipped":** you changed the rarity of something equipped, and the character can't hold another of that rarity: its limit is reached, or the character is below the rarity's minimum level. The edit is kept. Equip it again once there's room, as above.
 - **"… can't be made active":** ticking **Active** on an item would go over its rarity's limit, or the character is below the rarity's minimum level. The reason follows; free the limit first, as above.
@@ -91,6 +103,13 @@ Warnings never stop you adding a skill: DMs sometimes allow these. Check with yo
 - **Entry level:** the character's level is below the tree's entry level.
 - **Already has it:** the character has the skill already and can't take it again, or has taken it as often as it allows.
 - **Not in the list:** skills that aren't in the list can't be added. Use **Not listed? Tell the maintainer** in the skill picker.
+- **"… was removed since: bring it back first to undo accepting":** after accepting a replaced skill, you removed the new skill, so **Undo** can't swap back yet. Undo the removal first, then undo accepting; or, once Undo has gone, add the old skill again by hand. See [Skills](skills.md).
+
+## Importing
+
+- **"The file is over 5 MB":** split it into smaller files and import each.
+- **A list of problems:** the file isn't imported. Each problem names the character and entry it's about; fix the file and choose it again. See [Importing](importing.md).
+- **"Importing needs signal":** choosing a file without signal shows this instead of the preview. Choose it again once you're connected.
 
 ## Reporting a problem
 

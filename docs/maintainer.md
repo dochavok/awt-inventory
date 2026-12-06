@@ -455,7 +455,9 @@ done
 ```
 
 **8. GitHub:** the `production` environment's variables and secrets (table in
-"Deploying"), deployable from `main` only.
+"Deploying"), deployable from `main` only. Also, for Google sign-in, add
+`https://awt-inventory.web.app/__/auth/handler` to the web OAuth client's
+authorised redirect URIs ("Deploying" says where).
 
 **9. The password policy** (AC-1): Firebase console → Authentication →
 Settings → Password policy. Enforcement mode **Require**, so a shorter

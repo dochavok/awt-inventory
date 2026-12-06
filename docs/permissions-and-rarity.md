@@ -1,6 +1,6 @@
 # Permissions and rarity
 
-reviewed: 2026-12-04
+reviewed: 2026-12-05
 
 ## Permissions
 
@@ -40,6 +40,6 @@ Unlike a permission, a rarity's limit is never just a warning. Equipping one mor
 > Heartwood Idol added, but inactive. Legendary allows 1 equipped or active at once, and Sunfire Charm is.
 <!-- end generated: inactive-example -->
 
-To use the Heartwood Idol instead, untick **Active** on the Sunfire Charm, then tick it on the Idol. If what uses the limit up is equipped, unequip it instead. If the character later loses an allowance, for example by removing the skill that gave it, nothing is unequipped or made inactive: the equipment page shows an over-limit alert, such as "Legendary: 2 equipped or active, 1 allowed", until you unequip or make inactive enough.
+To use the Heartwood Idol instead, untick **Active** on the Sunfire Charm, then tick it on the Idol. If what uses the limit up is equipped, unequip it instead. If the character later loses an allowance, for example by removing the skill that gave it, nothing is unequipped or made inactive: the character's page and its equipment page show an over-limit alert, such as "Legendary: 2 equipped or active, 1 allowed", until you unequip or make inactive enough.
 
 A rarity may also need a minimum character level. No rarity has one today, until the DMs decide; once one does, a lower-level character can't equip an item of that rarity or make it active, one added is added inactive, and one equipped and edited to that rarity is unequipped.
