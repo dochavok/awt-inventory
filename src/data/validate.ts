@@ -6,6 +6,8 @@ import { ValidationError } from "../errors";
 import { levelCap } from "../rules/levels";
 import {
   CLASS_NAMES,
+  DIE,
+  GRANT_FIELDS,
   HOW_GAINED_NAMES,
   type Category,
   type ClassName,
@@ -350,23 +352,6 @@ export function grantsAllowed(category: Category): void {
 export function atMost(count: number, max: number, field: string, owner: string, things: string): void {
   if (count > max) throw new ValidationError(field, `${owner} can have at most ${max} ${things}.`);
 }
-
-/** Dice notation for one die, e.g. 1d6 (GR-1, GR-11). */
-const DIE = /^[1-9]\d?d[1-9]\d{0,2}$/;
-
-/** The fields each kind of grant has, beyond `kind` and an optional `condition`. */
-const GRANT_FIELDS: Record<NewGrant["kind"], readonly string[]> = {
-  cm: ["amount"],
-  mitigation: ["amount"],
-  hearts: ["amount"],
-  die: ["die"],
-  slots: ["slotKind", "amount"],
-  "arcane-slots": ["amount"],
-  allowance: ["rarity", "amount"],
-  permission: ["permission"],
-  "extra-damage": ["amount", "damageType"],
-  effect: ["effect", "text"],
-};
 
 /**
  * One grant, checked: a kind from GR-1 (or an effect, GR-6), a whole amount of

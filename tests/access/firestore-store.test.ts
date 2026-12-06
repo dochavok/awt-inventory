@@ -52,6 +52,30 @@ async function storedCount(path: string): Promise<number> {
   return body.documents?.length ?? 0;
 }
 
+/**
+ * How many documents a collection holds, past the rules, following every page: the emulator
+ * lists a collection 30 documents at a time, with a token for the next page.
+ */
+async function storedCountAllPages(path: string): Promise<number> {
+  const host = process.env.FIRESTORE_EMULATOR_HOST;
+  const url = `http://${host}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${path}`;
+  let count = 0;
+  let pages = 0;
+  let token: string | undefined;
+  do {
+    const response = await fetch(token ? `${url}?pageToken=${encodeURIComponent(token)}` : url, {
+      headers: { Authorization: "Bearer owner" },
+    });
+    expect(response.ok, `reading ${path} past the rules, page ${pages + 1}`).toBe(true);
+    const body = (await response.json()) as { documents?: unknown[]; nextPageToken?: string };
+    count += body.documents?.length ?? 0;
+    token = body.nextPageToken;
+    pages += 1;
+    expect(pages, `pages of ${path}`).toBeLessThanOrEqual(100);
+  } while (token);
+  return count;
+}
+
 rule(
   { req: ["CH-1", "CH-2", "CH-3", "CH-5"], m: "M2" },
   "through Firestore, a character is made, renamed, levelled, retired and brought back",
@@ -596,5 +620,59 @@ rule(
     expect(await names(), "Isolde's skills after Undo").toEqual(["Glimmer", "Spark", "Ward"]);
     expect(await radiance(), "Radiance's history after Undo").toEqual([]);
     await db.waitForPendingWrites();
+  },
+);
+
+rule(
+  { req: ["IM-1", "EX-4"], m: "M5" },
+  "through Firestore, a backup imported into another account brings its entries, grants, titles and history",
+  async () => {
+    const bram = await signedUp("bram");
+    const aldric = await seedCharacter(bram.store, "aldric", { full: true });
+    await bram.store.addManualGrant(aldric.character.id, "DM ruling, Faire 2026", [{ kind: "cm", amount: 5 }]);
+    const backup = await bram.store.exportJson();
+    const bramsHistory = await bram.store.history(aldric.character.id);
+
+    const cass = await signedUp("cass");
+    expect((await cass.store.previewImport(JSON.stringify(backup))).problems, "problems in Bram's backup").toEqual([]);
+    await cass.store.importFile(JSON.stringify(backup));
+    await synced(cass);
+    const [copy] = await cass.store.listCharacters("main");
+    expect(copy?.name, "Cass's imported character").toBe("Aldric");
+    const path = `users/${uid("cass")}/characters/${copy!.id}`;
+    expect(await storedCount(`${path}/entries`), "Cass's Aldric's stored entries").toBe(18);
+    expect(await storedCount(`${path}/history`), "Cass's Aldric's stored history").toBe(bramsHistory.length);
+    const sheet = await cass.store.sheet(copy!.id);
+    expect(
+      sheet.manualGrants.map((m) => m.reason),
+      "Cass's Aldric's manual grants",
+    ).toEqual(["DM ruling, Faire 2026"]);
+    expect(
+      (await cass.store.listTitles()).map((t) => t.name),
+      "Cass's titles",
+    ).toEqual(["Friend of the Forest"]);
+    expect(sheet.equipped, "Cass's Aldric's equipped entries").toEqual([]);
+  },
+);
+
+rule(
+  { req: ["IM-1", "NF-6"], m: "M5" },
+  "through Firestore, an import of more writes than one batch holds is stored in full",
+  async () => {
+    const bram = await signedUp("bram");
+    const entries = Array.from({ length: 300 }, (_, i) => ({
+      category: "consumables",
+      name: `Made-up Tonic ${String(i + 1).padStart(3, "0")}`,
+      quantity: 2,
+    }));
+    const file = JSON.stringify({
+      characters: [{ character: { name: "Wren", className: "Rogue", level: 3 }, entries }],
+    });
+    await bram.store.importFile(file);
+    await synced(bram);
+    const [wren] = await bram.store.listCharacters("main");
+    const path = `users/${uid("bram")}/characters/${wren!.id}`;
+    expect(await storedCountAllPages(`${path}/entries`), "Wren's stored entries").toBe(300);
+    expect(await storedCountAllPages(`${path}/history`), "Wren's stored history").toBe(300);
   },
 );

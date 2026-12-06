@@ -281,6 +281,16 @@ app's output are generated from the sample character in `docs/sample/`: run
 After checking a whole page against the app, set its `reviewed:` line to that
 day (DOC-6).
 
+**The JSON format's version.** `FILE_FORMAT_VERSION` in `src/rules/import.ts`
+is the version of the JSON export and import format (EX-4, IM-1), shared by the
+export, the import, the template and the JSON Schema. When a pull request
+renames or removes a field, or changes what one holds, bump it, say in the
+Search and export page what changed, and make the import read the older
+version too: today it accepts only the current one, so players' saved backups
+would stop importing. Adding an optional field or a new allowed
+value (a slot kind, a rarity) needs no bump: older files stay valid. Nothing
+checks this automatically, so check it when reviewing.
+
 ## One-time setup
 
 Done once when the project was created (M3), and kept here to rebuild it. Run

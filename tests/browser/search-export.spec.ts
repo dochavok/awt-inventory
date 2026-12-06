@@ -4,6 +4,7 @@
 // and the JSON export (EX-4), with signal and without (NF-3); the new screens
 // fit a phone (NF-1) and link to their help page (DOC-1). Each test signs up
 // its own made-up player.
+// Importing a file (IM-1) is on the same screen, so its tests are here too.
 
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -451,6 +452,117 @@ browserRule(
       file.data.characters[0]!.entries.map((e) => e.name),
       "Wren's entries in the export made offline",
     ).toEqual(["Silk Rope"]);
+  },
+);
+
+// ---------------------------------------------------------------- import (IM-1)
+
+const importForm = (page: Page) => page.getByRole("form", { name: "Import" });
+
+/** Opens the print and export screen from the account page, and chooses a file to import there. */
+async function chooseImport(page: Page, file: { name: string; text: string }): Promise<void> {
+  await page.getByRole("link", { name: "Account" }).click();
+  await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on the account page");
+  await expect(importForm(page), "the import form").toBeVisible();
+  await importForm(page)
+    .getByLabel("File to import")
+    .setInputFiles({ name: file.name, mimeType: "application/json", buffer: Buffer.from(file.text) });
+}
+
+browserRule(
+  { req: ["TF-13", "IM-1"], m: "M5" },
+  "a player imports a file: the app shows what it will add, and stores it only once they confirm",
+  async ({ page }) => {
+    await signUp(page);
+    const file = {
+      characters: [
+        {
+          character: { name: "Wren", className: "Rogue", level: 3 },
+          entries: [{ category: "items", name: "Silk Rope", quantity: 2 }],
+        },
+      ],
+    };
+    await chooseImport(page, { name: "wren.json", text: JSON.stringify(file) });
+    const preview = importForm(page).getByRole("list", { name: "What the import will do" });
+    await expect(preview, "the import preview").toContainText("Wren");
+    await expect(preview, "the import preview").toContainText("Silk Rope");
+    await page.getByRole("link", { name: "Characters" }).click();
+    await expect(page.getByRole("link", { name: "Wren" }), "Wren before confirming").toHaveCount(0);
+
+    await chooseImport(page, { name: "wren.json", text: JSON.stringify(file) });
+    await tap(importForm(page).getByRole("button", { name: "Import", exact: true }), "the Import button");
+    await expect(importForm(page), "the import's result").toContainText(/imported/i);
+    await page.getByRole("link", { name: "Characters" }).click();
+    await tap(page.getByRole("link", { name: "Wren" }), "Wren on the characters list");
+    const wren = /#\/characters\/([^/]+)$/.exec(page.url())?.[1];
+    expect(wren, "Wren's address").toBeTruthy();
+    await openCategory(page, wren!, "items", "Items");
+    await expect(page.getByText("Silk Rope"), "Wren's Silk Rope").toBeVisible();
+  },
+);
+
+browserRule(
+  { req: ["TF-13", "IM-1"], m: "M5" },
+  "a file with a problem lists it, naming the character and entry, and offers no Import button",
+  async ({ page }) => {
+    await signUp(page);
+    const file = {
+      characters: [
+        {
+          character: { name: "Wren", className: "Rogue", level: 3 },
+          entries: [{ category: "weapons", name: "Short Sword", hands: 3 }],
+        },
+      ],
+    };
+    await chooseImport(page, { name: "wren.json", text: JSON.stringify(file) });
+    const problems = importForm(page).getByRole("list", { name: "Problems in the file" });
+    await expect(problems.getByRole("listitem"), "the problems listed").toHaveText([
+      "Wren, Short Sword: hands must be 1 or 2",
+    ]);
+    await expect(
+      importForm(page).getByRole("button", { name: "Import", exact: true }),
+      "the Import button with a problem in the file",
+    ).toHaveCount(0);
+  },
+);
+
+browserRule(
+  { req: ["TF-13", "IM-1"], m: "M5" },
+  "the template the app offers can be saved, and imports as it is",
+  async ({ page }) => {
+    await signUp(page);
+    await page.getByRole("link", { name: "Account" }).click();
+    await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on the account page");
+    const saved = await save(page, importForm(page).getByRole("link", { name: /template/i }), "the template");
+    const text = new TextDecoder().decode(saved.bytes);
+    const name = (JSON.parse(text) as { characters: { character: { name: string } }[] }).characters[0]!.character.name;
+    await chooseImport(page, { name: saved.name, text });
+    await tap(importForm(page).getByRole("button", { name: "Import", exact: true }), "the Import button");
+    await expect(importForm(page), "the import's result").toContainText(/imported/i);
+    await page.getByRole("link", { name: "Characters" }).click();
+    await expect(page.getByRole("link", { name }), `${name} on the characters list`).toBeVisible();
+  },
+);
+
+browserRule(
+  { req: ["NF-3", "IM-1"], m: "M5" },
+  "without signal, importing says it needs signal and offers no Import button",
+  async ({ page, context }) => {
+    await signUp(page);
+    await expect(connection(page), "the account, sent").toBeHidden({ timeout: 20_000 });
+    await page.getByRole("link", { name: "Account" }).click();
+    await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on the account page");
+    await expect(importForm(page), "the import form").toBeVisible();
+    await context.setOffline(true);
+    const file = { characters: [{ character: { name: "Wren", className: "Rogue", level: 3 } }] };
+    await importForm(page)
+      .getByLabel("File to import")
+      .setInputFiles({ name: "wren.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+    await expect(importForm(page), "the import form offline").toContainText(/needs signal/i);
+    await expect(
+      importForm(page).getByRole("button", { name: "Import", exact: true }),
+      "the Import button offline",
+    ).toHaveCount(0);
   },
 );
 
