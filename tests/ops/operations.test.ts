@@ -10,6 +10,7 @@ import { parse } from "yaml";
 import { backupPlan } from "../../src/server/backup";
 import { rule } from "../support/rule";
 import { exportRequest } from "../../src/server/backup";
+import { firebaseConfig } from "../../src/app/firebase-config";
 
 const ROOT = new URL("../../", import.meta.url);
 
@@ -438,6 +439,22 @@ rule(
       expect(sources("base-uri"), `${path}'s base-uri`).toEqual(["'none'"]);
       expect(sources("form-action"), `${path}'s form-action`).toEqual(["'self'"]);
     }
+  },
+);
+
+rule(
+  { req: ["NF-16"], m: "M4" },
+  "Google sign-in's page is on the address the app was opened at; the emulator build has none",
+  () => {
+    const project = { VITE_FIREBASE_API_KEY: "key", VITE_FIREBASE_PROJECT_ID: "awt-test", VITE_FIREBASE_APP_ID: "app" };
+    for (const host of ["awt-inventory.web.app", "awt-inventory.firebaseapp.com"]) {
+      const opened = firebaseConfig(project, host);
+      expect(opened.emulators, `opened at ${host}: the real project`).toBe(false);
+      expect(opened.config, `opened at ${host}: the sign-in domain`).toHaveProperty("authDomain", host);
+    }
+    const local = firebaseConfig({}, "localhost:4173");
+    expect(local.emulators, "with no project: the emulators").toBe(true);
+    expect(local.config, "with no project: no sign-in domain").not.toHaveProperty("authDomain");
   },
 );
 

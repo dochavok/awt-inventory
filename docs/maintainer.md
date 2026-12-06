@@ -42,14 +42,13 @@ The `production` environment holds:
 | Kind | Name | What |
 |---|---|---|
 | Variable | `VITE_FIREBASE_API_KEY` | The web app's config (Firebase console → Project settings → Your apps). Identifies the project; not a secret |
-| Variable | `VITE_FIREBASE_AUTH_DOMAIN` | `awt-inventory.web.app`, the app's own address, not the console's `authDomain`, so Google sign-in's page is on the app's address (NF-16). Needs `https://awt-inventory.web.app/__/auth/handler` in the web OAuth client's authorised redirect URIs (Google Cloud console → APIs & Services → Credentials → Web client (auto created by Google Service)) |
 | Variable | `VITE_FIREBASE_PROJECT_ID` | Same place, `projectId` |
 | Variable | `VITE_FIREBASE_APP_ID` | Same place, `appId` |
 | Variable | `VITE_SENTRY_DSN` | Sentry → project settings → Client Keys (DSN). Not a secret |
 | Secret | `GCP_WORKLOAD_IDENTITY_PROVIDER` | The Workload Identity provider's full name (one-time setup, below) |
 | Secret | `GCP_DEPLOY_SERVICE_ACCOUNT` | `github-deploy@awt-inventory.iam.gserviceaccount.com` |
 
-`firebase.json`'s `Content-Security-Policy` (NF-16) names where the app may connect, including the Sentry DSN's region (`*.ingest.us.sentry.io` in `connect-src`). It has no `frame-src`, so frames may come only from the app's own address: `VITE_FIREBASE_AUTH_DOMAIN` must stay `awt-inventory.web.app`, or Google sign-in's hidden page is blocked. Changing the DSN's region, or adding a service the app talks to, needs the policy changed in the same PR, or error reports or that service stop working. After a deploy that changes the policy, check the live headers with `curl -I https://awt-inventory.web.app/` and sign in with Google once.
+`firebase.json`'s `Content-Security-Policy` (NF-16) names where the app may connect, including the Sentry DSN's region (`*.ingest.us.sentry.io` in `connect-src`). It has no `frame-src`, so frames may come only from the app's own address. The app uses the address it was opened at as Google sign-in's domain (`src/app/firebase-config.ts`), so sign-in's page is always on it. Each address the app is served at needs `https://<address>/__/auth/handler` in the web OAuth client's authorised redirect URIs (Google Cloud console → APIs & Services → Credentials → Web client (auto created by Google Service)); `awt-inventory.web.app`'s was added for 0.15.1, and `awt-inventory.firebaseapp.com`'s is there by default. Changing the DSN's region, or adding a service the app talks to, needs the policy changed in the same PR, or error reports or that service stop working. After a deploy that changes the policy, check the live headers with `curl -I https://awt-inventory.web.app/` and sign in with Google once.
 
 ## Changing reference data, and rebuilding the skill list
 

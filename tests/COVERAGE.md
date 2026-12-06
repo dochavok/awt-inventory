@@ -129,7 +129,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | NF-13 | Must | M2 | access/accounts.test.ts (5), access/privacy.test.ts (6), browser/characters.spec.ts (1), data/accounts.test.ts (5), ops/operations.test.ts (1) |
 | NF-14 | Must | M4 | app/version-checks.test.ts (6), browser/phone.spec.ts (6) |
 | NF-15 | Must | M4 | browser/security-policy.spec.ts (1), ops/operations.test.ts (1) |
-| NF-16 | Must | M4 | browser/security-policy.spec.ts (2), ops/operations.test.ts (3) |
+| NF-16 | Must | M4 | browser/security-policy.spec.ts (2), ops/operations.test.ts (4) |
 | TF-1 | Must | M1 | meta/requirements.test.ts (1) |
 | TF-2 | Must | M1 | access/firestore-store.test.ts (1), meta/requirements.test.ts (1) |
 | TF-3 | Must | M1 | meta/scenarios.test.ts (1), meta/test-change-check.test.ts (1), rules/equipping.test.ts (2), rules/totals.test.ts (2) |

@@ -17,6 +17,7 @@ import { createAccounts, type Accounts, type KeptSignUps } from "../data/account
 import { createFirestoreStore, loadWholeAccount, type RefusedChange } from "../data/firestore-store";
 // Section 13: data/'s files, read and checked when the app was built (RD-4), so nothing is parsed here (NF-4).
 import ref from "virtual:reference-data";
+import { firebaseConfig } from "./firebase-config";
 import { SHOW_SKILL_TEXT } from "./settings";
 import type { AppSettings, InventoryStore } from "../data/store";
 import { systemClock } from "../platform/clock";
@@ -44,23 +45,6 @@ export interface Services {
   onWriteRefused(listener: (change: RefusedChange) => void): () => void;
   /** NF-3: reads the whole account, so all of it stays on the phone for use without signal. */
   loadWholeAccount(): Promise<void>;
-}
-
-const env = import.meta.env;
-
-function firebaseConfig() {
-  if (env.VITE_FIREBASE_PROJECT_ID) {
-    return {
-      config: {
-        apiKey: env.VITE_FIREBASE_API_KEY,
-        authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
-        projectId: env.VITE_FIREBASE_PROJECT_ID,
-        appId: env.VITE_FIREBASE_APP_ID,
-      },
-      emulators: false,
-    };
-  }
-  return { config: { apiKey: "demo-api-key", projectId: "demo-awt-inventory" }, emulators: true };
 }
 
 /**
@@ -92,7 +76,7 @@ export function createServices(): Services {
   const refusedListeners = new Set<(change: RefusedChange) => void>();
   let lastLoad: { uid: string; at: number } | undefined;
   let loading: { uid: string; done: Promise<void> } | undefined;
-  const { config, emulators } = firebaseConfig();
+  const { config, emulators } = firebaseConfig(import.meta.env, window.location.host);
   const app = initializeApp(config);
   const firebaseAuth = startFirebaseAuth(app);
   // NF-3: what the phone has read stays in its own storage, so it's still there
