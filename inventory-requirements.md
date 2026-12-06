@@ -512,6 +512,7 @@ These describe *how well* the app must work, not what it does. **M2+** means the
 - Deploy credentials live only in a GitHub environment that only `main` can use.
 - Dependabot keeps dependencies up to date.
 - Each workflow refers to every action it uses by a full commit SHA, with its version in a comment (`actions/checkout@<sha> # v7.0.1`), so moving a tag can't change what CI or the deploy runs. Dependabot updates the pins.
+- Code scanning (CodeQL) checks `main` on every push and once a week, never pull requests, so what it finds is seen only by the maintainer, never posted on a public pull request.
 
 **NF-12 · Must · M3: Error reports.** Errors in the app are reported to the maintainer automatically. Reports never include game records, or the signed-in user's display name or email address. Other email addresses in an error's text, in the usual form (e.g. `jo@example.test`), are replaced too. Refusals the app shows the user, such as a name already in use or a full slot, aren't errors and aren't reported. A change the server refuses when it syncs is still reported, so the maintainer sees the app and the server disagreeing.
 
