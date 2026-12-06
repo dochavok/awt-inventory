@@ -416,7 +416,6 @@ rule(
         "default-src",
         "form-action",
         "frame-ancestors",
-        "frame-src",
         "object-src",
         "script-src",
       ]);
@@ -431,9 +430,10 @@ rule(
           "https://*.ingest.us.sentry.io",
         ].sort(),
       );
-      expect(sources("frame-src"), `${path}'s frame-src: Google sign-in's page`).toEqual([
-        "https://awt-inventory.firebaseapp.com",
-      ]);
+      // No frame-src: frames fall back to default-src, so Google sign-in's page is on the app's own address.
+      expect(policy.has("frame-src"), `${path}'s frame-src: Google sign-in's page, on the app's own address`).toBe(
+        false,
+      );
       expect(sources("object-src"), `${path}'s object-src: plugins`).toEqual(["'none'"]);
       expect(sources("base-uri"), `${path}'s base-uri`).toEqual(["'none'"]);
       expect(sources("form-action"), `${path}'s form-action`).toEqual(["'self'"]);
