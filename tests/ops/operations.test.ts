@@ -447,6 +447,7 @@ rule(
   "Google sign-in's page is on the address the app was opened at; the emulator build has none",
   () => {
     const project = { VITE_FIREBASE_API_KEY: "key", VITE_FIREBASE_PROJECT_ID: "awt-test", VITE_FIREBASE_APP_ID: "app" };
+    // The host with a port only checks the whole host is used, port included; sign-in itself needs Hosting.
     for (const host of ["awt-inventory.web.app", "awt-inventory.firebaseapp.com", "localhost:5000"]) {
       const opened = firebaseConfig(project, host);
       expect(opened.emulators, `opened at ${host}: the real project`).toBe(false);
