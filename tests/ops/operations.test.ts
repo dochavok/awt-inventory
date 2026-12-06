@@ -447,10 +447,15 @@ rule(
   "Google sign-in's page is on the address the app was opened at; the emulator build has none",
   () => {
     const project = { VITE_FIREBASE_API_KEY: "key", VITE_FIREBASE_PROJECT_ID: "awt-test", VITE_FIREBASE_APP_ID: "app" };
-    for (const host of ["awt-inventory.web.app", "awt-inventory.firebaseapp.com"]) {
+    for (const host of ["awt-inventory.web.app", "awt-inventory.firebaseapp.com", "localhost:5000"]) {
       const opened = firebaseConfig(project, host);
       expect(opened.emulators, `opened at ${host}: the real project`).toBe(false);
-      expect(opened.config, `opened at ${host}: the sign-in domain`).toHaveProperty("authDomain", host);
+      expect(opened.config, `opened at ${host}: the project, with the sign-in domain on that address`).toEqual({
+        apiKey: "key",
+        authDomain: host,
+        projectId: "awt-test",
+        appId: "app",
+      });
     }
     const local = firebaseConfig({}, "localhost:4173");
     expect(local.emulators, "with no project: the emulators").toBe(true);
