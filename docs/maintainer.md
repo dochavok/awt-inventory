@@ -186,6 +186,25 @@ dismiss it as "vulnerable code not used" and record why in the brain.
   Google Cloud console → Error Reporting. The functions never log report text.
 - **Deploys:** the repository's Actions tab, workflow "Deploy".
 
+## Reading code scanning alerts
+
+CodeQL (`.github/workflows/codeql.yml`) checks the app's code and the
+workflows on every push to `main` and every Monday morning (NF-11). Its
+findings are listed under the repository's **Security → Code scanning**, which
+only people with write access can see. Look there after each merge and once a
+week, alongside Dependabot.
+
+- **A real finding is a security weakness:** never describe it in a public
+  issue, pull request, commit message, branch name or code comment. Record it
+  privately (a draft security advisory, under **Security → Advisories**), then
+  fix it under a neutral description. The alert closes itself once a scan of
+  `main` no longer finds it.
+- **A false positive or a risk accepted on purpose:** dismiss it with the
+  matching reason and a short private comment.
+- **Never let it run on pull requests:** there its findings would be posted on
+  the pull request for anyone to read. A test fails if a workflow that runs
+  CodeQL is started by a pull request.
+
 ## Backups and restoring
 
 The database is exported every night at 03:00 UTC to the backup project and

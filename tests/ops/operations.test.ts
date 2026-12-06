@@ -102,6 +102,46 @@ rule(
 );
 
 rule(
+  { req: ["NF-11"], m: "M5" },
+  "code scanning checks main on every push and weekly, and never runs on a pull request",
+  () => {
+    type Workflow = {
+      on?: string | string[] | Record<string, unknown>;
+      jobs?: Record<string, { uses?: string; steps?: { uses?: string }[] }>;
+    } | null;
+    // `on:` may be one event, a list of events or a map of events to their settings.
+    const triggers = (workflow: Workflow) => {
+      const on = workflow?.on ?? [];
+      return typeof on === "string" ? [on] : Array.isArray(on) ? on : Object.keys(on);
+    };
+    const settings = (workflow: Workflow) =>
+      (typeof workflow?.on === "object" ? workflow.on : {}) as Record<string, unknown>;
+    const scans = (workflow: Workflow) =>
+      Object.values(workflow?.jobs ?? {}).some((job) =>
+        [job.uses, ...(job.steps ?? []).map((step) => step.uses)].some((uses) =>
+          uses?.startsWith("github/codeql-action/analyze@"),
+        ),
+      );
+    const codeql = parse(read(".github/workflows/codeql.yml")) as Workflow;
+    expect(scans(codeql), "codeql.yml runs CodeQL's analysis").toBe(true);
+    expect(triggers(codeql).sort(), "what starts code scanning").toEqual(["push", "schedule"]);
+    expect(settings(codeql).push, "the pushes code scanning checks").toEqual({ branches: ["main"] });
+    const schedule = settings(codeql).schedule as { cron?: string }[] | undefined;
+    expect(schedule?.length, "code scanning's schedule entries").toBe(1);
+    expect(schedule?.[0]?.cron, "code scanning's schedule: once a week").toMatch(/^\d+ \d+ \* \* [0-6]$/);
+    const workflows = readdirSync(new URL(".github/workflows/", ROOT)).filter((f) => /\.ya?ml$/.test(f));
+    for (const file of workflows) {
+      const workflow = parse(read(`.github/workflows/${file}`)) as Workflow;
+      if (!scans(workflow)) continue;
+      expect(
+        triggers(workflow).filter((t) => t.startsWith("pull_request")),
+        `${file}: code scanning's pull request triggers`,
+      ).toEqual([]);
+    }
+  },
+);
+
+rule(
   { req: ["NF-10"], m: "M3" },
   "the database is backed up every night, encrypted, to another project, and kept 30 days",
   () => {

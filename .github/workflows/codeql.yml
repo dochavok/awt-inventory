@@ -1,0 +1,39 @@
+# Code scanning for AWT Inventory (requirements NF-11).
+#
+# CodeQL checks the app's TypeScript and these workflows on every push to main
+# and once a week. It never runs on pull requests: there its findings would be
+# posted on the pull request, which anyone can read in this public repository.
+# On main they go only to the repository's code scanning alerts, which need
+# write access to see (docs/maintainer.md, "Reading code scanning alerts").
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
