@@ -367,7 +367,7 @@ A two-handed weapon gives no Dual Wielding warning until Q1 is answered. The war
 - manual grants, each with its reason and everything it grants (GR-2);
 - the character's notes.
 
-The card text of skills is included only if the user ticks *include skill text*, to keep the sheet short. The sheet is readable on a phone screen and prints on Letter or A4 paper.
+The card text of skills is included only if the user ticks *include skill text*, to keep the sheet short. The sheet is readable on a phone screen and prints on Letter or A4 paper. A section's heading is never the last line of a page. Line breaks in the player's text are kept, except blank lines before and after it, and a word too long for a line carries on over the next.
 
 **EX-2 · Must · M3: Saved to the phone.** The PDF can be saved to the phone's files (e.g. the iPhone Files app), so it opens later with no signal. The file is named for the character, or "AWT-characters" for all of them, and the day, with hyphens in place of spaces (e.g. `Wren-2026-06-13.pdf`).
 
