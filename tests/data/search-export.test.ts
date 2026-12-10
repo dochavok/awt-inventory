@@ -717,6 +717,7 @@ rule(
       pageEnds.push(first[lines - 1]!);
       pageLengths.push(lines);
     }
+    expect(pageEnds, "page 1 ending with the grant itself, while it fits").toContain("Shrine pact: CM +2");
     expect(pageEnds.at(-1), "page 1's last line, once the items fill it").toMatch(/^1 x Trinket/);
     expect(pageEnds, "the last lines of Wren's page 1").not.toContain("Manual grants");
     // It moves only when it must: the last time both still fit, page 1 was full but for what the
