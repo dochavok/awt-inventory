@@ -357,10 +357,14 @@ A two-handed weapon gives no Dual Wielding warning until Q1 is answered. The war
 **EX-1 · Must · M3: Printable character sheet.** The user can create a PDF for one character, or for all characters that aren't retired. For each character it shows:
 
 - name, class and level;
+- any over-limit alerts, worded as on the character's page (EQ-8);
 - the totals with their breakdowns (once M4 exists), including damage with where it comes from (GR-13), and under each total its situational grants and dice (GR-4), marked as not added in;
-- what's equipped (the paper doll and arcane slots);
-- every category with quantities, and skills with their usage and tier;
+- the effects that apply now, with their sources (GR-6);
+- the paper doll: what's in each slot, the empty slots listed together, and where each extra slot comes from (EQ-5);
+- the arcane slots: what's in them, how many are used and allowed, and where they come from (EQ-6, EQ-7);
+- every category with quantities, with each active ally and each active item that isn't arcane marked *active* (IN-9, IN-17), and skills with their usage and tier;
 - titles with their descriptions;
+- manual grants, each with its reason and everything it grants (GR-2);
 - the character's notes.
 
 The card text of skills is included only if the user ticks *include skill text*, to keep the sheet short. The sheet is readable on a phone screen and prints on Letter or A4 paper.
@@ -602,7 +606,7 @@ Each milestone from M2 on is done when all of its tests from M1 pass, with no te
 | **M2: Core records** | Accounts and privacy (AC, PV); characters and titles (CH, TI-1 to TI-4); inventory (IN, except IN-11 and IN-17); skills from the list (SK-1 to SK-5, SK-8); history (HI-1 to HI-4); reference data and its CI checks (RD); home screen (NF-2); invite-only sign-up (NF-13). Runs in a test environment only. | none |
 | **M3: Search, export and first release** | Search (SE), both exports (EX), working offline (NF-3), reports to the maintainer (SP-1 to SP-3), acquisition sources (IN-11), history filters (HI-5). Operations: hosting, protected deployment, backups with a tested restore, error reports (NF-10 to NF-12); phone-sized browser tests (TF-13); the maintainer guide; the documentation site, with pages for everything built so far (section 19). Then Craig's trial (TF-14). | **0.x**, for Craig only |
 | **M4: Equipping and totals** | Grants (GR-1 to GR-5), with effects as grants (GR-6); class bonus, CM, mitigation, hearts and dice (GR-7 to GR-12); damage (GR-13); paper doll, hands, arcane slots and over-limit alerts (EQ-1 to EQ-8); title grants (TI-5); skill grants and the record check (SK-6, SK-7); new versions picked up while the app is open (NF-14); not shown inside other sites (NF-15); only the app's own code runs (NF-16). | 0.x |
-| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); active items (IN-17); skill list changes (SK-9); import (IM-1). Then a full review of the user documentation, and invite-only sign-up is lifted (NF-13). | **1.0**, open to players |
+| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); active items (IN-17); skill list changes (SK-9); import (IM-1); the printable sheet's alerts, effects, empty slots, slot sources, arcane slot count, active marks and manual grants (EX-1). Then a full review of the user documentation, and invite-only sign-up is lifted (NF-13). | **1.0**, open to players |
 | **M6: Waiting on the DMs** | Quickslots, DM Arcane and ally rules (QS-1, DA-1, AL-1), each written out in full and approved once its DM answer arrives. | 1.x |
 | **M7: Faire-day to-do list** | Reviewed with Craig first, then TD-1 to TD-6. | 1.x |
 

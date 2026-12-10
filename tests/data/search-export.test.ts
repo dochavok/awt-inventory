@@ -575,6 +575,129 @@ rule(
   },
 );
 
+/** Aldric with his grants and equipment, and what his PDF prints: its lines, and as one text where long lines wrap. */
+async function aldricPrinted() {
+  const { bram, aldric } = await bramWithTwo({ full: true });
+  const characterId = aldric.character.id;
+  const lines = async () => {
+    const pdf = await bram.printablePdf({ characterIds: [characterId], includeSkillText: false, paper: "letter" });
+    return (await pdfPageTexts(pdf.bytes)).join("\n").split("\n");
+  };
+  return { bram, aldric, characterId, lines, text: async () => (await lines()).join(" ") };
+}
+
+rule(
+  { req: ["EX-1", "EQ-5"], m: "M5" },
+  "the sheet lists the empty slots together, and says where an extra slot comes from, empty or not",
+  async () => {
+    const { bram, aldric, characterId, lines, text } = await aldricPrinted();
+    await bram.addManualGrant(characterId, "Shrine pact", [{ kind: "slots", slotKind: "back", amount: 1 }]);
+    await bram.equip(aldric.entries.get("aldric-cloak")!.id, "back");
+    expect(await lines(), "Aldric's standard Back slot").toContain("Back: Spare Cloak");
+    expect(await text(), "Aldric's empty slots").toContain(
+      "Empty: Shoulder, Neck, Back 2 (from Manual grant: Shrine pact), Right Hand (Ring), Left Hand (Ring), " +
+        "Pants, Belt, Relic, Tail, Off hand Arcane",
+    );
+    const pack = await bram.addEntry(characterId, { category: "armor", name: "Traveller's Pack", slotKind: "back" });
+    await bram.equip(pack.id, "back");
+    expect(await lines(), "Aldric's extra Back slot, filled").toContain(
+      "Back 2: Traveller's Pack (from Manual grant: Shrine pact)",
+    );
+    expect(await text(), "Aldric's empty slots, Back 2 filled").toContain("Empty: Shoulder, Neck, Right Hand (Ring),");
+  },
+);
+
+rule(
+  { req: ["EX-1", "EQ-6", "EQ-7"], m: "M5" },
+  "the sheet says how many arcane slots are used and allowed, and where they come from",
+  async () => {
+    const { bram, isolde } = await bramWithTwo({ full: true });
+    await bram.addManualGrant(isolde.character.id, "Shrine pact", [{ kind: "arcane-slots", amount: 1 }]);
+    const pdf = await bram.printablePdf({
+      characterIds: [isolde.character.id],
+      includeSkillText: false,
+      paper: "letter",
+    });
+    expect((await pdfPageTexts(pdf.bytes)).join(" ").replaceAll("\n", " "), "Isolde's arcane slots").toContain(
+      "Arcane slots: 1 of 6 used (3 to start, 2 from the level chart, 1 from Manual grant: Shrine pact)",
+    );
+  },
+);
+
+rule(
+  { req: ["EX-1", "IN-9", "IN-17"], m: "M5" },
+  "the sheet marks active allies and active items that aren't arcane, and nothing else",
+  async () => {
+    const { bram, characterId, lines } = await aldricPrinted();
+    await bram.addEntry(characterId, { category: "items", name: "Silk Rope", arcane: false, active: false });
+    const printed = await lines();
+    for (const line of ["1 x Grey Fang (active)", "1 x Hooded Lantern (active)"]) {
+      expect(printed, "what's active on Aldric's sheet").toContain(line);
+    }
+    // An inactive ally and item, an arcane item and a weapon in their slots, and a consumable.
+    for (const line of ["1 x Old Mule", "1 x Silk Rope", "1 x Amber Charm", "1 x Duskfang", "3 x Healing Draught"]) {
+      expect(printed, "what isn't active on Aldric's sheet").toContain(line);
+    }
+  },
+);
+
+rule(
+  { req: ["EX-1", "GR-2", "GR-6"], m: "M5" },
+  "the sheet lists manual grants with their reasons and everything they grant, and the effects that apply with their sources",
+  async () => {
+    const { bram, characterId, lines } = await aldricPrinted();
+    const before = await lines();
+    for (const heading of ["Manual grants", "Effects"]) {
+      expect(before, `Aldric's sheet with no ${heading}`).not.toContain(heading);
+    }
+    await bram.addManualGrant(characterId, "DM ruling, Faire 2026", [
+      { kind: "cm", amount: 2 },
+      { kind: "permission", permission: "dual-wielding" },
+      { kind: "allowance", rarity: "legendary", amount: 1 },
+    ]);
+    await bram.addManualGrant(characterId, "Shrine pact", [
+      { kind: "effect", effect: "resistance", text: "fire", condition: "at night" },
+    ]);
+    const printed = await lines();
+    const after = (heading: string, count: number) => {
+      const at = printed.indexOf(heading);
+      expect(at, `the ${heading} heading on Aldric's sheet`).toBeGreaterThanOrEqual(0);
+      return printed.slice(at + 1, at + 1 + count);
+    };
+    expect(after("Manual grants", 2), "Aldric's manual grants on the sheet").toEqual([
+      "DM ruling, Faire 2026: CM +2 · Permission: Dual Wielding · +1 Legendary allowance",
+      "Shrine pact: Resistance: fire (at night)",
+    ]);
+    expect(after("Effects", 1), "Aldric's effects on the sheet").toEqual([
+      "Resistance: fire (at night) · Manual grant: Shrine pact",
+    ]);
+  },
+);
+
+rule(
+  { req: ["EX-1", "EQ-8"], m: "M5" },
+  "the sheet shows over-limit alerts as the character's page words them, the lost grant named, and none without one",
+  async () => {
+    const { bram, aldric, characterId, lines, text } = await aldricPrinted();
+    expect(await lines(), "Aldric's sheet with nothing over its limit").not.toContain("Over the limit");
+    const sash = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Wayfarer's Sash",
+      arcane: false,
+      grants: [{ kind: "slots", slotKind: "back", amount: 1 }],
+    });
+    const pack = await bram.addEntry(characterId, { category: "armor", name: "Traveller's Pack", slotKind: "back" });
+    await bram.equip(aldric.entries.get("aldric-cloak")!.id, "back");
+    await bram.equip(pack.id, "back");
+    await bram.markTraded(sash.id, { kind: "traded" });
+    const printed = await text();
+    const [alert, ...more] = await bram.alerts(characterId);
+    expect(more, "Aldric's other alerts").toEqual([]);
+    expect(alert!.message, "Aldric's alert").toContain("Wayfarer's Sash, which you traded");
+    expect(printed, "Aldric's alert on the sheet").toContain(`Over the limit ${alert!.message}`);
+  },
+);
+
 // ---------------------------------------------------------------- JSON export (EX-4)
 
 rule(
