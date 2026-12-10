@@ -698,6 +698,28 @@ rule(
   },
 );
 
+rule(
+  { req: ["EX-1"], m: "M5" },
+  "a section's heading is never the last line of a page, with what it's about on the next",
+  async () => {
+    const { bram } = await bramWithTwo();
+    const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3 });
+    await bram.addManualGrant(wren.id, "Shrine pact", [{ kind: "cm", amount: 2 }]);
+    const pageEnds: string[] = [];
+    // One more line each time, so the Manual grants heading passes the foot of the first page.
+    for (let items = 1; items <= 45; items++) {
+      await bram.addEntry(wren.id, { category: "items", name: `Trinket ${items}`, arcane: false, active: false });
+      const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+      const first = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+      // The last line before the footer.
+      pageEnds.push(first[first.findIndex((line) => line.startsWith("Created ")) - 1]!);
+    }
+    expect(pageEnds, "page 1 ending with the grant itself, when it just fits").toContain("Shrine pact: CM +2");
+    expect(pageEnds.at(-1), "page 1's last line, once the items fill it").toMatch(/^1 x Trinket/);
+    expect(pageEnds, "the last lines of Wren's page 1").not.toContain("Manual grants");
+  },
+);
+
 // ---------------------------------------------------------------- JSON export (EX-4)
 
 rule(
