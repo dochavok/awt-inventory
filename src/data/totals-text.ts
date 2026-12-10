@@ -159,9 +159,9 @@ export const arcaneSources = (arcane: Pick<ArcaneState, "starting" | "fromLevels
     ...arcane.grants.map((g) => `${g.amount} from ${sourceLabel(g.source)}`),
   ].join(", ");
 
-/** Where an extra slot comes from (EQ-5), e.g. "from Title: Wanderer"; nothing for a standard one. */
-export const slotFrom = (slot: Pick<SlotView, "source">) =>
-  slot.source ? `from ${sourceLabel(slot.source)}` : undefined;
+/** An extra slot's `from` (EQ-5), e.g. "from Title: Wanderer"; none for a standard slot. */
+export const slotFrom = (slot: Pick<SlotView, "source">): { from?: string } =>
+  slot.source ? { from: `from ${sourceLabel(slot.source)}` } : {};
 
 export interface TotalRow {
   label: string;

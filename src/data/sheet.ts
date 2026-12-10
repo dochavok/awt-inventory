@@ -14,7 +14,6 @@ import type {
   ReferenceData,
   SkillEntry,
   SlotState,
-  SlotView,
   Title,
   Totals,
 } from "../rules/types";
@@ -56,12 +55,6 @@ function sheetTotals(totals: Totals): NonNullable<SheetPage["totals"]> {
   return [cm, mitigation, hearts, dice, damage];
 }
 
-/** An extra slot's source (EQ-5), as a line's `from`; nothing for a standard slot. */
-function fromOf(slot: SlotView): { from?: string } {
-  const from = slotFrom(slot);
-  return from ? { from } : {};
-}
-
 /**
  * EX-1: what's equipped, slot by slot in paper-doll order, then the arcane slots (EQ-5, EQ-7),
  * each with where it comes from if it's an extra slot, and its "Needs …" marks, if any (EQ-9).
@@ -73,7 +66,7 @@ function sheetEquipped(slots: SlotState, marks: PermissionMark[]): SheetPage["eq
   };
   return [
     ...slots.kinds.flatMap((k) =>
-      k.slots.flatMap((s) => (s.occupant ? [{ ...line(s.label, s.occupant), ...fromOf(s) }] : [])),
+      k.slots.flatMap((s) => (s.occupant ? [{ ...line(s.label, s.occupant), ...slotFrom(s) }] : [])),
     ),
     ...slots.arcane.occupants.map((o) => line("Arcane", o)),
   ];
@@ -112,7 +105,7 @@ export function buildSheet(
         effects: effectLines(totals, ref),
         equipped: sheetEquipped(slots, marks),
         emptySlots: slots.kinds.flatMap((k) =>
-          k.slots.filter((s) => !s.occupant).map((s) => ({ slot: s.label, ...fromOf(s) })),
+          k.slots.filter((s) => !s.occupant).map((s) => ({ slot: s.label, ...slotFrom(s) })),
         ),
         arcane: { count: arcaneCount(slots.arcane), from: arcaneSources(slots.arcane) },
         categories: SHEET_CATEGORIES.map((category) => ({
@@ -246,6 +239,11 @@ class Writer {
     }
   }
 
+  /** A section's heading. */
+  heading(text: string): void {
+    this.text(text, { bold: true, size: 13, gap: 8 });
+  }
+
   footer(text: string): void {
     const total = this.pages.length;
     const font = this.fonts.regular;
@@ -289,14 +287,14 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
     w.text(c.name, { bold: true, size: 18 });
     w.text(`${c.className}, level ${c.level}`, { gap: 2 });
     if (c.alerts.length > 0) {
-      w.text("Over the limit", { bold: true, size: 13, gap: 8 });
+      w.heading("Over the limit");
       for (const alert of c.alerts) w.text(alert, { indent: 12 });
-    }
-    for (const [i, total] of (c.totals ?? []).entries()) {
-      const lines = total.lines.map((l) => `${l.label} ${l.value}`).join(", ");
       // The totals have no heading, so a gap sets them apart from the alerts.
-      const gap = i === 0 && c.alerts.length > 0 ? 8 : 0;
-      w.text(`${total.label}: ${total.value}${lines ? ` (${lines})` : ""}`, { gap });
+      w.y -= 8;
+    }
+    for (const total of c.totals ?? []) {
+      const lines = total.lines.map((l) => `${l.label} ${l.value}`).join(", ");
+      w.text(`${total.label}: ${total.value}${lines ? ` (${lines})` : ""}`);
       // EX-1, GR-4: under the total, marked as never added to it; each grant starts its own line.
       if (total.situational.length > 0) {
         w.text("Situational, not added in:", { indent: 12, size: 10 });
@@ -304,10 +302,10 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
       }
     }
     if (c.effects.length > 0) {
-      w.text("Effects", { bold: true, size: 13, gap: 8 });
+      w.heading("Effects");
       for (const effect of c.effects) w.text(effect, { indent: 12 });
     }
-    w.text("Equipped", { bold: true, size: 13, gap: 8 });
+    w.heading("Equipped");
     for (const q of c.equipped) {
       w.text(`${q.slot}: ${q.entry}${brackets(q.from)}${brackets(q.marks?.join(", "))}`, { indent: 12 });
     }
@@ -318,11 +316,11 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
     w.text(`${c.arcane.count}${brackets(c.arcane.from)}`, { indent: 12 });
     for (const { category, entries } of c.categories) {
       if (entries.length === 0) continue;
-      w.text(categoryName(category), { bold: true, size: 13, gap: 8 });
+      w.heading(categoryName(category));
       for (const e of entries) w.text(`${e.quantity} × ${e.name}${e.active ? " (active)" : ""}`, { indent: 12 });
     }
     if (c.skills.length > 0) {
-      w.text("Skills", { bold: true, size: 13, gap: 8 });
+      w.heading("Skills");
       for (const s of c.skills) {
         const tier = s.tier === "normal" ? "" : `, ${s.tier === "epic" ? "Epic" : "Legendary"}`;
         w.text(`${s.name} (${s.usage}${tier})`, { indent: 12 });
@@ -330,19 +328,19 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
       }
     }
     if (c.titles.length > 0) {
-      w.text("Titles", { bold: true, size: 13, gap: 8 });
+      w.heading("Titles");
       for (const t of c.titles) {
         w.text(t.name, { indent: 12 });
         if (t.description) w.text(t.description, { indent: 24, size: 10 });
       }
     }
     if (c.manualGrants.length > 0) {
-      w.text("Manual grants", { bold: true, size: 13, gap: 8 });
+      w.heading("Manual grants");
       // Not commas between them: an effect's own text may have them (GR-6).
       for (const m of c.manualGrants) w.text(`${m.reason}: ${m.grants.join(" · ")}`, { indent: 12 });
     }
     if (c.notes) {
-      w.text("Notes", { bold: true, size: 13, gap: 8 });
+      w.heading("Notes");
       w.text(c.notes, { indent: 12 });
     }
   }

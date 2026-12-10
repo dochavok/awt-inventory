@@ -55,10 +55,9 @@ export function savedNotice(
  * from if a grant gives it, and what's in it or "Empty".
  */
 export function slotParts(slot: SlotView): { label: string; from?: string; holds: string } {
-  const from = slotFrom(slot);
   return {
     label: slot.label,
-    ...(from ? { from } : {}),
+    ...slotFrom(slot),
     holds: slot.occupant?.name ?? "Empty",
   };
 }
