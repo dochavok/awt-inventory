@@ -1,7 +1,7 @@
 // Search and export (section 10: SE-1 to SE-3, EX-1 to EX-5), through the
 // data layer. The PDF is checked as data (SheetDocument) and as a file.
 
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFRawStream, StandardFonts, decodePDFRawStream } from "pdf-lib";
 import { expect } from "vitest";
 import { rule } from "../support/rule";
 import { seedCharacter, seedProfile, world } from "../support/world";
@@ -726,6 +726,57 @@ rule(
     expect(pageLengths[lastFit], "lines on page 1, the last time the grant is on it").toBeGreaterThanOrEqual(
       pageLengths.at(-1)! - 2,
     );
+  },
+);
+
+rule(
+  { req: ["EX-1"], m: "M3" },
+  "line breaks in notes, title descriptions and card text are kept in the PDF, not printed as question marks",
+  async () => {
+    const w = world({ showSkillText: true });
+    w.ref.skills.find((s) => s.id === "shadow-step")!.text = "Card line one.\nCard line two.";
+    const bram = w.as("bram");
+    await seedProfile(bram, "bram");
+    const notes = "Met the ferryman.\nOwes me a boat.\r\n\r\nAsk again at dusk.";
+    const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3, notes });
+    await bram.addSkill(wren.id, { skillId: "shadow-step", howGained: "starting", levelGained: 1 });
+    await bram.addTitle({ name: "Made-up Title", description: "Title line one.\nTitle line two." });
+    const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: true, paper: "letter" });
+    const lines = (await pdfPageTexts(pdf.bytes)).join("\n").split("\n");
+    for (const [what, first, count, expected] of [
+      ["Wren's notes", "Met the ferryman.", 3, ["Met the ferryman.", "Owes me a boat.", "Ask again at dusk."]],
+      ["the title's description", "Title line one.", 2, ["Title line one.", "Title line two."]],
+      ["Shadow Step's card text", "Card line one.", 2, ["Card line one.", "Card line two."]],
+    ] as const) {
+      const at = lines.findIndex((line) => line.includes(first));
+      expect(lines.slice(at, at + count), `the lines of ${what}`).toEqual(expected);
+    }
+    expect(lines.join("\n"), "Wren's sheet").not.toContain("?");
+  },
+);
+
+rule(
+  { req: ["EX-1"], m: "M3" },
+  "a word too long for a line, such as a link, is carried on over the next lines, all of it on the page",
+  async () => {
+    const { bram } = await bramWithTwo();
+    const link = `https://example.test/${"made-up-page/".repeat(20)}end`;
+    const wren = await bram.createCharacter({
+      name: "Wren",
+      className: "Rogue",
+      level: 3,
+      notes: `See ${link} for more`,
+    });
+    const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+    const lines = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+    const notes = lines.slice(lines.indexOf("Notes") + 1).filter((line) => !line.startsWith("Created "));
+    expect(notes.join(""), "Wren's notes on the sheet, joined up").toBe(`See${link} for more`);
+    // Letter's 612 points, less the margins and the notes' indent.
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    for (const line of notes) {
+      expect(font.widthOfTextAtSize(line, 11), `the width of "${line}"`).toBeLessThanOrEqual(612 - 48 * 2 - 12);
+    }
+    expect(notes.length, "lines of Wren's notes, none broken early").toBe(5);
   },
 );
 

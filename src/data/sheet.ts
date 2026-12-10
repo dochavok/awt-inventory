@@ -208,13 +208,30 @@ class Writer {
     return out;
   }
 
+  /** A word cut into pieces that each fit `width`: just the word, unless it's too long for a line, such as a link. */
+  private pieces(word: string, font: PDFFont, size: number, width: number): string[] {
+    if (this.width(word, font, size) <= width) return [word];
+    const pieces: string[] = [];
+    let piece = "";
+    for (const ch of word) {
+      if (piece !== "" && this.width(piece + ch, font, size) > width) {
+        pieces.push(piece);
+        piece = ch;
+      } else piece += ch;
+    }
+    return [...pieces, piece];
+  }
+
   /** Words wrapped to the page's width; line breaks in the text are kept. */
   private wrap(text: string, font: PDFFont, size: number, indent: number): string[] {
     const width = this.size[0] - MARGIN * 2 - indent;
     const lines: string[] = [];
-    for (const paragraph of this.drawable(text, font).split(/\r?\n/)) {
+    // Split first: no font draws a line break, so drawable would turn it into "?".
+    for (const paragraph of text.split(/\r?\n/)) {
       let line = "";
-      for (const word of paragraph.split(" ")) {
+      const words = this.drawable(paragraph, font).split(" ");
+      // A full piece has no room for a space and the next one, so each starts its own line.
+      for (const word of words.flatMap((w) => this.pieces(w, font, size, width))) {
         const next = line === "" ? word : `${line} ${word}`;
         if (line !== "" && this.width(next, font, size) > width) {
           lines.push(line);
