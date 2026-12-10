@@ -242,9 +242,10 @@ class Writer {
   /** A section's heading, on the next page if its first line wouldn't fit under it on this one. */
   heading(text: string): void {
     const size = 13;
-    const gap = 8;
-    this.room(gap + size * 1.3 + LINE);
-    this.text(text, { bold: true, size, gap });
+    // The gap above it, taken first so a new page starts without one.
+    this.y -= 8;
+    this.room(size * 1.3 + LINE);
+    this.text(text, { bold: true, size });
   }
 
   footer(text: string): void {

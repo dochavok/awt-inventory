@@ -706,17 +706,25 @@ rule(
     const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3 });
     await bram.addManualGrant(wren.id, "Shrine pact", [{ kind: "cm", amount: 2 }]);
     const pageEnds: string[] = [];
+    const pageLengths: number[] = [];
     // One more line each time, so the Manual grants heading passes the foot of the first page.
     for (let items = 1; items <= 45; items++) {
       await bram.addEntry(wren.id, { category: "items", name: `Trinket ${items}`, arcane: false, active: false });
       const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
       const first = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
       // The last line before the footer.
-      pageEnds.push(first[first.findIndex((line) => line.startsWith("Created ")) - 1]!);
+      const lines = first.findIndex((line) => line.startsWith("Created "));
+      pageEnds.push(first[lines - 1]!);
+      pageLengths.push(lines);
     }
-    expect(pageEnds, "page 1 ending with the grant itself, when it just fits").toContain("Shrine pact: CM +2");
     expect(pageEnds.at(-1), "page 1's last line, once the items fill it").toMatch(/^1 x Trinket/);
     expect(pageEnds, "the last lines of Wren's page 1").not.toContain("Manual grants");
+    // It moves only when it must: the last time both still fit, page 1 was full but for what the
+    // heading's size and the gap above it take.
+    const lastFit = pageEnds.lastIndexOf("Shrine pact: CM +2");
+    expect(pageLengths[lastFit], "lines on page 1, the last time the grant is on it").toBeGreaterThanOrEqual(
+      pageLengths.at(-1)! - 2,
+    );
   },
 );
 
