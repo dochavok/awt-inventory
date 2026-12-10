@@ -1,7 +1,7 @@
 // Search and export (section 10: SE-1 to SE-3, EX-1 to EX-5), through the
 // data layer. The PDF is checked as data (SheetDocument) and as a file.
 
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFRawStream, StandardFonts, decodePDFRawStream } from "pdf-lib";
 import { expect } from "vitest";
 import { rule } from "../support/rule";
 import { seedCharacter, seedProfile, world } from "../support/world";
@@ -572,6 +572,261 @@ rule(
     // reads back here as "©". Each run of one font is its own piece of text.
     expect(page, "Isolde's page showing Ember Heart's text").toMatch(/heal 2\s*©\s*, up to your maximum\s*©\s*s\./);
     expect(page, "Isolde's page, with no heart printed as ?").not.toMatch(/2\?|maximum \?/);
+  },
+);
+
+/** Aldric with his grants and equipment, and what his PDF prints: its lines, and as one text where long lines wrap. */
+async function aldricPrinted() {
+  const { bram, aldric } = await bramWithTwo({ full: true });
+  const characterId = aldric.character.id;
+  const lines = async () => {
+    const pdf = await bram.printablePdf({ characterIds: [characterId], includeSkillText: false, paper: "letter" });
+    return (await pdfPageTexts(pdf.bytes)).join("\n").split("\n");
+  };
+  return { bram, aldric, characterId, lines, text: async () => (await lines()).join(" ") };
+}
+
+rule(
+  { req: ["EX-1", "EQ-5"], m: "M5" },
+  "the sheet lists the empty slots together, and says where an extra slot comes from, empty or not",
+  async () => {
+    const { bram, aldric, characterId, lines, text } = await aldricPrinted();
+    await bram.addManualGrant(characterId, "Shrine pact", [{ kind: "slots", slotKind: "back", amount: 1 }]);
+    await bram.equip(aldric.entries.get("aldric-cloak")!.id, "back");
+    expect(await lines(), "Aldric's standard Back slot").toContain("Back: Spare Cloak");
+    expect(await text(), "Aldric's empty slots").toContain(
+      "Empty: Shoulder, Neck, Back 2 (from Manual grant: Shrine pact), Right Hand (Ring), Left Hand (Ring), " +
+        "Pants, Belt, Relic, Tail, Off hand Arcane",
+    );
+    const pack = await bram.addEntry(characterId, { category: "armor", name: "Traveller's Pack", slotKind: "back" });
+    await bram.equip(pack.id, "back");
+    expect(await lines(), "Aldric's extra Back slot, filled").toContain(
+      "Back 2: Traveller's Pack (from Manual grant: Shrine pact)",
+    );
+    expect(await text(), "Aldric's empty slots, Back 2 filled").toContain("Empty: Shoulder, Neck, Right Hand (Ring),");
+  },
+);
+
+rule(
+  { req: ["EX-1", "EQ-6", "EQ-7"], m: "M5" },
+  "the sheet says how many arcane slots are used and allowed, and where they come from",
+  async () => {
+    const { bram, isolde } = await bramWithTwo({ full: true });
+    await bram.addManualGrant(isolde.character.id, "Shrine pact", [{ kind: "arcane-slots", amount: 1 }]);
+    const pdf = await bram.printablePdf({
+      characterIds: [isolde.character.id],
+      includeSkillText: false,
+      paper: "letter",
+    });
+    expect((await pdfPageTexts(pdf.bytes)).join(" ").replaceAll("\n", " "), "Isolde's arcane slots").toContain(
+      "Arcane slots: 1 of 6 used (3 to start, 2 from the level chart, 1 from Manual grant: Shrine pact)",
+    );
+  },
+);
+
+rule(
+  { req: ["EX-1", "IN-9", "IN-17"], m: "M5" },
+  "the sheet marks active allies and active items that aren't arcane, and nothing else",
+  async () => {
+    const { bram, characterId, lines } = await aldricPrinted();
+    await bram.addEntry(characterId, { category: "items", name: "Silk Rope", arcane: false, active: false });
+    const printed = await lines();
+    for (const line of ["1 x Grey Fang (active)", "1 x Hooded Lantern (active)"]) {
+      expect(printed, "what's active on Aldric's sheet").toContain(line);
+    }
+    // An inactive ally and item, an arcane item and a weapon in their slots, and a consumable.
+    for (const line of ["1 x Old Mule", "1 x Silk Rope", "1 x Amber Charm", "1 x Duskfang", "3 x Healing Draught"]) {
+      expect(printed, "what isn't active on Aldric's sheet").toContain(line);
+    }
+  },
+);
+
+rule(
+  { req: ["EX-1", "GR-2", "GR-6"], m: "M5" },
+  "the sheet lists manual grants with their reasons and everything they grant, and the effects that apply with their sources",
+  async () => {
+    const { bram, characterId, lines } = await aldricPrinted();
+    const before = await lines();
+    for (const heading of ["Manual grants", "Effects"]) {
+      expect(before, `Aldric's sheet with no ${heading}`).not.toContain(heading);
+    }
+    await bram.addManualGrant(characterId, "DM ruling, Faire 2026", [
+      { kind: "cm", amount: 2 },
+      { kind: "permission", permission: "dual-wielding" },
+      { kind: "allowance", rarity: "legendary", amount: 1 },
+    ]);
+    await bram.addManualGrant(characterId, "Shrine pact", [
+      { kind: "effect", effect: "resistance", text: "fire", condition: "at night" },
+    ]);
+    const printed = await lines();
+    const after = (heading: string, count: number) => {
+      const at = printed.indexOf(heading);
+      expect(at, `the ${heading} heading on Aldric's sheet`).toBeGreaterThanOrEqual(0);
+      return printed.slice(at + 1, at + 1 + count);
+    };
+    expect(after("Manual grants", 2), "Aldric's manual grants on the sheet").toEqual([
+      "DM ruling, Faire 2026: CM +2 · Permission: Dual Wielding · +1 Legendary allowance",
+      "Shrine pact: Resistance: fire (at night)",
+    ]);
+    expect(after("Effects", 1), "Aldric's effects on the sheet").toEqual([
+      "Resistance: fire (at night) · Manual grant: Shrine pact",
+    ]);
+  },
+);
+
+rule(
+  { req: ["EX-1", "EQ-8"], m: "M5" },
+  "the sheet shows over-limit alerts as the character's page words them, the lost grant named, and none without one",
+  async () => {
+    const { bram, aldric, characterId, lines, text } = await aldricPrinted();
+    expect(await lines(), "Aldric's sheet with nothing over its limit").not.toContain("Over the limit");
+    const sash = await bram.addEntry(characterId, {
+      category: "items",
+      name: "Wayfarer's Sash",
+      arcane: false,
+      grants: [{ kind: "slots", slotKind: "back", amount: 1 }],
+    });
+    const pack = await bram.addEntry(characterId, { category: "armor", name: "Traveller's Pack", slotKind: "back" });
+    await bram.equip(aldric.entries.get("aldric-cloak")!.id, "back");
+    await bram.equip(pack.id, "back");
+    await bram.markTraded(sash.id, { kind: "traded" });
+    const printed = await text();
+    const [alert, ...more] = await bram.alerts(characterId);
+    expect(more, "Aldric's other alerts").toEqual([]);
+    expect(alert!.message, "Aldric's alert").toContain("Wayfarer's Sash, which you traded");
+    expect(printed, "Aldric's alert on the sheet").toContain(`Over the limit ${alert!.message}`);
+  },
+);
+
+rule(
+  { req: ["EX-1"], m: "M5" },
+  "a section's heading is never the last line of a page, with what it's about on the next",
+  async () => {
+    const { bram } = await bramWithTwo();
+    const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3 });
+    await bram.addManualGrant(wren.id, "Shrine pact", [{ kind: "cm", amount: 2 }]);
+    const pageEnds: string[] = [];
+    const pageLengths: number[] = [];
+    // One more line each time, so the Manual grants heading passes the foot of the first page.
+    for (let items = 1; items <= 45; items++) {
+      await bram.addEntry(wren.id, { category: "items", name: `Trinket ${items}`, arcane: false, active: false });
+      const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+      const first = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+      // The last line before the footer.
+      const lines = first.findIndex((line) => line.startsWith("Created "));
+      pageEnds.push(first[lines - 1]!);
+      pageLengths.push(lines);
+    }
+    expect(pageEnds, "page 1 ending with the grant itself, while it fits").toContain("Shrine pact: CM +2");
+    expect(pageEnds.at(-1), "page 1's last line, once the items fill it").toMatch(/^1 x Trinket/);
+    expect(pageEnds, "the last lines of Wren's page 1").not.toContain("Manual grants");
+    // It moves only when it must: the last time both still fit, page 1 was full but for what the
+    // heading's size and the gap above it take.
+    const lastFit = pageEnds.lastIndexOf("Shrine pact: CM +2");
+    expect(pageLengths[lastFit], "lines on page 1, the last time the grant is on it").toBeGreaterThanOrEqual(
+      pageLengths.at(-1)! - 2,
+    );
+  },
+);
+
+rule(
+  { req: ["EX-1"], m: "M3" },
+  "line breaks in notes, title descriptions and card text are kept in the PDF, not printed as question marks",
+  async () => {
+    const w = world({ showSkillText: true });
+    w.ref.skills.find((s) => s.id === "shadow-step")!.text = "Card line one.\nCard line two.";
+    const bram = w.as("bram");
+    await seedProfile(bram, "bram");
+    const lineSeparator = String.fromCharCode(0x2028); // As some apps paste a line break.
+    const notes = `Met the ferryman.\nOwes me a boat.\r\n\r\nAsk again${lineSeparator}at dusk.`;
+    const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3, notes });
+    await bram.addSkill(wren.id, { skillId: "shadow-step", howGained: "starting", levelGained: 1 });
+    await bram.addTitle({ name: "Made-up Title", description: "Title line one.\nTitle line two." });
+    const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: true, paper: "letter" });
+    const lines = (await pdfPageTexts(pdf.bytes)).join("\n").split("\n");
+    for (const [what, first, count, expected] of [
+      ["Wren's notes", "Met the ferryman.", 4, ["Met the ferryman.", "Owes me a boat.", "Ask again", "at dusk."]],
+      ["the title's description", "Title line one.", 2, ["Title line one.", "Title line two."]],
+      ["Shadow Step's card text", "Card line one.", 2, ["Card line one.", "Card line two."]],
+    ] as const) {
+      const at = lines.findIndex((line) => line.includes(first));
+      expect(lines.slice(at, at + count), `the lines of ${what}`).toEqual(expected);
+    }
+    expect(lines.join("\n"), "Wren's sheet").not.toContain("?");
+    // The blank line draws nothing, so it shows only in how far apart the lines around it are.
+    const at = lines.indexOf("Met the ferryman.");
+    const heights = (await pdfLineHeights(pdf.bytes)).slice(at, at + 4);
+    const gaps = heights.slice(1).map((y, i) => heights[i]! - y);
+    const steps = gaps.map((gap) => Number((gap / gaps[0]!).toFixed(2)));
+    expect(steps, "how many lines down each line of Wren's notes is").toEqual([1, 2, 1]);
+  },
+);
+
+rule({ req: ["EX-1"], m: "M3" }, "every kind of line break an app may paste starts a new line in the PDF", async () => {
+  const { bram } = await bramWithTwo();
+  // Line feed, vertical tab (Word's), form feed, carriage return, next line, line and paragraph separators.
+  const breaks = [0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029];
+  const notes = breaks.map((code, i) => `line ${i}${String.fromCharCode(code)}`).join("") + "the end";
+  const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3, notes });
+  const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+  const lines = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+  expect(lines.slice(lines.indexOf("Notes") + 1, -1), "Wren's notes on the sheet").toEqual([
+    ...breaks.map((_, i) => `line ${i}`),
+    "the end",
+  ]);
+});
+
+/** How far up page 1 each piece of text is drawn, in points, in pdfPageTexts's order. */
+async function pdfLineHeights(bytes: Uint8Array): Promise<number[]> {
+  const doc = await PDFDocument.load(bytes);
+  const contents = doc.getPage(0).node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => doc.context.lookup(ref)) : [contents];
+  return streams.flatMap((stream) => {
+    if (!(stream instanceof PDFRawStream)) return [];
+    const operators = new TextDecoder("latin1").decode(decodePDFRawStream(stream).decode());
+    return [...operators.matchAll(/ ([\d.]+) Tm\s+<[0-9A-Fa-f]*>\s*Tj/g)].map((m) => Number(m[1]));
+  });
+}
+
+rule(
+  { req: ["EX-1"], m: "M3" },
+  "blank lines before and after a character's notes aren't printed, so they add no pages",
+  async () => {
+    const { bram } = await bramWithTwo();
+    const notes = `${"\n".repeat(60)}Met the ferryman.${"\n".repeat(60)}`;
+    const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3, notes });
+    const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+    expect(pdf.pageCount, "pages in Wren's sheet").toBe(1);
+    const lines = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+    expect(lines.slice(lines.indexOf("Notes"), lines.indexOf("Notes") + 2), "Wren's notes on the sheet").toEqual([
+      "Notes",
+      "Met the ferryman.",
+    ]);
+  },
+);
+
+rule(
+  { req: ["EX-1"], m: "M3" },
+  "a word too long for a line, such as a link, is carried on over the next lines, all of it on the page",
+  async () => {
+    const { bram } = await bramWithTwo();
+    const link = `https://example.test/${"made-up-page/".repeat(20)}end`;
+    const wren = await bram.createCharacter({
+      name: "Wren",
+      className: "Rogue",
+      level: 3,
+      notes: `See ${link} for more`,
+    });
+    const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+    const lines = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+    const notes = lines.slice(lines.indexOf("Notes") + 1).filter((line) => !line.startsWith("Created "));
+    expect(notes.join(""), "Wren's notes on the sheet, joined up").toBe(`See${link} for more`);
+    // Letter's 612 points, less the margins and the notes' indent.
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    for (const line of notes) {
+      expect(font.widthOfTextAtSize(line, 11), `the width of "${line}"`).toBeLessThanOrEqual(612 - 48 * 2 - 12);
+    }
+    expect(notes.length, "lines of Wren's notes, none broken early").toBe(5);
   },
 );
 

@@ -4,10 +4,9 @@
 // alerts (EQ-8), and "Needs …" marks on what lacks a permission (EQ-9).
 // Anything equipped can be unequipped here (EQ-4).
 
-import { sourceLabel } from "../../data/totals-text";
 import { marksOn, permissionMarks, slotState } from "../../rules/equipping";
 import type { OverLimitAlert, Occupant } from "../../rules/types";
-import { arcaneCount, slotParts } from "../grant-text";
+import { arcaneCount, arcaneSources, slotParts } from "../grant-text";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, Loading, Marks, useScreenData } from "./common";
@@ -91,14 +90,7 @@ export function Equipment({ services, id }: { services: Services; id: string }) 
       <section className="card" aria-labelledby="arcane-title">
         <h2 id="arcane-title">Arcane items</h2>
         <p>{arcaneCount(arcane)}</p>
-        <p className="hint">
-          {[
-            `${arcane.starting} to start`,
-            `${arcane.fromLevels} from the level chart`,
-            ...arcane.grants.map((g) => `${g.amount} from ${sourceLabel(g.source)}`),
-          ].join(", ")}
-          .
-        </p>
+        <p className="hint">{arcaneSources(arcane)}.</p>
         {arcane.occupants.length > 0 && (
           <ul className="slots" aria-label="Arcane slots">
             {arcane.occupants.map((o) => (

@@ -1,17 +1,25 @@
-// A character's totals as text (GR-8 to GR-11, GR-13): each with its breakdown
-// by source category, for the printable sheet (EX-1) and the character's page.
+// A character's totals as text (GR-8 to GR-11, GR-13), each with its breakdown
+// by source category, and its grants, effects and slots' sources (GR-2, GR-6,
+// EQ-5, EQ-7), for the printable sheet (EX-1) and the screens.
 // No PDF code here, so the screens can use it without pulling in the sheet's.
 
 import { classBonusShown, dieSourceName, sourceName } from "../rules/totals";
-import type {
-  BreakdownGroup,
-  DamageLine,
-  ExtraDie,
-  GrantLine,
-  SourceRef,
-  TextDamageLine,
-  Total,
-  Totals,
+import {
+  PERMISSION_NAMES,
+  type ArcaneState,
+  type BreakdownGroup,
+  type DamageLine,
+  type Effect,
+  type ExtraDie,
+  type Grant,
+  type GrantLine,
+  type NewGrant,
+  type ReferenceData,
+  type SlotView,
+  type SourceRef,
+  type TextDamageLine,
+  type Total,
+  type Totals,
 } from "../rules/types";
 
 /** GR-8's source categories, as a total's breakdown and its grants (GR-12) name them. */
@@ -78,6 +86,82 @@ const dieLineText = (d: ExtraDie, classBonus: Totals["classBonus"]) =>
 
 /** An extra damage with where it comes from (GR-13), e.g. "+3 hearts radiant (Manual grant: Shrine blessing, vs Undead)". */
 export const damageLineText = (d: DamageLine | TextDamageLine) => `${damageText(d)} (${damageSource(d)})`;
+
+/** GR-6's effects, as the game names them. */
+export const EFFECT_NAMES: Record<Effect, string> = {
+  resistance: "Resistance",
+  immunity: "Immunity",
+  "cr-bonus": "CR bonus",
+};
+
+/** A reference data entry's name by its ID, or the ID if the list doesn't have it. */
+export const named = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? id;
+const plural = (n: number, word: string) => `${word}${n === 1 ? "" : "s"}`;
+
+/** A grant as the app lists it, e.g. "CM +2", "+1 Back slot", "Extra die 1d6 (vs Undead)". */
+export function grantText(grant: Grant | NewGrant, ref: ReferenceData): string {
+  let text: string;
+  switch (grant.kind) {
+    case "cm":
+      text = `CM +${grant.amount}`;
+      break;
+    case "mitigation":
+      text = `Mitigation +${grant.amount}`;
+      break;
+    case "hearts":
+      text = `Max hearts +${grant.amount}`;
+      break;
+    case "die":
+      text = `Extra die ${grant.die}`;
+      break;
+    case "slots":
+      text = `+${grant.amount} ${named(ref.slotKinds, grant.slotKind)} ${plural(grant.amount, "slot")}`;
+      break;
+    case "arcane-slots":
+      text = `+${grant.amount} arcane ${plural(grant.amount, "slot")}`;
+      break;
+    case "allowance":
+      text = `+${grant.amount} ${named(ref.rarities, grant.rarity)} allowance`;
+      break;
+    case "permission":
+      // A value the app doesn't know (an older record) shows as stored, like `named`.
+      text = `Permission: ${PERMISSION_NAMES[grant.permission] ?? grant.permission}`;
+      break;
+    case "extra-damage":
+      text = `Extra damage ${damageText(grant)}`;
+      break;
+    case "effect":
+      text = `${EFFECT_NAMES[grant.effect] ?? grant.effect}: ${grant.text}`;
+      break;
+  }
+  return grant.condition ? `${text} (${grant.condition})` : text;
+}
+
+/**
+ * The effects that apply now (GR-6), each with where it comes from as slots say it (EQ-5),
+ * e.g. "Immunity: fall damage · Moth Cape" or "CR bonus: +1 · Manual grant: DM ruling".
+ */
+export function effectLines(totals: Totals, ref: ReferenceData): string[] {
+  return totals.effects.map(
+    ({ source, ...effect }) => `${grantText({ kind: "effect", ...effect }, ref)} · ${sourceLabel(source)}`,
+  );
+}
+
+/** EQ-7's count, e.g. "Arcane slots: 3 of 4 used". */
+export const arcaneCount = (arcane: Pick<ArcaneState, "used" | "allowed">) =>
+  `Arcane slots: ${arcane.used} of ${arcane.allowed} used`;
+
+/** Where the arcane slots come from (EQ-6), e.g. "2 to start, 2 from the level chart, 1 from Title: Wanderer". */
+export const arcaneSources = (arcane: Pick<ArcaneState, "starting" | "fromLevels" | "grants">) =>
+  [
+    `${arcane.starting} to start`,
+    `${arcane.fromLevels} from the level chart`,
+    ...arcane.grants.map((g) => `${g.amount} from ${sourceLabel(g.source)}`),
+  ].join(", ");
+
+/** An extra slot's `from` (EQ-5), e.g. "from Title: Wanderer"; none for a standard slot. */
+export const slotFrom = (slot: Pick<SlotView, "source">): { from?: string } =>
+  slot.source ? { from: `from ${sourceLabel(slot.source)}` } : {};
 
 export interface TotalRow {
   label: string;
