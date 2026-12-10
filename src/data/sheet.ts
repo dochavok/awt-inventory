@@ -227,7 +227,7 @@ class Writer {
     const width = this.size[0] - MARGIN * 2 - indent;
     const lines: string[] = [];
     // Split first: no font draws a line break, so drawable would turn it into "?".
-    for (const paragraph of text.trim().split(/\r\n|[\n\r\p{Zl}\p{Zp}]/u)) {
+    for (const paragraph of text.trim().split(/\r\n|[\n\v\f\r\x85\p{Zl}\p{Zp}]/u)) {
       let line = "";
       const words = this.drawable(paragraph, font).split(" ");
       // A full piece has no room for a space and the next one, so each starts its own line.

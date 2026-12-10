@@ -762,6 +762,20 @@ rule(
   },
 );
 
+rule({ req: ["EX-1"], m: "M3" }, "every kind of line break an app may paste starts a new line in the PDF", async () => {
+  const { bram } = await bramWithTwo();
+  // Line feed, vertical tab (Word's), form feed, carriage return, next line, line and paragraph separators.
+  const breaks = [0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029];
+  const notes = breaks.map((code, i) => `line ${i}${String.fromCharCode(code)}`).join("") + "the end";
+  const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3, notes });
+  const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+  const lines = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+  expect(lines.slice(lines.indexOf("Notes") + 1, -1), "Wren's notes on the sheet").toEqual([
+    ...breaks.map((_, i) => `line ${i}`),
+    "the end",
+  ]);
+});
+
 /** How far up page 1 each piece of text is drawn, in points, in pdfPageTexts's order. */
 async function pdfLineHeights(bytes: Uint8Array): Promise<number[]> {
   const doc = await PDFDocument.load(bytes);
