@@ -737,14 +737,15 @@ rule(
     w.ref.skills.find((s) => s.id === "shadow-step")!.text = "Card line one.\nCard line two.";
     const bram = w.as("bram");
     await seedProfile(bram, "bram");
-    const notes = "Met the ferryman.\nOwes me a boat.\r\n\r\nAsk again at dusk.";
+    const lineSeparator = String.fromCharCode(0x2028); // As some apps paste a line break.
+    const notes = `Met the ferryman.\nOwes me a boat.\r\n\r\nAsk again${lineSeparator}at dusk.`;
     const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3, notes });
     await bram.addSkill(wren.id, { skillId: "shadow-step", howGained: "starting", levelGained: 1 });
     await bram.addTitle({ name: "Made-up Title", description: "Title line one.\nTitle line two." });
     const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: true, paper: "letter" });
     const lines = (await pdfPageTexts(pdf.bytes)).join("\n").split("\n");
     for (const [what, first, count, expected] of [
-      ["Wren's notes", "Met the ferryman.", 3, ["Met the ferryman.", "Owes me a boat.", "Ask again at dusk."]],
+      ["Wren's notes", "Met the ferryman.", 4, ["Met the ferryman.", "Owes me a boat.", "Ask again", "at dusk."]],
       ["the title's description", "Title line one.", 2, ["Title line one.", "Title line two."]],
       ["Shadow Step's card text", "Card line one.", 2, ["Card line one.", "Card line two."]],
     ] as const) {
@@ -752,6 +753,41 @@ rule(
       expect(lines.slice(at, at + count), `the lines of ${what}`).toEqual(expected);
     }
     expect(lines.join("\n"), "Wren's sheet").not.toContain("?");
+    // The blank line draws nothing, so it shows only in how far apart the lines around it are.
+    const at = lines.indexOf("Met the ferryman.");
+    const heights = (await pdfLineHeights(pdf.bytes)).slice(at, at + 4);
+    const gaps = heights.slice(1).map((y, i) => heights[i]! - y);
+    const steps = gaps.map((gap) => Number((gap / gaps[0]!).toFixed(2)));
+    expect(steps, "how many lines down each line of Wren's notes is").toEqual([1, 2, 1]);
+  },
+);
+
+/** How far up page 1 each piece of text is drawn, in points, in pdfPageTexts's order. */
+async function pdfLineHeights(bytes: Uint8Array): Promise<number[]> {
+  const doc = await PDFDocument.load(bytes);
+  const contents = doc.getPage(0).node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => doc.context.lookup(ref)) : [contents];
+  return streams.flatMap((stream) => {
+    if (!(stream instanceof PDFRawStream)) return [];
+    const operators = new TextDecoder("latin1").decode(decodePDFRawStream(stream).decode());
+    return [...operators.matchAll(/ ([\d.]+) Tm\s+<[0-9A-Fa-f]*>\s*Tj/g)].map((m) => Number(m[1]));
+  });
+}
+
+rule(
+  { req: ["EX-1"], m: "M3" },
+  "blank lines before and after a character's notes aren't printed, so they add no pages",
+  async () => {
+    const { bram } = await bramWithTwo();
+    const notes = `${"\n".repeat(60)}Met the ferryman.${"\n".repeat(60)}`;
+    const wren = await bram.createCharacter({ name: "Wren", className: "Rogue", level: 3, notes });
+    const pdf = await bram.printablePdf({ characterIds: [wren.id], includeSkillText: false, paper: "letter" });
+    expect(pdf.pageCount, "pages in Wren's sheet").toBe(1);
+    const lines = (await pdfPageTexts(pdf.bytes))[0]!.split("\n");
+    expect(lines.slice(lines.indexOf("Notes"), lines.indexOf("Notes") + 2), "Wren's notes on the sheet").toEqual([
+      "Notes",
+      "Met the ferryman.",
+    ]);
   },
 );
 

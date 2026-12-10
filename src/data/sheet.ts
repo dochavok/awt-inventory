@@ -133,7 +133,7 @@ export function buildSheet(
 const PAPER = { letter: [612, 792], a4: [595.28, 841.89] } as const;
 const MARGIN = 48;
 const BODY = 11;
-const LINE = 14;
+const LINE = BODY * 1.3;
 
 /** Lays text out down the pages, starting a new page when one is full. */
 class Writer {
@@ -222,12 +222,12 @@ class Writer {
     return [...pieces, piece];
   }
 
-  /** Words wrapped to the page's width; line breaks in the text are kept. */
+  /** Words wrapped to the page's width; line breaks in the text are kept, but not blank lines around it. */
   private wrap(text: string, font: PDFFont, size: number, indent: number): string[] {
     const width = this.size[0] - MARGIN * 2 - indent;
     const lines: string[] = [];
     // Split first: no font draws a line break, so drawable would turn it into "?".
-    for (const paragraph of text.split(/\r?\n/)) {
+    for (const paragraph of text.trim().split(/\r\n|[\n\r\p{Zl}\p{Zp}]/u)) {
       let line = "";
       const words = this.drawable(paragraph, font).split(" ");
       // A full piece has no room for a space and the next one, so each starts its own line.
