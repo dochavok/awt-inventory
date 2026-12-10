@@ -3,20 +3,12 @@
 // (GR-7 to GR-13). Plain functions, so the user guide's examples come from the
 // same code as the screens (DOC-4).
 
-import { damageLineText, damageText, grantLineText, sourceLabel, totalRows, type TotalRow } from "../data/totals-text";
+import { damageLineText, grantLineText, slotFrom, totalRows, type TotalRow } from "../data/totals-text";
 import { classBonusShown } from "../rules/totals";
-import {
-  PERMISSION_NAMES,
-  type ArcaneState,
-  type SlotView,
-  type Effect,
-  type EquipWarning,
-  type Grant,
-  type NewGrant,
-  type ReferenceData,
-  type Total,
-  type Totals,
-} from "../rules/types";
+import type { EquipWarning, NewGrant, SlotView, Total, Totals } from "../rules/types";
+
+// Worded once, for the screens and the printable sheet (EX-1).
+export { arcaneCount, arcaneSources, EFFECT_NAMES, effectLines, grantText, named } from "../data/totals-text";
 
 /** GR-1's kinds as the grant form offers them, in GR-1's order, then effects (GR-6). */
 export const KIND_NAMES: Record<NewGrant["kind"], string> = {
@@ -58,68 +50,15 @@ export function savedNotice(
   return `${done}.`;
 }
 
-/** GR-6's effects, as the game names them. */
-export const EFFECT_NAMES: Record<Effect, string> = {
-  resistance: "Resistance",
-  immunity: "Immunity",
-  "cr-bonus": "CR bonus",
-};
-
-/** A reference data entry's name by its ID, or the ID if the list doesn't have it. */
-export const named = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? id;
-const plural = (n: number, word: string) => `${word}${n === 1 ? "" : "s"}`;
-
-/** A grant as the app lists it, e.g. "CM +2", "+1 Back slot", "Extra die 1d6 (vs Undead)". */
-export function grantText(grant: Grant | NewGrant, ref: ReferenceData): string {
-  let text: string;
-  switch (grant.kind) {
-    case "cm":
-      text = `CM +${grant.amount}`;
-      break;
-    case "mitigation":
-      text = `Mitigation +${grant.amount}`;
-      break;
-    case "hearts":
-      text = `Max hearts +${grant.amount}`;
-      break;
-    case "die":
-      text = `Extra die ${grant.die}`;
-      break;
-    case "slots":
-      text = `+${grant.amount} ${named(ref.slotKinds, grant.slotKind)} ${plural(grant.amount, "slot")}`;
-      break;
-    case "arcane-slots":
-      text = `+${grant.amount} arcane ${plural(grant.amount, "slot")}`;
-      break;
-    case "allowance":
-      text = `+${grant.amount} ${named(ref.rarities, grant.rarity)} allowance`;
-      break;
-    case "permission":
-      // A value the app doesn't know (an older record) shows as stored, like `named`.
-      text = `Permission: ${PERMISSION_NAMES[grant.permission] ?? grant.permission}`;
-      break;
-    case "extra-damage":
-      text = `Extra damage ${damageText(grant)}`;
-      break;
-    case "effect":
-      text = `${EFFECT_NAMES[grant.effect] ?? grant.effect}: ${grant.text}`;
-      break;
-  }
-  return grant.condition ? `${text} (${grant.condition})` : text;
-}
-
-/** EQ-7's count, e.g. "Arcane slots: 3 of 4 used". */
-export const arcaneCount = (arcane: Pick<ArcaneState, "used" | "allowed">) =>
-  `Arcane slots: ${arcane.used} of ${arcane.allowed} used`;
-
 /**
  * A paper-doll slot's text, as the equipment page shows it (EQ-5): its label, where it comes
  * from if a grant gives it, and what's in it or "Empty".
  */
 export function slotParts(slot: SlotView): { label: string; from?: string; holds: string } {
+  const from = slotFrom(slot);
   return {
     label: slot.label,
-    ...(slot.source ? { from: `from ${sourceLabel(slot.source)}` } : {}),
+    ...(from ? { from } : {}),
     holds: slot.occupant?.name ?? "Empty",
   };
 }
@@ -128,16 +67,6 @@ export function slotParts(slot: SlotView): { label: string; from?: string; holds
 export function slotLine(slot: SlotView): string {
   const { label, from, holds } = slotParts(slot);
   return `${label}: ${holds}${from ? ` (${from})` : ""}`;
-}
-
-/**
- * The effects that apply now (GR-6), each with where it comes from as slots say it (EQ-5),
- * e.g. "Immunity: fall damage · Moth Cape" or "CR bonus: +1 · Manual grant: DM ruling".
- */
-export function effectLines(totals: Totals, ref: ReferenceData): string[] {
-  return totals.effects.map(
-    ({ source, ...effect }) => `${grantText({ kind: "effect", ...effect }, ref)} · ${sourceLabel(source)}`,
-  );
 }
 
 export interface TotalView {

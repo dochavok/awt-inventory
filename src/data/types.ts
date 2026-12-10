@@ -211,13 +211,27 @@ export interface SheetDocument {
     name: string;
     className: ClassName;
     level: number;
+    /** EQ-8's over-limit alerts, as the character's page words them. */
+    alerts: string[];
     /** A line's value is a number, or for a class bonus with dice "1d4 + 3" (GR-7). */
     totals?: TotalRow[];
-    /** `marks`: its "Needs …" marks (EQ-9), only when it has some. */
-    equipped: { slot: string; entry: string; marks?: string[] }[];
-    categories: { category: Category; entries: { name: string; quantity: number }[] }[];
+    /** GR-6: the effects that apply now, with their sources. */
+    effects: string[];
+    /**
+     * `from`: where an extra slot comes from (EQ-5). `marks`: its "Needs …" marks (EQ-9). Each
+     * only when it has some.
+     */
+    equipped: { slot: string; entry: string; from?: string; marks?: string[] }[];
+    /** The paper-doll slots with nothing in them (EQ-5). */
+    emptySlots: { slot: string; from?: string }[];
+    /** How many arcane slots are used and allowed (EQ-7), and where they come from (EQ-6). */
+    arcane: { count: string; from: string };
+    /** `active`: an active ally, or an active item that isn't arcane (IN-9, IN-17). */
+    categories: { category: Category; entries: { name: string; quantity: number; active?: true }[] }[];
     skills: { name: string; usage: string; tier: SkillTier; text?: string }[];
     titles: { name: string; description?: string }[];
+    /** GR-2: each manual grant's reason, and everything it grants. */
+    manualGrants: { reason: string; grants: string[] }[];
     notes?: string;
   }[];
 }

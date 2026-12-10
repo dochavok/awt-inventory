@@ -7,16 +7,20 @@ import type {
   Character,
   Entry,
   ItemEntry,
+  ManualGrant,
   Occupant,
+  OverLimitAlert,
   PermissionMark,
   ReferenceData,
   SkillEntry,
   SlotState,
+  SlotView,
   Title,
   Totals,
 } from "../rules/types";
 import { marksOn } from "../rules/equipping";
-import { totalRows } from "./totals-text";
+import { isActive } from "../rules/grants";
+import { arcaneCount, arcaneSources, effectLines, grantText, slotFrom, totalRows } from "./totals-text";
 import type { PdfFile, PrintOptions, SheetDocument } from "./types";
 import { categoryName } from "./validate";
 
@@ -31,6 +35,9 @@ export interface SheetInput {
   /** Entries still in the inventory. */
   entries: Entry[];
   titles: Title[];
+  manualGrants: ManualGrant[];
+  /** The character's over-limit alerts (EQ-8). */
+  alerts: OverLimitAlert[];
   /** The character's totals and slots (GR-7 to GR-12, EQ-5), for the sheet's totals and Equipped list. */
   totals: Totals;
   slots: SlotState;
@@ -49,17 +56,25 @@ function sheetTotals(totals: Totals): NonNullable<SheetPage["totals"]> {
   return [cm, mitigation, hearts, dice, damage];
 }
 
+/** An extra slot's source (EQ-5), as a line's `from`; nothing for a standard slot. */
+function fromOf(slot: SlotView): { from?: string } {
+  const from = slotFrom(slot);
+  return from ? { from } : {};
+}
+
 /**
  * EX-1: what's equipped, slot by slot in paper-doll order, then the arcane slots (EQ-5, EQ-7),
- * each with its "Needs …" marks, if any (EQ-9).
+ * each with where it comes from if it's an extra slot, and its "Needs …" marks, if any (EQ-9).
  */
 function sheetEquipped(slots: SlotState, marks: PermissionMark[]): SheetPage["equipped"] {
   const line = (slot: string, o: Occupant) => {
     const its = marksOn(marks, o.entryId).map((m) => m.message);
-    return its.length > 0 ? { slot, entry: o.name, marks: its } : { slot, entry: o.name };
+    return { slot, entry: o.name, ...(its.length > 0 ? { marks: its } : {}) };
   };
   return [
-    ...slots.kinds.flatMap((k) => k.slots.flatMap((s) => (s.occupant ? [line(s.label, s.occupant)] : []))),
+    ...slots.kinds.flatMap((k) =>
+      k.slots.flatMap((s) => (s.occupant ? [{ ...line(s.label, s.occupant), ...fromOf(s) }] : [])),
+    ),
     ...slots.arcane.occupants.map((o) => line("Arcane", o)),
   ];
 }
@@ -72,7 +87,7 @@ export function buildSheet(
   return {
     createdAt: options.createdAt,
     pageFooter: `Created ${formatLocal(options.createdAt, localZone())}`,
-    characters: characters.map(({ character, entries, titles, totals, slots, marks }) => {
+    characters: characters.map(({ character, entries, titles, manualGrants, alerts, totals, slots, marks }) => {
       const items = entries.filter((e): e is ItemEntry => e.category !== "skills");
       const skills = entries
         .filter((e): e is SkillEntry => e.category === "skills")
@@ -92,19 +107,26 @@ export function buildSheet(
         name: character.name,
         className: character.className,
         level: character.level,
+        alerts: alerts.map((a) => a.message),
         totals: sheetTotals(totals),
+        effects: effectLines(totals, ref),
         equipped: sheetEquipped(slots, marks),
+        emptySlots: slots.kinds.flatMap((k) =>
+          k.slots.filter((s) => !s.occupant).map((s) => ({ slot: s.label, ...fromOf(s) })),
+        ),
+        arcane: { count: arcaneCount(slots.arcane), from: arcaneSources(slots.arcane) },
         categories: SHEET_CATEGORIES.map((category) => ({
           category,
           entries: items
             .filter((e) => e.category === category)
             .sort(byName)
-            .map((e) => ({ name: e.name, quantity: e.quantity })),
+            .map((e) => ({ name: e.name, quantity: e.quantity, ...(isActive(e) ? { active: true as const } : {}) })),
         })),
         skills,
         titles: [...titles]
           .sort(byName)
           .map((t) => (t.description ? { name: t.name, description: t.description } : { name: t.name })),
+        manualGrants: manualGrants.map((m) => ({ reason: m.reason, grants: m.grants.map((g) => grantText(g, ref)) })),
       };
       if (character.notes !== undefined) page.notes = character.notes;
       return page;
@@ -118,7 +140,7 @@ export function buildSheet(
 const PAPER = { letter: [612, 792], a4: [595.28, 841.89] } as const;
 const MARGIN = 48;
 const BODY = 11;
-const LINE = 15;
+const LINE = 14;
 
 /** Lays text out down the pages, starting a new page when one is full. */
 class Writer {
@@ -141,7 +163,7 @@ class Writer {
   }
 
   private room(height: number): void {
-    if (this.y - height < MARGIN + LINE * 2) this.newPage();
+    if (this.y - height < MARGIN) this.newPage();
   }
 
   /**
@@ -244,6 +266,9 @@ function encodes(font: PDFFont, ch: string): boolean {
   }
 }
 
+/** Text in brackets after what it's about, or nothing. */
+const brackets = (text: string | undefined) => (text ? ` (${text})` : "");
+
 export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Promise<PdfFile> {
   const doc = await PDFDocument.create();
   doc.setTitle(fileStem(sheet));
@@ -263,25 +288,38 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
     w.newPage();
     w.text(c.name, { bold: true, size: 18 });
     w.text(`${c.className}, level ${c.level}`, { gap: 2 });
-    for (const total of c.totals ?? []) {
+    if (c.alerts.length > 0) {
+      w.text("Over the limit", { bold: true, size: 13, gap: 8 });
+      for (const alert of c.alerts) w.text(alert, { indent: 12 });
+    }
+    for (const [i, total] of (c.totals ?? []).entries()) {
       const lines = total.lines.map((l) => `${l.label} ${l.value}`).join(", ");
-      w.text(`${total.label}: ${total.value}${lines ? ` (${lines})` : ""}`);
+      // The totals have no heading, so a gap sets them apart from the alerts.
+      const gap = i === 0 && c.alerts.length > 0 ? 8 : 0;
+      w.text(`${total.label}: ${total.value}${lines ? ` (${lines})` : ""}`, { gap });
       // EX-1, GR-4: under the total, marked as never added to it; each grant starts its own line.
       if (total.situational.length > 0) {
         w.text("Situational, not added in:", { indent: 12, size: 10 });
         for (const line of total.situational) w.text(line, { indent: 24, size: 10 });
       }
     }
-    if (c.equipped.length > 0) {
-      w.text("Equipped", { bold: true, size: 13, gap: 8 });
-      for (const q of c.equipped) {
-        w.text(`${q.slot}: ${q.entry}${q.marks ? ` (${q.marks.join(", ")})` : ""}`, { indent: 12 });
-      }
+    if (c.effects.length > 0) {
+      w.text("Effects", { bold: true, size: 13, gap: 8 });
+      for (const effect of c.effects) w.text(effect, { indent: 12 });
     }
+    w.text("Equipped", { bold: true, size: 13, gap: 8 });
+    for (const q of c.equipped) {
+      w.text(`${q.slot}: ${q.entry}${brackets(q.from)}${brackets(q.marks?.join(", "))}`, { indent: 12 });
+    }
+    // Together, not a line each, to keep the sheet short.
+    if (c.emptySlots.length > 0) {
+      w.text(`Empty: ${c.emptySlots.map((s) => `${s.slot}${brackets(s.from)}`).join(", ")}`, { indent: 12 });
+    }
+    w.text(`${c.arcane.count}${brackets(c.arcane.from)}`, { indent: 12 });
     for (const { category, entries } of c.categories) {
       if (entries.length === 0) continue;
       w.text(categoryName(category), { bold: true, size: 13, gap: 8 });
-      for (const e of entries) w.text(`${e.quantity} × ${e.name}`, { indent: 12 });
+      for (const e of entries) w.text(`${e.quantity} × ${e.name}${e.active ? " (active)" : ""}`, { indent: 12 });
     }
     if (c.skills.length > 0) {
       w.text("Skills", { bold: true, size: 13, gap: 8 });
@@ -297,6 +335,11 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
         w.text(t.name, { indent: 12 });
         if (t.description) w.text(t.description, { indent: 24, size: 10 });
       }
+    }
+    if (c.manualGrants.length > 0) {
+      w.text("Manual grants", { bold: true, size: 13, gap: 8 });
+      // Not commas between them: an effect's own text may have them (GR-6).
+      for (const m of c.manualGrants) w.text(`${m.reason}: ${m.grants.join(" · ")}`, { indent: 12 });
     }
     if (c.notes) {
       w.text("Notes", { bold: true, size: 13, gap: 8 });

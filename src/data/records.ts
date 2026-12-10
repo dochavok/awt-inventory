@@ -1623,6 +1623,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
 
   /** EX-1: one character, or every one that isn't retired. */
   async function printable(options: PrintOptions) {
+    // What led to each alert (EQ-8), as it was before the reads, as sheetWithAlerts takes it.
+    const causes = new Map(lastChanges);
     let characters: StoredCharacter[];
     if (options.characterIds === "all") {
       characters = (await storedCharacters()).filter((c) => c.retired !== true).sort(byName);
@@ -1639,6 +1641,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         character: sheet.character,
         entries: sheet.entries,
         titles: sheet.titles,
+        manualGrants: sheet.manualGrants,
+        alerts: overLimitAlerts(sheet, ref, causes.get(sheet.character.id)),
         totals: computeTotals(sheet, ref),
         slots: slotState(sheet, ref),
         marks: permissionMarks(sheet, ref),

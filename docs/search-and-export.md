@@ -1,6 +1,6 @@
 # Search and export
 
-reviewed: 2026-12-05
+reviewed: 2026-12-09
 
 ## Search
 
@@ -20,7 +20,18 @@ A category's list can be filtered by rarity and by item family, and by what's eq
 
 Tap **Print or export** on a character's page or on your account page. Choose one character, or all characters that aren't retired, and Letter or A4 paper, then tap **Create PDF** and **Save**.
 
-The sheet shows each character's name, class and level, its totals with where they come from (damage included), under each total the situational grants and dice that aren't added in (such as +5 CM vs Evil), what's equipped, every category with quantities, skills with their usage and tier, titles, and notes. Each character starts on a new page. Tick **Include skill text** to add the skills' card text. Every page shows when the sheet was made, so an old copy is easy to spot.
+For each character, the sheet shows:
+
+- its name, class and level, and any over-limit alerts;
+- its totals with where they come from (damage included), and under each total the situational grants and dice that aren't added in (such as +5 CM vs Evil);
+- the effects that apply now, such as a resistance, with their sources;
+- what's equipped, which slots are empty, where extra slots come from, and how many arcane slots are used;
+- every category with quantities, with active allies and active items marked **(active)**;
+- skills with their usage and tier, and titles;
+- manual grants, each with its reason and what it grants;
+- your notes.
+
+Each character starts on a new page. Tick **Include skill text** to add the skills' card text. Every page shows when the sheet was made, so an old copy is easy to spot.
 
 Save the PDF to your phone's files (on iPhone, the Files app) to open it later without signal. It prints on Letter or A4 paper. The sheet is made on your phone, so it works without signal too.
 
