@@ -6,7 +6,7 @@ AWT Inventory keeps your Adventures from the Wizards Tower characters' records o
 
 ## Creating an account
 
-Until release 1.0 the app is invite-only: the maintainer adds your email address to the list first. Anyone else sees "not open yet".
+Anyone can create an account. Now and then the maintainer may close sign-up for a while; then the app says "Sign-up is closed for now", so try again later.
 
 1. Open the app and choose **Create an account**.
 2. Choose a **display name**. It's the only thing about you other players ever see, and only if you list something for trade. No real name is needed.
