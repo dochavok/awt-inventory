@@ -20,7 +20,7 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email_verified == true;
     }
 
-    // A player (PV-1): a verified sign-in whose profile exists, which only an invited email can create (NF-13).
+    // A player (PV-1): a verified sign-in whose profile exists, which only a verified email can create (AC-1).
     function isPlayer() {
       return verified() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
@@ -28,12 +28,6 @@ service cloud.firestore {
     // A user's records can be written only by that player.
     function canStore(uid) {
       return isOwner(uid) && isPlayer();
-    }
-
-    // NF-13: before 1.0, only a verified email on the invite list can create a profile (AC-1).
-    function invited() {
-      return verified() && request.auth.token.email != null
-        && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()));
     }
 
     // An optional text field: absent, or text of at most `max` characters.
@@ -262,7 +256,8 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
-      allow create: if isOwner(uid) && invited() && validProfile();
+      // AC-1, NF-13: any verified email can make its profile; there's no invite list from 1.0.
+      allow create: if isOwner(uid) && verified() && validProfile();
       allow update: if isOwner(uid) && validProfile();
 
       // One of the user's characters, as it is once a batched write is applied.
@@ -389,7 +384,7 @@ service cloud.firestore {
     // can find their own (to delete them with the account, AC-5); only
     // its owner can create, change or remove it, and it carries only the
     // fields section 3.2 allows, never notes or the character's name. The owner
-    // must be able to store records (invited profile, verified email), and the
+    // must be able to store records (a profile, a verified email), and the
     // listing shows their own display name.
     function validListing() {
       let data = request.resource.data;
@@ -409,10 +404,7 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
-    // The invite list (NF-13) is kept by the maintainer in the console. A signed-in user can read only
-    // their own email's entry, so sign-up can say "not open yet" at once; no user can list or change it.
-    match /invites/{email} {
-      allow get: if signedIn() && request.auth.token.email != null && request.auth.token.email.lower() == email;
-    }
+    // Nothing else can be read or written from the app, including the invite list used before
+    // 1.0 (NF-13), which may still hold emails until the maintainer deletes it.
   }
 }

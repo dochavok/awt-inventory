@@ -170,8 +170,8 @@ export function RefusedNotices({ subscribe }: { subscribe: (listener: (c: Refuse
  * sign-in (App gives each sign-in its own); picks up a verification done in
  * another tab or app when the app is back in view. Once verified, the profile is
  * made with the display name this phone kept, or the user is asked for one. If
- * the server refuses it (NF-13: the invite was removed since signing up), that's
- * shown with a way to sign out, and tried again whenever the app is back in view.
+ * the server still refuses it, that's shown with a way to sign out, and tried
+ * again whenever the app is back in view.
  * `onChange` lets the screen start afresh once the profile is made, or first refused.
  */
 export function VerifyEmail({
@@ -185,7 +185,7 @@ export function VerifyEmail({
 }) {
   const [user, setUser] = useState<AuthUser | null>(() => auth.currentUser());
   const [askName, setAskName] = useState(false);
-  /** Why the profile was refused (NF-13: the email was taken off the invite list since signing up). */
+  /** Why the server refused the profile. */
   const [refused, setRefused] = useState<string | null>(null);
   const verify = useAction();
   // Once this sign-in has its profile, it isn't looked up again; a finish under way is shared.

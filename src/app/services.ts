@@ -129,8 +129,7 @@ export function createServices(): Services {
       throw e;
     }
   });
-  // The invite list (NF-13) is enforced by the server's rules, which no user can read past.
-  const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null, kept: keptOnPhone() });
+  const accounts = createAccounts({ auth, store: () => store, kept: keptOnPhone() });
   return {
     auth,
     onSignInChange: (listener) => firebaseAuth.onAuthStateChanged(() => listener()),
