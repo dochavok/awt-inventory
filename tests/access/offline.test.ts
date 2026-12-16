@@ -39,8 +39,6 @@ async function online(p: ReturnType<typeof phone>) {
  * user, so the first setup's data stays in the database, as it would in use (TF-3).
  */
 async function setUp(user = "bram") {
-  // Sign-up is invite-only before 1.0 (NF-13), so the user is on the invite list.
-  await seed({ [`invites/${fixtureUser(user).email}`]: { addedBy: "maintainer" } });
   const clock = new FakeClock();
   const a = phone(user, clock);
   await seedProfile(a.store, user);

@@ -1,6 +1,5 @@
 // Made-up players for the browser tests (TF-13): each test signs up its own,
-// through the app's screens, against the local emulators only. The invite
-// (NF-13) is written past the rules with the emulator's owner access, and the
+// through the app's screens, against the local emulators only. The
 // email is verified with the link the Auth emulator keeps instead of sending.
 //
 // Every action is guarded by expect(), so a screen that doesn't exist yet fails
@@ -9,7 +8,6 @@
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 const PROJECT_ID = "demo-awt-inventory";
-const FIRESTORE = "http://127.0.0.1:8080";
 const AUTH = "http://127.0.0.1:9099";
 
 export interface Player {
@@ -22,17 +20,6 @@ export interface Player {
 export function madeUpPlayer(): Player {
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   return { email: `player-${tag}@example.test`, password: "made-up-password", displayName: `Player ${tag}` };
-}
-
-/** Puts the player on the invite list (NF-13), as the maintainer would. */
-export async function invite(player: Player): Promise<void> {
-  const path = `projects/${PROJECT_ID}/databases/(default)/documents/invites/${encodeURIComponent(player.email)}`;
-  const response = await fetch(`${FIRESTORE}/v1/${path}`, {
-    method: "PATCH",
-    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
-    body: JSON.stringify({ fields: { addedBy: { stringValue: "maintainer" } } }),
-  });
-  expect(response.ok, `inviting ${player.email} in the emulator`).toBe(true);
 }
 
 /** Follows the verification link the Auth emulator kept for the player's email (AC-1). */
@@ -59,7 +46,6 @@ export async function expectSignedIn(page: Page): Promise<void> {
  * they can store records. Ends on the characters screen.
  */
 export async function signUp(page: Page, player = madeUpPlayer()): Promise<Player> {
-  await invite(player);
   await page.goto("/#/sign-up");
   // The first test of a run waits for the emulators and the fresh build to warm up.
   await expect(page.getByRole("heading", { name: /create an account/i }), "the sign-up screen").toBeVisible({

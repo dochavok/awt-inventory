@@ -178,7 +178,7 @@ rule({ req: ["DOC-5"], m: "M3" }, "the maintainer guide lists every recurring ta
   for (const task of [
     "reference data",
     "skill list",
-    "invite list",
+    "new sign-ups",
     "dm's answer",
     "dependabot",
     "error reports",

@@ -28,9 +28,8 @@ function phone(user: string, clock = new FakeClock()): { db: ReturnType<typeof d
   return { db, store };
 }
 
-/** An invited user with a profile, on one phone. */
+/** A user with a profile, on one phone. */
 async function signedUp(user: string, clock = new FakeClock()) {
-  await seed({ [`invites/${fixtureUser(user).email}`]: { addedBy: "maintainer" } });
   const p = phone(user, clock);
   await seedProfile(p.store, user);
   return p;
@@ -591,7 +590,6 @@ rule(
     // A skill list of this test's own, so the change to it reaches no other test.
     const list = testReferenceData();
     const glimmerSkill = list.skills.find((s) => s.id === "glimmer")!;
-    await seed({ [`invites/${fixtureUser("bram").email}`]: { addedBy: "maintainer" } });
     const db = device("bram");
     const clock = new FakeClock();
     const store = createFirestoreStore(db, {

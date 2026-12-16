@@ -520,7 +520,7 @@ These describe *how well* the app must work, not what it does. **M2+** means the
 
 **NF-12 · Must · M3: Error reports.** Errors in the app are reported to the maintainer automatically. Reports never include game records, or the signed-in user's display name or email address. Other email addresses in an error's text, in the usual form (e.g. `jo@example.test`), are replaced too. Refusals the app shows the user, such as a name already in use or a full slot, aren't errors and aren't reported. A change the server refuses when it syncs is still reported, so the maintainer sees the app and the server disagreeing.
 
-**NF-13 · Must · M2: Invite-only before 1.0.** Until release 1.0, only accounts on an allow list kept by the maintainer can sign up. Anyone else sees "not open yet", and the sign-in made for them is removed. The app checks as soon as the sign-in exists, by reading that email's own entry on the list; a user can read no other entry, and no one can change the list from the app. Only a verified email on the list can make a profile (AC-1). If the email is taken off the list before it's verified, no profile is made: the app says sign-up isn't open yet, offers to sign out, and tries again whenever it's opened, so the account is finished if the email is added back. The list decides who can sign up, not who can sign in: taking an email off it doesn't stop an account that already has a profile. The maintainer removes a player by turning off their sign-in, as the maintainer guide describes. The list is removed at 1.0.
+**NF-13 · Must · M5: Open sign-up from 1.0.** From release 1.0, anyone with a verified email can sign up; before it, only emails on the maintainer's invite list could. The maintainer can stop new sign-ups for a while with the sign-in service's own setting, as the maintainer guide describes; players who already have an account aren't affected, and anyone trying to sign up meanwhile is told sign-up is closed for now. The maintainer removes a player by turning off their sign-in.
 
 **NF-14 · Must · M4: New versions.** When a new version of the app is published, a phone running an older one finds out while the app is open with signal: when it's opened or brought back from the background, and at least once an hour. It then shows "A new version is ready" with a **Reload** button, which switches to the new version. It never reloads by itself, so nothing being typed is lost. If the app has stopped with an error, a new version takes over by itself as soon as it's found, since nothing can be typed then.
 
@@ -603,10 +603,10 @@ Each milestone from M2 on is done when all of its tests from M1 pass, with no te
 | Milestone | Scope | Release |
 |---|---|---|
 | **M1: Functional tests** | The test harness with stubbed interfaces (TF-2); fixtures and the test reference data (TF-3); rule scenarios, property tests and access rule tests for every requirement; the coverage table; CI that runs them as expected failures and enforces the test-change rule. No app logic. | none |
-| **M2: Core records** | Accounts and privacy (AC, PV); characters and titles (CH, TI-1 to TI-4); inventory (IN, except IN-11 and IN-17); skills from the list (SK-1 to SK-5, SK-8); history (HI-1 to HI-4); reference data and its CI checks (RD); home screen (NF-2); invite-only sign-up (NF-13). Runs in a test environment only. | none |
+| **M2: Core records** | Accounts and privacy (AC, PV); characters and titles (CH, TI-1 to TI-4); inventory (IN, except IN-11 and IN-17); skills from the list (SK-1 to SK-5, SK-8); history (HI-1 to HI-4); reference data and its CI checks (RD); home screen (NF-2). Runs in a test environment only. | none |
 | **M3: Search, export and first release** | Search (SE), both exports (EX), working offline (NF-3), reports to the maintainer (SP-1 to SP-3), acquisition sources (IN-11), history filters (HI-5). Operations: hosting, protected deployment, backups with a tested restore, error reports (NF-10 to NF-12); phone-sized browser tests (TF-13); the maintainer guide; the documentation site, with pages for everything built so far (section 19). Then Craig's trial (TF-14). | **0.x**, for Craig only |
 | **M4: Equipping and totals** | Grants (GR-1 to GR-5), with effects as grants (GR-6); class bonus, CM, mitigation, hearts and dice (GR-7 to GR-12); damage (GR-13); paper doll, hands, arcane slots and over-limit alerts (EQ-1 to EQ-8); title grants (TI-5); skill grants and the record check (SK-6, SK-7); new versions picked up while the app is open (NF-14); not shown inside other sites (NF-15); only the app's own code runs (NF-16). | 0.x |
-| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); active items (IN-17); skill list changes (SK-9); import (IM-1); the printable sheet's alerts, effects, empty slots, slot sources, arcane slot count, active marks and manual grants (EX-1). Then a full review of the user documentation, and invite-only sign-up is lifted (NF-13). | **1.0**, open to players |
+| **M5: Permissions, rarity and 1.0** | Permissions and rarity (EQ-9 to EQ-11); active items (IN-17); skill list changes (SK-9); import (IM-1); the printable sheet's alerts, effects, empty slots, slot sources, arcane slot count, active marks and manual grants (EX-1). Then a full review of the user documentation, and sign-up opens to everyone (NF-13). | **1.0**, open to players |
 | **M6: Waiting on the DMs** | Quickslots, DM Arcane and ally rules (QS-1, DA-1, AL-1), each written out in full and approved once its DM answer arrives. | 1.x |
 | **M7: Faire-day to-do list** | Reviewed with Craig first, then TD-1 to TD-6. | 1.x |
 
@@ -714,7 +714,7 @@ IM-1 (import) is now part of M5: see section 10.4.
 **DOC-5 · Must · M3: Maintainer guide.** `docs/maintainer.md`, in the repository only, lists every recurring task with its steps or a link to them:
 
 - changing reference data, and rebuilding the skill list (RD-6);
-- managing the invite list (NF-13);
+- stopping and restarting new sign-ups (NF-13);
 - applying a DM's answer (TF-6);
 - reviewing Dependabot pull requests;
 - checking the app is running, and reading its error reports;
@@ -734,7 +734,7 @@ Chosen with Craig on 2026-11-09. The rules must run in the browser, for working 
 | App | TypeScript, React and Vite, installable to the home screen (`vite-plugin-pwa`) |
 | Rules core | Plain TypeScript functions with no Firebase code (TF-2) |
 | Sign-in | Firebase Authentication: Google, and email with password |
-| Database | Cloud Firestore with its offline cache. Security rules enforce PV-1 and the invite list (NF-13). |
+| Database | Cloud Firestore with its offline cache. Security rules enforce PV-1. |
 | Server code | Cloud Functions: reports to GitHub through a GitHub App (SP-2), report emails (SP-3), nightly backups (NF-10) |
 | Report emails | Resend, free plan, sending from Resend's shared address to the maintainer only (SP-3) |
 | Hosting | Firebase Hosting, deployed from `main` by GitHub Actions after CI passes (NF-11) |

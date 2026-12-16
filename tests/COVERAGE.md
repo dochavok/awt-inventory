@@ -8,7 +8,7 @@ Tests shows each file with the number of its tests that name the requirement.
 
 | ID | Priority | Milestone | Tests |
 |---|---|---|---|
-| AC-1 | Must | M2 | access/accounts.test.ts (4), access/privacy.test.ts (2), app/messages.test.ts (1), browser/characters.spec.ts (4), browser/screens.spec.ts (2), data/accounts.test.ts (16) |
+| AC-1 | Must | M2 | access/accounts.test.ts (4), access/privacy.test.ts (3), app/messages.test.ts (1), browser/characters.spec.ts (3), browser/screens.spec.ts (2), data/accounts.test.ts (16) |
 | AC-2 | Must | M2 | access/accounts.test.ts (2), browser/characters.spec.ts (1), data/accounts.test.ts (7) |
 | AC-3 | Must | M2 | access/accounts.test.ts (1), browser/characters.spec.ts (1), data/accounts.test.ts (1) |
 | AC-4 | Must | M2 | browser/characters.spec.ts (1), browser/phone.spec.ts (1), data/accounts.test.ts (2), docs/help-pages.test.ts (1) |
@@ -125,8 +125,8 @@ Tests shows each file with the number of its tests that name the requirement.
 | NF-9 | Should | M2+ | browser/screens.spec.ts (3) |
 | NF-10 | Must | M3 | ops/operations.test.ts (4) |
 | NF-11 | Must | M3 | ops/operations.test.ts (9) |
-| NF-12 | Must | M3 | app/messages.test.ts (3), data/import.test.ts (2), platform/platform.test.ts (11) |
-| NF-13 | Must | M2 | access/accounts.test.ts (5), access/privacy.test.ts (6), browser/characters.spec.ts (1), data/accounts.test.ts (5), ops/operations.test.ts (1) |
+| NF-12 | Must | M3 | app/messages.test.ts (3), data/accounts.test.ts (1), data/import.test.ts (2), platform/platform.test.ts (11) |
+| NF-13 | Must | M5 | access/accounts.test.ts (1), access/privacy.test.ts (2), data/accounts.test.ts (2), ops/operations.test.ts (2) |
 | NF-14 | Must | M4 | app/version-checks.test.ts (6), browser/phone.spec.ts (6) |
 | NF-15 | Must | M4 | browser/security-policy.spec.ts (1), ops/operations.test.ts (1) |
 | NF-16 | Must | M4 | browser/security-policy.spec.ts (2), ops/operations.test.ts (4) |
@@ -140,9 +140,9 @@ Tests shows each file with the number of its tests that name the requirement.
 | TF-8 | Must | M1 | meta/harness.test.ts (2) |
 | TF-9 | Must | M1 | meta/scenarios.test.ts (3), meta/test-change-check.test.ts (1) |
 | TF-10 | Must | M1 | properties/damage.test.ts (4), properties/equipping.test.ts (3), properties/totals.test.ts (5) |
-| TF-11 | Must | M1 | access/privacy.test.ts (48) |
+| TF-11 | Must | M1 | access/privacy.test.ts (47) |
 | TF-12 | Must | M2+ | checked in review (TF-4) |
-| TF-13 | Should | M3 | browser/characters.spec.ts (10), browser/inventory.spec.ts (7), browser/search-export.spec.ts (9), browser/security-policy.spec.ts (2) |
+| TF-13 | Should | M3 | browser/characters.spec.ts (9), browser/inventory.spec.ts (7), browser/search-export.spec.ts (9), browser/security-policy.spec.ts (2) |
 | TF-14 | Must | M3 | checked in review (TF-4) |
 | TR-1 | Could | later | none |
 | TR-2 | Could | later | none |
@@ -155,7 +155,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | DOC-2 | Must | M3+ | docs/docs.test.ts (9) |
 | DOC-3 | Must | M3+ | checked in review (TF-4) |
 | DOC-4 | Must | M3 | docs/docs.test.ts (4) |
-| DOC-5 | Must | M3 | docs/docs.test.ts (1), docs/help-pages.test.ts (1) |
+| DOC-5 | Must | M3 | docs/docs.test.ts (1), docs/help-pages.test.ts (1), ops/operations.test.ts (1) |
 | DOC-6 | Should | M3 | browser/screens.spec.ts (1), docs/docs.test.ts (1), ops/operations.test.ts (1) |
 
 Musts with a test: 113 of 121 (5 deferred by TF-1, 3 checked in review).

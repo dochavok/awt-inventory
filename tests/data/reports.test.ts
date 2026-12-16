@@ -119,7 +119,7 @@ rule({ req: ["SP-1", "AC-5"], m: "M3" }, "reports are deleted with the account",
   const w = world();
   const auth = new FakeAuth();
   const store = w.forAuth(auth);
-  const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null });
+  const accounts = createAccounts({ auth, store: () => store });
   const signUp = {
     email: "wren@example.test",
     password: "a made-up password",

@@ -202,17 +202,32 @@ rule(
 );
 
 rule(
-  { req: ["NF-13", "AC-5"], m: "M2" },
-  "the maintainer guide says how to remove a player: their sign-in turned off and their invite taken away",
+  { req: ["NF-13", "AC-5"], m: "M5" },
+  "the maintainer guide says how to remove a player: their sign-in turned off",
   () => {
     const section = guideSection("Removing a player");
     expect(section, "removing a player: the sign-in").toMatch(/Disable account/);
-    expect(section, "removing a player: the invite list").toMatch(/`invites`/);
     // Listings show the display name to every player, and live outside the player's records (AC-5).
     expect(section, "removing a player: their listings").toMatch(/`listings`[\s\S]*`ownerUid`/);
     expect(section, "removing a player: their records").toMatch(/AC-5/);
     expect(section, "removing a player: deleting the records").toMatch(/firestore:delete users\/<uid> --recursive/);
-    expect(guideSection("Managing the invite list"), "the invite list's removal step").toMatch(/Removing a player/);
+  },
+);
+
+rule(
+  { req: ["NF-13", "DOC-5"], m: "M5" },
+  "the maintainer guide says how to stop and restart new sign-ups, and that players with an account aren't affected",
+  () => {
+    const section = guideSection("Stopping new sign-ups");
+    expect(section, "stopping sign-ups: the console's setting").toMatch(/Enable create \(sign-up\)/);
+    expect(section, "stopping sign-ups: where the setting is").toMatch(
+      /Authentication[^\n]*Settings[^\n]*User actions/,
+    );
+    expect(section, "stopping sign-ups: players with an account").toMatch(
+      /already have an account[^.]*(aren't|are not) affected/i,
+    );
+    expect(section, "stopping sign-ups: what a new player is told").toMatch(/closed for now/i);
+    expect(section, "stopping sign-ups: account deletion stays on").toMatch(/Enable delete/);
   },
 );
 
