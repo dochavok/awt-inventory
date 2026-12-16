@@ -8,7 +8,7 @@ import { NotFoundError, RateLimitError } from "../../src/errors";
 import type { InventoryStore } from "../../src/data/store";
 import { device, seed, uid, useEmulator } from "../support/emulator";
 import { FakeClock } from "../support/fake-clock";
-import { fixtureUser, testReferenceData } from "../support/fixtures";
+import { testReferenceData } from "../support/fixtures";
 import { rule } from "../support/rule";
 import { seedCharacter, seedProfile } from "../support/world";
 

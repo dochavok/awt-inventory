@@ -13,13 +13,13 @@ import {
   signInWithEmailAndPassword,
   type Auth,
 } from "firebase/auth";
-import { connectFirestoreEmulator, doc, getFirestore, setDoc, waitForPendingWrites } from "firebase/firestore";
+import { connectFirestoreEmulator, doc, getFirestore, setDoc } from "firebase/firestore";
 import { afterEach, beforeEach, expect } from "vitest";
 import { createAccounts, type Accounts } from "../../src/data/accounts";
 import { createFirestoreStore } from "../../src/data/firestore-store";
-import { AccessDeniedError, ConfirmationError } from "../../src/errors";
+import { ConfirmationError } from "../../src/errors";
 import { createFirebaseAuth } from "../../src/platform/firebase-auth";
-import { PROJECT_ID, expectRefused, seed, signedIn, useEmulator } from "../support/emulator";
+import { PROJECT_ID, seed, useEmulator } from "../support/emulator";
 import { FakeClock } from "../support/fake-clock";
 import { testReferenceData } from "../support/fixtures";
 import { rule } from "../support/rule";
