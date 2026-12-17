@@ -2,7 +2,7 @@
 // provider's sign-in (AuthProvider) and the data layer. The app never handles
 // passwords itself (NF-7).
 
-import { AccessDeniedError, errorCode, NotFoundError, ValidationError } from "../errors";
+import { AccessDeniedError, errorCode, NotFoundError, ProfileRefusedError, ValidationError } from "../errors";
 import type { AuthProvider, AuthUser } from "../platform/auth";
 import type { InventoryStore } from "./store";
 import type { Profile } from "./types";
@@ -111,9 +111,21 @@ export function createAccounts(context: AccountsContext): Accounts {
     }
   }
 
-  /** Makes the profile for a verified sign-in (AC-1). */
-  const createProfile = (user: AuthUser, displayName: string): Promise<Profile> =>
-    context.store().createProfile({ displayName, email: user.email });
+  /**
+   * Makes the profile for a verified sign-in (AC-1). The rules read "verified" from the sign-in's
+   * token, which can lag behind the email (an earlier refresh cut short): refused, it's refreshed
+   * once, if `mayRefresh`, and tried again. Still refused, it's an error to report (NF-12).
+   */
+  async function createProfile(user: AuthUser, displayName: string, mayRefresh: boolean): Promise<Profile> {
+    try {
+      return await context.store().createProfile({ displayName, email: user.email });
+    } catch (error) {
+      if (!(error instanceof AccessDeniedError)) throw error;
+      if (!mayRefresh || !auth.refresh) throw new ProfileRefusedError({ cause: error });
+      await auth.refresh();
+      return createProfile(user, displayName, false);
+    }
+  }
 
   return {
     async start() {
@@ -153,16 +165,7 @@ export function createAccounts(context: AccountsContext): Accounts {
       if (displayName === undefined) {
         throw new ValidationError("displayName", "Choose a display name to finish creating your account.");
       }
-      let profile: Profile;
-      try {
-        profile = await createProfile(user, displayName);
-      } catch (error) {
-        // The rules read "verified" from the sign-in's token, which can lag behind the email
-        // (an earlier refresh cut short): refused, it's refreshed once and tried again.
-        if (refreshed || !auth.refresh || !(error instanceof AccessDeniedError)) throw error;
-        await auth.refresh();
-        profile = await createProfile(user, displayName);
-      }
+      const profile = await createProfile(user, displayName, !refreshed);
       kept.delete(user.uid);
       return profile;
     },
@@ -188,7 +191,7 @@ export function createAccounts(context: AccountsContext): Accounts {
       const existing = await existingProfile();
       if (existing) return existing;
       try {
-        return await createProfile(user, displayName);
+        return await createProfile(user, displayName, false);
       } catch (error) {
         // Signed out again, so nothing is left half made; the reason shown is the server's.
         await auth.signOut().catch(() => undefined);

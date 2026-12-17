@@ -2,7 +2,7 @@
 // refusals say what was wrong; Firebase's sign-in errors are put in plain words.
 
 import { PASSWORD_TOO_SHORT } from "../data/validate";
-import { AppError, GOOGLE_NOT_ANSWERING, errorCode } from "../errors";
+import { AppError, GOOGLE_NOT_ANSWERING, ProfileRefusedError, errorCode } from "../errors";
 
 const AUTH_MESSAGES: Record<string, string> = {
   "auth/invalid-credential": "That email and password don't match an account.",
@@ -40,6 +40,7 @@ function authMessage(error: unknown): string | undefined {
 }
 
 export function messageFor(error: unknown): string {
-  if (error instanceof AppError) return error.message;
+  // A refused profile is reported (NF-12), but still says what happened.
+  if (error instanceof AppError || error instanceof ProfileRefusedError) return error.message;
   return authMessage(error) ?? "Something went wrong. Please try again.";
 }

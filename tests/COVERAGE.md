@@ -8,7 +8,7 @@ Tests shows each file with the number of its tests that name the requirement.
 
 | ID | Priority | Milestone | Tests |
 |---|---|---|---|
-| AC-1 | Must | M2 | access/accounts.test.ts (4), access/privacy.test.ts (3), app/messages.test.ts (1), browser/characters.spec.ts (3), browser/screens.spec.ts (2), data/accounts.test.ts (16) |
+| AC-1 | Must | M2 | access/accounts.test.ts (4), access/privacy.test.ts (3), app/messages.test.ts (1), browser/characters.spec.ts (3), browser/screens.spec.ts (2), data/accounts.test.ts (17) |
 | AC-2 | Must | M2 | access/accounts.test.ts (2), browser/characters.spec.ts (1), data/accounts.test.ts (7) |
 | AC-3 | Must | M2 | access/accounts.test.ts (1), browser/characters.spec.ts (1), data/accounts.test.ts (1) |
 | AC-4 | Must | M2 | browser/characters.spec.ts (1), browser/phone.spec.ts (1), data/accounts.test.ts (2), docs/help-pages.test.ts (1) |
@@ -125,7 +125,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | NF-9 | Should | M2+ | browser/screens.spec.ts (3) |
 | NF-10 | Must | M3 | ops/operations.test.ts (4) |
 | NF-11 | Must | M3 | ops/operations.test.ts (9) |
-| NF-12 | Must | M3 | app/messages.test.ts (3), data/accounts.test.ts (1), data/import.test.ts (2), platform/platform.test.ts (11) |
+| NF-12 | Must | M3 | app/messages.test.ts (3), data/accounts.test.ts (2), data/import.test.ts (2), platform/platform.test.ts (11) |
 | NF-13 | Must | M5 | access/accounts.test.ts (1), access/privacy.test.ts (2), data/accounts.test.ts (2), ops/operations.test.ts (2) |
 | NF-14 | Must | M4 | app/version-checks.test.ts (6), browser/phone.spec.ts (6) |
 | NF-15 | Must | M4 | browser/security-policy.spec.ts (1), ops/operations.test.ts (1) |

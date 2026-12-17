@@ -114,7 +114,9 @@ is told "Sign-up is closed for now. Try again later." A sign-up already
 made but still waiting for its email to be verified is finished as usual.
 
 Leave **Enable delete** in the same section ticked: deleting an account in
-the app (AC-5) needs it, and with it off the app can't remove the sign-in.
+the app (AC-5) needs it. With it off, deleting an account removes the
+player's records and then fails to remove their sign-in, so the records are
+lost and the player sees an error.
 
 Before 1.0 sign-up was invite-only, from the `invites` collection in
 Firestore. The app no longer reads it and nobody can read it from the app,

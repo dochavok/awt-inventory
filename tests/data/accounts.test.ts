@@ -4,7 +4,13 @@
 import { expect } from "vitest";
 import { createAccounts, type Accounts } from "../../src/data/accounts";
 import { isReportable, messageFor } from "../../src/app/messages";
-import { AccessDeniedError, ConfirmationError, NotFoundError, ValidationError } from "../../src/errors";
+import {
+  AccessDeniedError,
+  ConfirmationError,
+  NotFoundError,
+  ProfileRefusedError,
+  ValidationError,
+} from "../../src/errors";
 import { FakeAuth } from "../support/fake-auth";
 import { rule } from "../support/rule";
 import { seedCharacter, seedProfile, world } from "../support/world";
@@ -459,6 +465,29 @@ rule(
     auth.verifyEmail(signUp.email);
     await accounts.finishSignUp();
     expect(auth.refreshes, "refreshes of the sign-in").toBe(0);
+  },
+);
+
+rule(
+  { req: ["AC-1", "NF-12"], m: "M3" },
+  "a verified sign-in whose profile the server still refuses after one refresh is told it couldn't be finished, and it's reported",
+  async () => {
+    const w = world();
+    const auth = new LaggingTokenAuth();
+    const store = w.forAuth(auth);
+    const refusing = { ...store, createProfile: () => Promise.reject(new AccessDeniedError("refused by the server")) };
+    const accounts = createAccounts({ auth, store: () => refusing });
+    await accounts.signUpWithEmail(signUp);
+    auth.verifyEmail(signUp.email);
+    const error = await accounts.finishSignUp().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(error, "finishing a sign-up the server refuses").toBeInstanceOf(ProfileRefusedError);
+    expect(messageFor(error), "what the user is told").toMatch(/couldn't be finished/i);
+    expect(isReportable(error), "the refusal, as an error to report (NF-12)").toBe(true);
+    expect(auth.refreshes, "refreshes of the sign-in before giving up").toBe(1);
+    await expect(store.profile(), "Wrenna's profile").rejects.toThrow(NotFoundError);
   },
 );
 
