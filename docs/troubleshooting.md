@@ -13,7 +13,7 @@ Every refusal and warning the app shows, and what to do about it.
 
 - **"Sign-up is closed for now. Try again later.":** the maintainer has stopped new sign-ups for a while. Try again later. If you already have an account, choose **Sign in** instead: signing in still works. If you see it on the sign-in screen after choosing Google, that Google account has no account here: sign in the way you signed up, with your email or the Google account you used then.
 - **Nothing can be saved:** an email account must be verified first. Open the link in the email the app sent, then choose **I've verified it**. **Send the email again** sends a new one.
-- **"Your account couldn't be finished: the server refused it":** your email is verified, but the server wouldn't make your account. That's a fault in the app, and the maintainer has been told. Try again later; **Sign out** leaves in the meantime.
+- **"Your account couldn't be finished: the server refused it":** your sign-in is verified, but the server wouldn't make your account. That's a fault in the app, and it's reported to the maintainer when the app can. Try again later. After signing up with an email, **Sign out** leaves in the meantime; after signing up with Google, you're signed out already.
 - **"Finish creating your account":** your email is verified, but this phone didn't keep the display name you chose at sign-up (you signed up on another phone, or reset your password). Choose a display name, accept the terms, and choose **Finish**.
 - **"That email and password don't match an account":** check both, or choose **Forgot your password?**.
 - **"There's already an account with that email":** you've signed up before. Sign in instead, or choose **Forgot your password?**.

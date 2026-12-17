@@ -120,7 +120,8 @@ export function createAccounts(context: AccountsContext): Accounts {
     try {
       return await context.store().createProfile({ displayName, email: user.email });
     } catch (error) {
-      if (!(error instanceof AccessDeniedError)) throw error;
+      // Signed out meanwhile, the store refuses for want of a sign-in: that's no fault of the server's.
+      if (!(error instanceof AccessDeniedError) || auth.currentUser()?.uid !== user.uid) throw error;
       if (!mayRefresh || !auth.refresh) throw new ProfileRefusedError({ cause: error });
       await auth.refresh();
       return createProfile(user, displayName, false);

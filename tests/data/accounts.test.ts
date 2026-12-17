@@ -487,7 +487,46 @@ rule(
     expect(messageFor(error), "what the user is told").toMatch(/couldn't be finished/i);
     expect(isReportable(error), "the refusal, as an error to report (NF-12)").toBe(true);
     expect(auth.refreshes, "refreshes of the sign-in before giving up").toBe(1);
-    await expect(store.profile(), "Wrenna's profile").rejects.toThrow(NotFoundError);
+    expect(auth.currentUser()?.email, "still signed in, to sign out from the notice").toBe(signUp.email);
+
+    // Google: its email is verified already, so there's no refresh, and it's signed out again.
+    await accounts.signOut();
+    auth.nextGoogleAccount = { uid: "google-uid-7", email: "wren.g@example.test" };
+    const google = await accounts.signUpWithGoogle({ displayName: "Wren G", acceptedTerms: true }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(google, "a Google sign-up the server refuses").toBeInstanceOf(ProfileRefusedError);
+    expect(isReportable(google), "the Google refusal, as an error to report (NF-12)").toBe(true);
+    expect(auth.refreshes, "refreshes of the sign-in after the Google sign-up").toBe(1);
+    expect(auth.currentUser(), "signed in after the Google refusal").toBeNull();
+  },
+);
+
+rule(
+  { req: ["AC-1", "NF-12"], m: "M3" },
+  "signing out while the profile is being made isn't reported as the server refusing it",
+  async () => {
+    const w = world();
+    const auth = new LaggingTokenAuth();
+    const store = w.forAuth(auth);
+    // The player signs out in the middle: the store then refuses for want of a sign-in.
+    const signedOutMidway = {
+      ...store,
+      createProfile: async () => {
+        await auth.signOut();
+        throw new AccessDeniedError("Sign in first.");
+      },
+    };
+    const accounts = createAccounts({ auth, store: () => signedOutMidway });
+    await accounts.signUpWithEmail(signUp);
+    auth.verifyEmail(signUp.email);
+    const error = await accounts.finishSignUp().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(error, "finishing after signing out").toBeInstanceOf(AccessDeniedError);
+    expect(isReportable(error), "signing out midway, as an error to report").toBe(false);
   },
 );
 

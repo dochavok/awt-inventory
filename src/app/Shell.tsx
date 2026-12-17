@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Accounts } from "../data/accounts";
 import type { RefusedChange } from "../data/firestore-store";
-import { ProfileRefusedError, ValidationError } from "../errors";
+import { AccessDeniedError, ProfileRefusedError, ValidationError } from "../errors";
 import { reportError } from "./error-service";
 import { FinishSignUp } from "./screens/FinishSignUp";
 import type { InventoryStore } from "../data/store";
@@ -220,9 +220,10 @@ export function VerifyEmail({
           if (error instanceof ValidationError && error.field === "displayName") {
             setRefused(null);
             setAskName(true);
-          } else if (error instanceof ProfileRefusedError) {
-            // NF-12: the app and the server disagree; reported once per refusal shown.
-            if (!refusedBefore.current) reportError(error);
+          } else if (error instanceof ProfileRefusedError || error instanceof AccessDeniedError) {
+            // NF-12: a server refusing a verified profile means the app and the rules disagree;
+            // reported once per refusal shown. Another refusal is only shown, as before.
+            if (!refusedBefore.current && error instanceof ProfileRefusedError) reportError(error);
             // The screen behind no longer waits for a verified email: it starts afresh the first time only.
             if (!refusedBefore.current) onChange();
             refusedBefore.current = true;

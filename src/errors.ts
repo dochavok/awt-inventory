@@ -41,10 +41,7 @@ export const GOOGLE_NOT_ANSWERING = "google-not-answering";
 export class ProfileRefusedError extends Error {
   override readonly name = "ProfileRefusedError";
   constructor(options?: { cause?: unknown }) {
-    super(
-      "Your account couldn't be finished: the server refused it. The maintainer has been told; try again later.",
-      options,
-    );
+    super("Your account couldn't be finished: the server refused it. Try again later.", options);
   }
 }
 
