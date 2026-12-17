@@ -256,7 +256,7 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
-      // AC-1, NF-13: any verified email can make its profile; there's no invite list from 1.0.
+      // AC-1, NF-13: any verified email can make its profile.
       allow create: if isOwner(uid) && verified() && validProfile();
       allow update: if isOwner(uid) && validProfile();
 
@@ -404,7 +404,6 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
-    // Nothing else can be read or written from the app, including the invite list used before
-    // 1.0 (NF-13), which may still hold emails until the maintainer deletes it.
+    // Nothing else can be read or written from the app.
   }
 }

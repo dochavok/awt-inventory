@@ -68,6 +68,17 @@ function keptInMemory(): KeptSignUps {
   };
 }
 
+/**
+ * NF-13: while the maintainer has new sign-ups turned off, the sign-in service refuses to make an
+ * account. Only where an account would be made does that code mean sign-up is closed: the same
+ * code from deleting a sign-in means account deletion is turned off, which stays an error to report.
+ */
+function closedForNow(error: unknown): unknown {
+  return errorCode(error) === "auth/admin-restricted-operation"
+    ? new AccessDeniedError("Sign-up is closed for now. Try again later.")
+    : error;
+}
+
 /** What every sign-up needs before an account is created: the terms accepted and a display name (AC-2, AC-4). */
 function checkSignUp(input: SignUp): string {
   if (input.acceptedTerms !== true) {
@@ -112,8 +123,9 @@ export function createAccounts(context: AccountsContext): Accounts {
     async signUpWithEmail(input) {
       const displayName = checkSignUp(input);
       check.newPassword(input.password);
-      // NF-13: while the maintainer has sign-up closed, the sign-in service refuses this.
-      const user = await auth.createUserWithPassword(input.email, input.password);
+      const user = await auth.createUserWithPassword(input.email, input.password).catch((error: unknown) => {
+        throw closedForNow(error);
+      });
       kept.set(user.uid, displayName);
       // The sign-in is made either way: if the email can't go now, the app offers to send it again.
       await auth.sendEmailVerification().catch(() => undefined);
@@ -169,15 +181,16 @@ export function createAccounts(context: AccountsContext): Accounts {
 
     async signUpWithGoogle(input) {
       const displayName = checkSignUp(input);
-      // NF-13: while sign-up is closed, the sign-in service refuses a Google account it doesn't know.
-      const user = await auth.signInWithGoogle();
+      const user = await auth.signInWithGoogle().catch((error: unknown) => {
+        throw closedForNow(error);
+      });
       // A Google account that already has an account is simply signed in; its profile is kept.
       const existing = await existingProfile();
       if (existing) return existing;
       try {
         return await createProfile(user, displayName);
       } catch (error) {
-        // Signed out again, so nothing is left half made; the reason shown is why the profile was refused.
+        // Signed out again, so nothing is left half made; the reason shown is the server's.
         await auth.signOut().catch(() => undefined);
         throw error;
       }
@@ -195,7 +208,10 @@ export function createAccounts(context: AccountsContext): Accounts {
       }),
     // A Google account that never signed up has no profile: it's signed out again, with the reason.
     async signInWithGoogle() {
-      const user = await auth.signInWithGoogle();
+      // A Google account the service doesn't know is refused while sign-up is closed (NF-13).
+      const user = await auth.signInWithGoogle().catch((error: unknown) => {
+        throw closedForNow(error);
+      });
       try {
         await context.store().profile();
       } catch (error) {
