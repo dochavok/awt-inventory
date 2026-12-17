@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Accounts } from "../data/accounts";
 import type { RefusedChange } from "../data/firestore-store";
-import { AccessDeniedError, ValidationError } from "../errors";
+import { ProfileRefusedError, ValidationError } from "../errors";
+import { reportError } from "./error-service";
 import { FinishSignUp } from "./screens/FinishSignUp";
 import type { InventoryStore } from "../data/store";
 import type { AuthProvider, AuthUser } from "../platform/auth";
@@ -170,8 +171,8 @@ export function RefusedNotices({ subscribe }: { subscribe: (listener: (c: Refuse
  * sign-in (App gives each sign-in its own); picks up a verification done in
  * another tab or app when the app is back in view. Once verified, the profile is
  * made with the display name this phone kept, or the user is asked for one. If
- * the server refuses it (NF-13: the invite was removed since signing up), that's
- * shown with a way to sign out, and tried again whenever the app is back in view.
+ * the server still refuses it, that's reported (NF-12) and shown with a way to
+ * sign out, and tried again whenever the app is back in view.
  * `onChange` lets the screen start afresh once the profile is made, or first refused.
  */
 export function VerifyEmail({
@@ -185,7 +186,7 @@ export function VerifyEmail({
 }) {
   const [user, setUser] = useState<AuthUser | null>(() => auth.currentUser());
   const [askName, setAskName] = useState(false);
-  /** Why the profile was refused (NF-13: the email was taken off the invite list since signing up). */
+  /** Why the server refused the profile. */
   const [refused, setRefused] = useState<string | null>(null);
   const verify = useAction();
   // Once this sign-in has its profile, it isn't looked up again; a finish under way is shared.
@@ -219,7 +220,10 @@ export function VerifyEmail({
           if (error instanceof ValidationError && error.field === "displayName") {
             setRefused(null);
             setAskName(true);
-          } else if (error instanceof AccessDeniedError) {
+          } else if (error instanceof ProfileRefusedError) {
+            // NF-12: the app and the rules disagree; reported once per refusal shown. Any other
+            // refusal means the player signed out meanwhile, so there's nothing to show.
+            if (!refusedBefore.current) reportError(error);
             // The screen behind no longer waits for a verified email: it starts afresh the first time only.
             if (!refusedBefore.current) onChange();
             refusedBefore.current = true;

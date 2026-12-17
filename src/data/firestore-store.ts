@@ -655,19 +655,8 @@ export function createFirestoreStore(
       try {
         await setDoc(user(), { displayName: profile.displayName, email: profile.email });
       } catch (error) {
-        // The rules refuse a profile the user may not create, such as one for an email that isn't invited (NF-13).
+        // The rules refuse a profile the user may not create, such as one for an email not yet verified (AC-1).
         if (isPermissionDenied(error)) throw new AccessDeniedError("The server refused to create the profile.");
-        throw error;
-      }
-    },
-
-    async invited(email) {
-      // The rules let a user read only their own email's invite (NF-13); from the server, never an old copy.
-      try {
-        return (await getDocFromServer(doc(db, "invites", email))).exists();
-      } catch (error) {
-        // A refused read is the same answer: the user may not see that invite, so the email isn't theirs to sign up.
-        if (isPermissionDenied(error)) return false;
         throw error;
       }
     },

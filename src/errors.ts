@@ -33,6 +33,18 @@ export function errorCode(error: unknown): string | undefined {
 /** NF-4: the code a Google sign-in carries when Google's script didn't load in time. */
 export const GOOGLE_NOT_ANSWERING = "google-not-answering";
 
+/**
+ * AC-1, NF-12: the server refused a verified sign-in's profile even after refreshing the sign-in.
+ * Nothing in the requirements refuses it, so the app and the rules disagree: it's reported, not
+ * explained away as a refusal.
+ */
+export class ProfileRefusedError extends Error {
+  override readonly name = "ProfileRefusedError";
+  constructor(options?: { cause?: unknown }) {
+    super("Your account couldn't be finished: the server refused it. Try again later.", options);
+  }
+}
+
 /** Base class for refusals the user sees. */
 export abstract class AppError extends Error {
   abstract readonly code: string;

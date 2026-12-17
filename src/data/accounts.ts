@@ -2,7 +2,7 @@
 // provider's sign-in (AuthProvider) and the data layer. The app never handles
 // passwords itself (NF-7).
 
-import { AccessDeniedError, errorCode, NotFoundError, ValidationError } from "../errors";
+import { AccessDeniedError, errorCode, NotFoundError, ProfileRefusedError, ValidationError } from "../errors";
 import type { AuthProvider, AuthUser } from "../platform/auth";
 import type { InventoryStore } from "./store";
 import type { Profile } from "./types";
@@ -45,8 +45,6 @@ export interface AccountsContext {
   auth: AuthProvider;
   /** The data layer for whoever is signed in. */
   store: () => InventoryStore;
-  /** NF-13: emails allowed to sign up before 1.0; null once sign-up is open to all. */
-  inviteList: () => Promise<Set<string> | null>;
   /**
    * AC-1: the phone's own storage for the display name chosen at sign-up, by uid,
    * until the profile is made. Kept in memory when absent.
@@ -70,6 +68,17 @@ function keptInMemory(): KeptSignUps {
   };
 }
 
+/**
+ * NF-13: while the maintainer has new sign-ups turned off, the sign-in service refuses to make an
+ * account. Only where an account would be made does that code mean sign-up is closed: the same
+ * code from deleting a sign-in means account deletion is turned off, which stays an error to report.
+ */
+function closedForNow(error: unknown): unknown {
+  return errorCode(error) === "auth/admin-restricted-operation"
+    ? new AccessDeniedError("Sign-up is closed for now. Try again later.")
+    : error;
+}
+
 /** What every sign-up needs before an account is created: the terms accepted and a display name (AC-2, AC-4). */
 function checkSignUp(input: SignUp): string {
   if (input.acceptedTerms !== true) {
@@ -81,15 +90,6 @@ function checkSignUp(input: SignUp): string {
 export function createAccounts(context: AccountsContext): Accounts {
   const { auth } = context;
   const kept = context.kept ?? keptInMemory();
-
-  /** NF-13: before 1.0, only an email on the invite list may sign up. */
-  async function invited(email: string): Promise<boolean> {
-    const list = await context.inviteList();
-    return list === null || list.has(check.inviteKey(email));
-  }
-
-  const notOpen = () =>
-    new AccessDeniedError("Sign-up is not open yet: the app is invite-only until its first full release.");
 
   /** The signed-in user's profile, or null if it isn't made yet. */
   const existingProfile = () =>
@@ -111,13 +111,20 @@ export function createAccounts(context: AccountsContext): Accounts {
     }
   }
 
-  /** Makes the profile for a verified sign-in (AC-1). */
-  async function createProfile(user: AuthUser, displayName: string): Promise<Profile> {
+  /**
+   * Makes the profile for a verified sign-in (AC-1). The rules read "verified" from the sign-in's
+   * token, which can lag behind the email (an earlier refresh cut short): refused, it's refreshed
+   * once, if `mayRefresh`, and tried again. Still refused, it's an error to report (NF-12).
+   */
+  async function createProfile(user: AuthUser, displayName: string, mayRefresh: boolean): Promise<Profile> {
     try {
       return await context.store().createProfile({ displayName, email: user.email });
     } catch (error) {
-      // The sign-in is verified, so a server that refuses its profile is enforcing the invite list (NF-13).
-      throw error instanceof AccessDeniedError ? notOpen() : error;
+      // Signed out meanwhile, the store refuses for want of a sign-in: that's no fault of the server's.
+      if (!(error instanceof AccessDeniedError) || auth.currentUser()?.uid !== user.uid) throw error;
+      if (!mayRefresh || !auth.refresh) throw new ProfileRefusedError({ cause: error });
+      await auth.refresh();
+      return createProfile(user, displayName, false);
     }
   }
 
@@ -129,16 +136,9 @@ export function createAccounts(context: AccountsContext): Accounts {
     async signUpWithEmail(input) {
       const displayName = checkSignUp(input);
       check.newPassword(input.password);
-      if (!(await invited(input.email))) throw notOpen();
-      const user = await auth.createUserWithPassword(input.email, input.password);
-      // NF-13: the server says straight away whether this email is invited, so an
-      // uninvited one is told now, and its sign-in removed, not after verifying.
-      try {
-        if (!(await context.store().invited(user.email))) throw notOpen();
-      } catch (error) {
-        await auth.deleteUser().catch(() => undefined);
-        throw error;
-      }
+      const user = await auth.createUserWithPassword(input.email, input.password).catch((error: unknown) => {
+        throw closedForNow(error);
+      });
       kept.set(user.uid, displayName);
       // The sign-in is made either way: if the email can't go now, the app offers to send it again.
       await auth.sendEmailVerification().catch(() => undefined);
@@ -166,16 +166,7 @@ export function createAccounts(context: AccountsContext): Accounts {
       if (displayName === undefined) {
         throw new ValidationError("displayName", "Choose a display name to finish creating your account.");
       }
-      let profile: Profile;
-      try {
-        profile = await createProfile(user, displayName);
-      } catch (error) {
-        // The rules read "verified" from the sign-in's token, which can lag behind the email
-        // (an earlier refresh cut short): refused, it's refreshed once and tried again.
-        if (refreshed || !auth.refresh || !(error instanceof AccessDeniedError)) throw error;
-        await auth.refresh();
-        profile = await createProfile(user, displayName);
-      }
+      const profile = await createProfile(user, displayName, !refreshed);
       kept.delete(user.uid);
       return profile;
     },
@@ -194,18 +185,16 @@ export function createAccounts(context: AccountsContext): Accounts {
 
     async signUpWithGoogle(input) {
       const displayName = checkSignUp(input);
-      const user = await auth.signInWithGoogle();
-      if (!(await invited(user.email))) {
-        await auth.signOut();
-        throw notOpen();
-      }
+      const user = await auth.signInWithGoogle().catch((error: unknown) => {
+        throw closedForNow(error);
+      });
       // A Google account that already has an account is simply signed in; its profile is kept.
       const existing = await existingProfile();
       if (existing) return existing;
       try {
-        return await createProfile(user, displayName);
+        return await createProfile(user, displayName, false);
       } catch (error) {
-        // Signed out again, so nothing is left half made; the reason shown is why the profile was refused.
+        // Signed out again, so nothing is left half made; the reason shown is the server's.
         await auth.signOut().catch(() => undefined);
         throw error;
       }
@@ -223,7 +212,10 @@ export function createAccounts(context: AccountsContext): Accounts {
       }),
     // A Google account that never signed up has no profile: it's signed out again, with the reason.
     async signInWithGoogle() {
-      const user = await auth.signInWithGoogle();
+      // A Google account the service doesn't know is refused while sign-up is closed (NF-13).
+      const user = await auth.signInWithGoogle().catch((error: unknown) => {
+        throw closedForNow(error);
+      });
       try {
         await context.store().profile();
       } catch (error) {

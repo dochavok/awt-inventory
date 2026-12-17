@@ -97,50 +97,59 @@ off only hides the text: if the owner
 also wants the game content out of this repository, that changes RD-8, so
 agree the requirement first (the browser tests read skills from `data/`).
 
-## Managing the invite list
+## Stopping new sign-ups
 
-Until release 1.0, only invited email addresses can sign up (NF-13). The list
-is the `invites` collection in Firestore: one document per address, its ID the
-email address in lower case (fields don't matter; add `added` with the date).
+From release 1.0 anyone with a verified email can sign up (NF-13). To stop
+new sign-ups for a while (a flood of accounts, say), use the sign-in
+service's own setting; nothing in the app or the database changes.
 
-- **Invite:** Firebase console → Firestore → `invites` → Add document, with the
-  address in lower case as the document ID.
-- **Remove:** delete that document. It stops new sign-ups with that address,
-  and a sign-up still waiting for its email to be verified never gets its
-  account: the app tells them sign-up isn't open. An account already made
-  stays: to remove a player, see "Removing a player" below.
-- A player can read only their own address's document, so sign-up can say
-  "not open yet" straight away; nobody can list or change the collection.
+1. **Stop:** Firebase console → Authentication → Settings → User actions →
+   untick **Enable create (sign-up)** → Save.
+2. **Restart:** tick it again and save. Sign-ups work again at once.
+
+While it's off, players who already have an account aren't affected: they
+still sign in with their email and password or with Google. Anyone trying
+to make an account, with an email or a Google account the app doesn't know,
+is told "Sign-up is closed for now. Try again later." A sign-up already
+made but still waiting for its email to be verified is finished as usual.
+
+Leave **Enable delete** in the same section ticked: deleting an account in
+the app (AC-5) needs it. With it off, deleting an account removes the
+player's records and then fails to remove their sign-in, so the records are
+lost and the player sees an error.
+
+Before 1.0 sign-up was invite-only, from the `invites` collection in
+Firestore. The app no longer reads it and nobody can read it from the app,
+but it still holds the invited addresses: delete it in the console once it's
+decided it isn't needed.
 
 ## Removing a player
 
-The invite list decides who can sign up, not who can sign in (NF-13), so
-taking an email off it doesn't remove a player who already has an account.
+Any verified email can sign up (NF-13), so a removed player could sign up
+again with another address; turning off their sign-in is what removes them.
 
 1. **Turn off their sign-in:** Firebase console → Authentication → Users →
    search by email → ⋮ → **Disable account**. They can't sign in again. A
    phone already signed in keeps working until its sign-in runs out, within
    an hour; after that the server refuses it. A phone keeps its own copy of
    their records (NF-3), which can't be wiped from here.
-2. **Take away their invite:** delete their document in `invites`, so the
-   email can't sign up again.
-3. **Take down their trade listings:** these live outside their records, in
+2. **Take down their trade listings:** these live outside their records, in
    `listings`, and show their display name to every player. Firestore
    Database → Query Builder, collection `listings`, **WHERE** `ownerUid` ==
    their uid; delete each one found. Run it even before trading arrives: the
    database already accepts listings. Run it again an hour after step 1,
    since a phone still signed in can add listings until then.
-4. **Their records** (characters, entries, history, titles, reports) stay
+3. **Their records** (characters, entries, history, titles, reports) stay
    until the account is deleted (AC-5). Re-enabling the account brings their
-   records back, but not the listings deleted in step 3.
-5. **If their records must go too** (the player asks, or it's decided), run
+   records back, but not the listings deleted in step 2.
+4. **If their records must go too** (the player asks, or it's decided), run
    from the repository, after checking the uid in Authentication:
    `npx firebase firestore:delete users/<uid> --recursive --project awt-inventory`,
-   then delete the user in Authentication. With step 3, that removes what
+   then delete the user in Authentication. With step 2, that removes what
    deleting the account in the app removes (AC-5). This changes production
    data and can't be undone, except from a backup: copies stay in the nightly
    backups for 30 days (NF-10) and in Firestore's own daily backups for 7.
-6. **Their reports' issues** in `awt-inventory-reports` stay; they hold only
+5. **Their reports' issues** in `awt-inventory-reports` stay; they hold only
    the kind, version, number and ID. Close them as usual.
 
 ## Applying a DM's answer

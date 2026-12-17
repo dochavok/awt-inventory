@@ -21,15 +21,6 @@ Needs Node.js 26 and Java 21 (for the emulators).
    under the demo project `demo-awt-inventory`.
 3. In a second terminal, `npm run dev`, then open <http://localhost:4173>.
 
-Sign-up is invite-only (NF-13). To invite an email on the local emulator
-(PowerShell):
-
-```powershell
-Invoke-RestMethod -Method Patch -Headers @{ Authorization = "Bearer owner" } -ContentType "application/json" `
-  -Uri "http://127.0.0.1:8080/v1/projects/demo-awt-inventory/databases/(default)/documents/invites/you@example.test" `
-  -Body '{"fields":{"addedBy":{"stringValue":"local"}}}'
-```
-
 Email verification and reset links appear in the emulator's terminal output.
 The checks CI runs are listed in [CLAUDE.md](CLAUDE.md).
 

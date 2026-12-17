@@ -1,22 +1,25 @@
-// Accounts (section 3.1: AC-1 to AC-5) and invite-only sign-up (NF-13), over
+// Accounts (section 3.1: AC-1 to AC-5) and open sign-up (NF-13), over
 // the fake sign-in. The terms page itself is in tests/browser/phone.spec.ts.
 
 import { expect } from "vitest";
 import { createAccounts, type Accounts } from "../../src/data/accounts";
-import { AccessDeniedError, ConfirmationError, NotFoundError, ValidationError } from "../../src/errors";
+import { isReportable, messageFor } from "../../src/app/messages";
+import {
+  AccessDeniedError,
+  ConfirmationError,
+  NotFoundError,
+  ProfileRefusedError,
+  ValidationError,
+} from "../../src/errors";
 import { FakeAuth } from "../support/fake-auth";
 import { rule } from "../support/rule";
 import { seedCharacter, seedProfile, world } from "../support/world";
 
-function accountsWorld(invites: string[] | null = null) {
+function accountsWorld() {
   const w = world();
   const auth = new FakeAuth();
   const store = w.forAuth(auth);
-  const accounts = createAccounts({
-    auth,
-    store: () => store,
-    inviteList: async () => (invites === null ? null : new Set(invites)),
-  });
+  const accounts = createAccounts({ auth, store: () => store });
   return { w, auth, store, accounts };
 }
 
@@ -172,21 +175,53 @@ rule({ req: ["PV-2"], m: "M2" }, "the profile holds only the sign-in identity an
 });
 
 rule(
-  { req: ["NF-13"], m: "M2" },
-  "before 1.0, only an invited email can sign up; others are told it's not open yet",
+  { req: ["NF-13", "NF-12"], m: "M5" },
+  "while sign-up is closed, a new email or Google account is told sign-up is closed for now; existing accounts still sign in with a password and with Google",
   async () => {
-    const { auth, accounts } = await accountsWorld(["wren@example.test"]);
+    const { auth, store, accounts } = await accountsWorld();
     await accounts.signUpWithEmail(signUp);
+    await verified(auth, accounts);
     await accounts.signOut();
-    const attempt = accounts.signUpWithEmail({ ...signUp, email: "stranger@example.test", displayName: "Stranger" });
-    await expect(attempt, "an uninvited sign-up").rejects.toThrow(AccessDeniedError);
-    await expect(attempt, "an uninvited sign-up").rejects.toThrow(/not open yet/i);
-    expect(auth.account("stranger@example.test"), "the uninvited sign-in account").toBeUndefined();
+    const wrenGoogle = { uid: "google-uid-5", email: "wren.g@example.test" };
+    auth.nextGoogleAccount = wrenGoogle;
+    await accounts.signUpWithGoogle({ displayName: "Wren G", acceptedTerms: true });
+    await accounts.signOut();
+
+    // The maintainer turns sign-up off in the sign-in service's settings.
+    auth.signUpClosed = true;
+    const refusal = (attempt: Promise<unknown>) =>
+      attempt.then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    const byEmail = await refusal(
+      accounts.signUpWithEmail({ ...signUp, email: "stranger@example.test", displayName: "Stranger" }),
+    );
+    expect(byEmail, "a new email's sign-up, refused").toBeDefined();
+    expect(messageFor(byEmail), "what a new email's sign-up is told").toMatch(/sign-up is closed for now/i);
+    expect(isReportable(byEmail), "the refusal, as an error to report (NF-12)").toBe(false);
+    expect(auth.account("stranger@example.test"), "the new email's sign-in account").toBeUndefined();
+    expect(auth.currentUser(), "signed in after the email refusal").toBeNull();
+
+    auth.nextGoogleAccount = { uid: "google-uid-6", email: "stranger.g@example.test" };
+    const byGoogle = await refusal(accounts.signUpWithGoogle({ displayName: "Stranger G", acceptedTerms: true }));
+    expect(byGoogle, "a new Google account's sign-up, refused").toBeDefined();
+    expect(messageFor(byGoogle), "what a new Google account's sign-up is told").toMatch(/sign-up is closed for now/i);
+    expect(auth.account("stranger.g@example.test"), "the new Google account's sign-in").toBeUndefined();
+    expect(auth.currentUser(), "signed in after the Google refusal").toBeNull();
+
+    const wren = await accounts.signInWithEmail(signUp.email, signUp.password);
+    expect(wren.email, "Wrenna, signing in with her password").toBe(signUp.email);
+    expect((await store.profile()).displayName, "Wrenna's profile while sign-up is closed").toBe("Wrenna");
+    await accounts.signOut();
+    auth.nextGoogleAccount = wrenGoogle;
+    expect((await accounts.signInWithGoogle()).uid, "Wren G, signing in with Google").toBe(wrenGoogle.uid);
+    expect((await store.profile()).displayName, "Wren G's profile while sign-up is closed").toBe("Wren G");
   },
 );
 
-rule({ req: ["NF-13"], m: "M2" }, "once the invite list is removed, anyone can sign up", async () => {
-  const { auth, accounts } = await accountsWorld(null);
+rule({ req: ["NF-13"], m: "M5" }, "anyone with a verified email can sign up", async () => {
+  const { auth, accounts } = await accountsWorld();
   await accounts.signUpWithEmail({ ...signUp, email: "anyone@example.test" });
   const profile = await verified(auth, accounts, "anyone@example.test");
   expect(profile.email, "the new account").toBe("anyone@example.test");
@@ -233,7 +268,7 @@ rule(
     const w = world();
     const auth = new StaleSignInAuth();
     const store = w.forAuth(auth);
-    const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null });
+    const accounts = createAccounts({ auth, store: () => store });
     await accounts.signUpWithEmail(signUp);
     await verified(auth, accounts);
     await store.createCharacter({ name: "Rook", className: "Warrior", level: 1 });
@@ -249,26 +284,6 @@ rule(
   },
 );
 
-/** A sign-in service that loses its connection when asked to delete a sign-in. */
-class NoDeleteAuth extends FakeAuth {
-  override async deleteUser(): Promise<void> {
-    throw new Error("made-up network failure");
-  }
-}
-
-rule(
-  { req: ["NF-13"], m: "M2" },
-  "when the server finds no invite for the email, the user is told why, even if cleaning up fails",
-  async () => {
-    const w = world();
-    const auth = new NoDeleteAuth();
-    const store = w.forAuth(auth);
-    const refusing = { ...store, invited: async () => false };
-    const accounts = createAccounts({ auth, store: () => refusing, inviteList: async () => null });
-    await expect(accounts.signUpWithEmail(signUp), "a sign-up the server refuses").rejects.toThrow(/not open yet/i);
-  },
-);
-
 /** A sign-in service whose verification emails can't be sent. */
 class NoEmailAuth extends FakeAuth {
   override async sendEmailVerification(): Promise<void> {
@@ -280,7 +295,7 @@ rule({ req: ["AC-1", "AC-2"], m: "M2" }, "an account is made even if the verific
   const w = world();
   const auth = new NoEmailAuth();
   const store = w.forAuth(auth);
-  const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null });
+  const accounts = createAccounts({ auth, store: () => store });
   await accounts.signUpWithEmail(signUp);
   expect(auth.currentUser()?.email, "signed in as").toBe("wren@example.test");
   const profile = await verified(auth, accounts);
@@ -314,7 +329,7 @@ rule(
       set: (uid: string, name: string) => void phoneStorage.set(uid, name),
       delete: (uid: string) => void phoneStorage.delete(uid),
     };
-    const open = () => createAccounts({ auth, store: () => store, inviteList: async () => null, kept });
+    const open = () => createAccounts({ auth, store: () => store, kept });
     await open().signUpWithEmail(signUp);
     auth.verifyEmail(signUp.email);
     const reopened = open();
@@ -333,7 +348,7 @@ rule(
     const { auth, store, accounts } = await accountsWorld();
     await accounts.signUpWithEmail(signUp);
     auth.verifyEmail(signUp.email);
-    const other = createAccounts({ auth, store: () => store, inviteList: async () => null });
+    const other = createAccounts({ auth, store: () => store });
     expect(other.keptDisplayName(), "the display name kept on the other phone").toBeUndefined();
     await expect(other.finishSignUp(), "finishing with nothing kept").rejects.toMatchObject({ field: "displayName" });
     await expect(
@@ -357,7 +372,7 @@ rule(
     const { auth, store, accounts } = await accountsWorld();
     await accounts.signUpWithEmail(signUp);
     auth.verifyEmail(signUp.email);
-    const other = createAccounts({ auth, store: () => store, inviteList: async () => null });
+    const other = createAccounts({ auth, store: () => store });
     await other.finishSignUp({ displayName: "Wren Elsewhere", acceptedTerms: true });
     const profile = await accounts.finishSignUp();
     expect(profile.displayName, "the profile the first phone finishes with").toBe("Wren Elsewhere");
@@ -377,7 +392,7 @@ rule(
       set: (uid: string, name: string) => void phoneStorage.set(uid, name),
       delete: (uid: string) => void phoneStorage.delete(uid),
     };
-    const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null, kept });
+    const accounts = createAccounts({ auth, store: () => store, kept });
     await accounts.signUpWithEmail(signUp);
     expect([...phoneStorage.values()], "what the phone kept after signing up").toEqual(["Wrenna"]);
     await accounts.removeSignIn();
@@ -394,7 +409,7 @@ rule(
     const w = world();
     const auth = new StaleSignInAuth();
     const store = w.forAuth(auth);
-    const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null });
+    const accounts = createAccounts({ auth, store: () => store });
     await accounts.signUpWithEmail(signUp);
     const attempt = accounts.removeSignIn();
     await expect(attempt, "removing after a stale sign-in").rejects.toThrow(ValidationError);
@@ -416,7 +431,7 @@ class LaggingTokenAuth extends FakeAuth {
 }
 
 rule(
-  { req: ["AC-1", "NF-13"], m: "M2" },
+  { req: ["AC-1"], m: "M2" },
   "a profile refused because the sign-in's token lags behind the verified email is made after one refresh",
   async () => {
     const w = world();
@@ -428,7 +443,7 @@ rule(
       createProfile: (input: { displayName: string; email: string }) =>
         auth.tokenFresh ? store.createProfile(input) : Promise.reject(new AccessDeniedError("refused by the server")),
     };
-    const accounts = createAccounts({ auth, store: () => rules, inviteList: async () => null });
+    const accounts = createAccounts({ auth, store: () => rules });
     await accounts.signUpWithEmail(signUp);
     auth.verifyEmail(signUp.email);
     const profile = await accounts.finishSignUp();
@@ -445,7 +460,7 @@ rule(
     const auth = new LaggingTokenAuth();
     auth.tokenFresh = true;
     const store = w.forAuth(auth);
-    const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null });
+    const accounts = createAccounts({ auth, store: () => store });
     await accounts.signUpWithEmail(signUp);
     auth.verifyEmail(signUp.email);
     await accounts.finishSignUp();
@@ -454,16 +469,64 @@ rule(
 );
 
 rule(
-  { req: ["NF-13"], m: "M2" },
-  "an email taken off the invite list before it's verified is told sign-up isn't open, and gets no profile",
+  { req: ["AC-1", "NF-12"], m: "M3" },
+  "a verified sign-in whose profile the server still refuses after one refresh is told it couldn't be finished, and it's reported",
   async () => {
-    const { auth, store } = await accountsWorld();
+    const w = world();
+    const auth = new LaggingTokenAuth();
+    const store = w.forAuth(auth);
     const refusing = { ...store, createProfile: () => Promise.reject(new AccessDeniedError("refused by the server")) };
-    const accounts = createAccounts({ auth, store: () => refusing, inviteList: async () => null });
+    const accounts = createAccounts({ auth, store: () => refusing });
     await accounts.signUpWithEmail(signUp);
     auth.verifyEmail(signUp.email);
-    await expect(accounts.finishSignUp(), "finishing once the invite is gone").rejects.toThrow(/not open yet/i);
-    await expect(store.profile(), "Wrenna's profile").rejects.toThrow(NotFoundError);
+    const error = await accounts.finishSignUp().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(error, "finishing a sign-up the server refuses").toBeInstanceOf(ProfileRefusedError);
+    expect(messageFor(error), "what the user is told").toMatch(/couldn't be finished/i);
+    expect(isReportable(error), "the refusal, as an error to report (NF-12)").toBe(true);
+    expect(auth.refreshes, "refreshes of the sign-in before giving up").toBe(1);
+    expect(auth.currentUser()?.email, "still signed in, to sign out from the notice").toBe(signUp.email);
+
+    // Google: its email is verified already, so there's no refresh, and it's signed out again.
+    await accounts.signOut();
+    auth.nextGoogleAccount = { uid: "google-uid-7", email: "wren.g@example.test" };
+    const google = await accounts.signUpWithGoogle({ displayName: "Wren G", acceptedTerms: true }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(google, "a Google sign-up the server refuses").toBeInstanceOf(ProfileRefusedError);
+    expect(isReportable(google), "the Google refusal, as an error to report (NF-12)").toBe(true);
+    expect(auth.refreshes, "refreshes of the sign-in after the Google sign-up").toBe(1);
+    expect(auth.currentUser(), "signed in after the Google refusal").toBeNull();
+  },
+);
+
+rule(
+  { req: ["AC-1", "NF-12"], m: "M3" },
+  "signing out while the profile is being made isn't reported as the server refusing it",
+  async () => {
+    const w = world();
+    const auth = new LaggingTokenAuth();
+    const store = w.forAuth(auth);
+    // The player signs out in the middle: the store then refuses for want of a sign-in.
+    const signedOutMidway = {
+      ...store,
+      createProfile: async () => {
+        await auth.signOut();
+        throw new AccessDeniedError("Sign in first.");
+      },
+    };
+    const accounts = createAccounts({ auth, store: () => signedOutMidway });
+    await accounts.signUpWithEmail(signUp);
+    auth.verifyEmail(signUp.email);
+    const error = await accounts.finishSignUp().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(error, "finishing after signing out").toBeInstanceOf(AccessDeniedError);
+    expect(isReportable(error), "signing out midway, as an error to report").toBe(false);
   },
 );
 
@@ -502,7 +565,7 @@ rule(
     const w = world();
     const auth = new OldShortPasswordAuth();
     const store = w.forAuth(auth);
-    const accounts = createAccounts({ auth, store: () => store, inviteList: async () => null });
+    const accounts = createAccounts({ auth, store: () => store });
     const signIn = accounts.signInWithEmail(signUp.email, "short pass");
     await expect(signIn, "the refused sign-in").rejects.toBeInstanceOf(ValidationError);
     await expect(signIn, "the refusal of the old short password").rejects.toMatchObject({

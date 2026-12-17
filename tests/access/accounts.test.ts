@@ -1,5 +1,5 @@
 // Accounts end to end on the Firebase emulators (AC-1, AC-2, AC-5, PV-2,
-// NF-13): the real sign-in adapter (src/platform/firebase-auth.ts), the
+// NF-13 open sign-up): the real sign-in adapter (src/platform/firebase-auth.ts), the
 // Firestore store's account methods and firestore.rules together. The same
 // behaviour over the fake sign-in and in-memory store is in
 // tests/data/accounts.test.ts; these check the code that talks to Firebase.
@@ -13,13 +13,13 @@ import {
   signInWithEmailAndPassword,
   type Auth,
 } from "firebase/auth";
-import { connectFirestoreEmulator, doc, getFirestore, setDoc, waitForPendingWrites } from "firebase/firestore";
+import { connectFirestoreEmulator, doc, getFirestore, setDoc } from "firebase/firestore";
 import { afterEach, beforeEach, expect } from "vitest";
 import { createAccounts, type Accounts } from "../../src/data/accounts";
 import { createFirestoreStore } from "../../src/data/firestore-store";
-import { AccessDeniedError, ConfirmationError } from "../../src/errors";
+import { ConfirmationError } from "../../src/errors";
 import { createFirebaseAuth } from "../../src/platform/firebase-auth";
-import { PROJECT_ID, expectRefused, seed, signedIn, useEmulator } from "../support/emulator";
+import { PROJECT_ID, seed, useEmulator } from "../support/emulator";
 import { FakeClock } from "../support/fake-clock";
 import { testReferenceData } from "../support/fixtures";
 import { rule } from "../support/rule";
@@ -65,8 +65,7 @@ function phone() {
     ref: testReferenceData(),
     settings: { showSkillText: false, appVersion: "0.1.0-test" },
   });
-  // The server's rules hold the invite list (NF-13); the app can't read it.
-  const accounts = createAccounts({ auth: provider, store: () => store, inviteList: async () => null });
+  const accounts = createAccounts({ auth: provider, store: () => store });
   return { auth, provider, store, accounts };
 }
 
@@ -98,7 +97,6 @@ async function canSignIn(auth: Auth, email: string, password: string): Promise<b
 }
 
 const wren = { email: "wren@example.test", password: "a made-up password", displayName: "Wrenna", acceptedTerms: true };
-const invite = (email: string) => seed({ [`invites/${email}`]: { addedBy: "maintainer" } });
 
 /** The email's owner opens the verification link the Auth emulator kept, and the app makes the profile (AC-1). */
 async function verified(accounts: Accounts, email = wren.email) {
@@ -111,10 +109,9 @@ async function verified(accounts: Accounts, email = wren.email) {
 }
 
 rule(
-  { req: ["AC-1", "AC-2", "PV-2", "NF-13"], m: "M2" },
-  "an invited email signs up through Firebase: a verification email, and once verified a profile of only the display name and email",
+  { req: ["AC-1", "AC-2", "PV-2", "NF-13"], m: "M5" },
+  "an email signs up through Firebase: a verification email, and once verified a profile of only the display name and email",
   async () => {
-    await invite(wren.email);
     const { auth, accounts } = phone();
     await accounts.signUpWithEmail(wren);
     expect(auth.currentUser?.email, "signed in as").toBe(wren.email);
@@ -129,23 +126,9 @@ rule(
 );
 
 rule(
-  { req: ["NF-13"], m: "M2" },
-  "an email that isn't invited is told sign-up isn't open yet, and no sign-in or profile is left behind",
-  async () => {
-    const { auth, accounts } = phone();
-    const attempt = accounts.signUpWithEmail({ ...wren, email: "stranger@example.test" });
-    await expect(attempt, "an uninvited sign-up").rejects.toThrow(AccessDeniedError);
-    await expect(attempt, "an uninvited sign-up").rejects.toThrow(/not open yet/i);
-    expect(auth.currentUser, "signed in after the refusal").toBeNull();
-    expect(await canSignIn(auth, "stranger@example.test", wren.password), "the stranger's sign-in").toBe(false);
-  },
-);
-
-rule(
   { req: ["AC-1", "AC-3"], m: "M2" },
   "signing out, signing in again with the password, and a reset email for a forgotten one",
   async () => {
-    await invite(wren.email);
     const { auth, provider, accounts } = phone();
     await accounts.signUpWithEmail(wren);
     await accounts.signOut();
@@ -158,8 +141,7 @@ rule(
   },
 );
 
-rule({ req: ["AC-1", "NF-13"], m: "M2" }, "an invited Google account can sign up, and is known as Google", async () => {
-  await invite("wren.g@example.test");
+rule({ req: ["AC-1"], m: "M2" }, "a Google account can sign up, and is known as Google", async () => {
   const { store, accounts } = phone();
   const profile = await accounts.signUpWithGoogle({ displayName: "Wren G", acceptedTerms: true });
   expect(profile, "the Google profile").toMatchObject({ displayName: "Wren G", email: "wren.g@example.test" });
@@ -173,7 +155,6 @@ rule(
   { req: ["AC-5", "PV-1"], m: "M2" },
   "deleting the account removes its trade listings too, and leaves other users' alone",
   async () => {
-    await invite(wren.email);
     const { auth, accounts } = phone();
     await accounts.signUpWithEmail(wren);
     await verified(accounts);
@@ -204,7 +185,6 @@ rule(
   { req: ["AC-5", "HI-4"], m: "M2" },
   "an account whose character has over 500 level-change records can still be deleted",
   async () => {
-    await invite(wren.email);
     const { auth, accounts } = phone();
     await accounts.signUpWithEmail(wren);
     await verified(accounts);
@@ -220,10 +200,9 @@ rule(
 );
 
 rule(
-  { req: ["AC-1", "NF-13"], m: "M2" },
+  { req: ["AC-1"], m: "M2" },
   "until the email is verified, the account can store no records and list nothing for trade",
   async () => {
-    await invite(wren.email);
     const { auth, accounts } = phone();
     await accounts.signUpWithEmail(wren);
     expect(auth.currentUser?.emailVerified, "Wrenna's email verified").toBe(false);
@@ -258,7 +237,6 @@ rule(
 );
 
 rule({ req: ["AC-2"], m: "M2" }, "a display name changed in the app is changed on the server", async () => {
-  await invite(wren.email);
   const { auth, store, accounts } = phone();
   await accounts.signUpWithEmail(wren);
   await verified(accounts);
@@ -272,7 +250,6 @@ rule(
   { req: ["AC-5", "HI-4"], m: "M2" },
   "deleting the account removes the profile, characters, entries, history, titles and the sign-in",
   async () => {
-    await invite(wren.email);
     const { auth, accounts } = phone();
     await accounts.signUpWithEmail(wren);
     await verified(accounts);
@@ -301,47 +278,5 @@ rule(
     }
     expect(auth.currentUser, "signed in after deleting").toBeNull();
     expect(await canSignIn(auth, wren.email, wren.password), "Wrenna's sign-in").toBe(false);
-  },
-);
-
-rule(
-  { req: ["NF-13"], m: "M2" },
-  "an email taken off the invite list after its profile exists still signs in and keeps its records; others still can't read them",
-  async () => {
-    await invite(wren.email);
-    const { auth, store, accounts } = phone();
-    await accounts.signUpWithEmail(wren);
-    await verified(accounts);
-    const wrenUid = auth.currentUser!.uid;
-    const rook = await store.createCharacter({ name: "Rook", className: "Warrior", level: 1 });
-    // The store doesn't wait for the server, so wait here: each check below is of what the server kept.
-    const firestore = getFirestore(auth.app);
-    await waitForPendingWrites(firestore);
-    const rookPath = `users/${wrenUid}/characters/${rook.id}`;
-    expect((await stored(rookPath))?.level, "Rook's level, as stored before").toEqual({ integerValue: "1" });
-
-    // The maintainer takes the email off the list in the console.
-    const removed = await fetch(
-      `http://${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents/invites/${wren.email}`,
-      { method: "DELETE", headers: { Authorization: "Bearer owner" } },
-    );
-    expect(removed.ok, "taking Wrenna's email off the invite list").toBe(true);
-    expect(await stored(`invites/${wren.email}`), "Wrenna's invite").toBeNull();
-
-    await accounts.signOut();
-    expect(await accounts.signInWithEmail(wren.email, wren.password), "Wrenna, signing in again").toMatchObject({
-      uid: wrenUid,
-    });
-    expect(
-      (await store.listCharacters("main")).map((c) => c.name),
-      "Wrenna's characters once the invite is gone",
-    ).toEqual(["Rook"]);
-    await store.updateCharacter(rook.id, { level: 2 });
-    await waitForPendingWrites(firestore);
-    expect((await stored(rookPath))?.level, "Rook's level, as stored after the change").toEqual({ integerValue: "2" });
-
-    const other = signedIn("cass").firestore();
-    await expectRefused(other.doc(rookPath).get(), "Cass reading Rook");
-    await expectRefused(other.doc(`users/${wrenUid}`).get(), "Cass reading Wrenna's profile");
   },
 );

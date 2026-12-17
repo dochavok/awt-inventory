@@ -53,7 +53,7 @@ gcloud firestore databases restore --project $APP \
   --destination-database restore-check
 ```
 
-Then open Firestore in the console, switch to the `restore-check` database, and check that the records you expect are there (a player's characters under `users/`, the `invites` list).
+Then open Firestore in the console, switch to the `restore-check` database, and check that the records you expect are there (a player's profile and characters under `users/`, the `listings`).
 
 ## 3. Put the data back into the live database
 

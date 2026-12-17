@@ -1,6 +1,8 @@
 // A fake of the hosting provider's sign-in (TF-2, AC-1). It keeps accounts in
 // memory, records the emails it "sends" and the persistence asked for, and
-// signs in with Google as whatever account `nextGoogleAccount` names.
+// signs in with Google as whatever account `nextGoogleAccount` names. With
+// `signUpClosed` set, it refuses new accounts as the real service does when the
+// maintainer turns sign-up off (NF-13); existing accounts still sign in.
 
 import type { AuthProvider, AuthUser, Persistence } from "../../src/platform/auth";
 
@@ -20,6 +22,8 @@ export class FakeAuth implements AuthProvider {
   readonly sentEmails: SentEmail[] = [];
   persistence: Persistence | undefined;
   nextGoogleAccount: { uid: string; email: string } | undefined;
+  /** NF-13: the sign-in service's own switch for new sign-ups, turned off. */
+  signUpClosed = false;
   private readonly accounts = new Map<string, { user: AuthUser; password?: string }>();
   private signedIn: AuthUser | null = null;
   private nextUid = 1;
@@ -34,6 +38,7 @@ export class FakeAuth implements AuthProvider {
 
   async createUserWithPassword(email: string, password: string): Promise<AuthUser> {
     if (this.accounts.has(email)) throw new FakeAuthError("auth/email-already-in-use");
+    if (this.signUpClosed) throw new FakeAuthError("auth/admin-restricted-operation");
     const user: AuthUser = { uid: `fake-uid-${this.nextUid++}`, email, emailVerified: false, provider: "password" };
     this.accounts.set(email, { user, password });
     this.signedIn = user;
@@ -51,6 +56,7 @@ export class FakeAuth implements AuthProvider {
     const google = this.nextGoogleAccount;
     if (!google) throw new FakeAuthError("auth/popup-closed-by-user");
     const existing = this.accounts.get(google.email);
+    if (!existing && this.signUpClosed) throw new FakeAuthError("auth/admin-restricted-operation");
     const user = existing?.user ?? {
       uid: google.uid,
       email: google.email,

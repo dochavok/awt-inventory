@@ -11,7 +11,7 @@
 //   users/{uid}/reportDays/{YYYY-MM-DD}           how many reports count on each day (SP-1)
 //   listings/{listingId}                          entries offered for trade: only
 //                                                 the fields section 3.2 allows
-//   invites/{email}                               the allow list (NF-13)
+//   invites/{email}                               the invite list from before 1.0 (NF-13): closed to all
 // Each test checks the owner is allowed AND the other user (Cass) and a
 // signed-out visitor are refused (TF-8).
 
@@ -57,10 +57,9 @@ async function seedAldric(): Promise<void> {
   });
 }
 
-/** Bram, who lists things for trade, is invited and has his profile (NF-13, section 3.2). */
+/** Bram, who lists things for trade, has his profile (section 3.2). */
 async function seedListingOwner(): Promise<void> {
   await seed({
-    "invites/bram@example.test": { addedBy: "maintainer" },
     [`users/${bram()}`]: { displayName: "Bramblewick", email: "bram@example.test" },
   });
 }
@@ -226,29 +225,28 @@ rule({ req: ["SP-1", "TF-11"], m: "M3" }, "Bram can send and read his own report
 });
 
 rule(
-  { req: ["NF-13", "TF-11"], m: "M2" },
-  "only an email on the invite list can create an account profile, and nobody can read another email's invite or list them",
+  { req: ["NF-13", "TF-11"], m: "M5" },
+  "any verified email can create its own account profile with no invite, and nobody can create another user's",
   async () => {
-    await seed({
-      "invites/bram@example.test": { addedBy: "maintainer" },
-      "invites/wren@example.test": { addedBy: "maintainer" },
-    });
-    await expectAllowed(
-      signedIn("bram").firestore().doc(`users/${bram()}`).set({ displayName: "Bramblewick" }),
-      "Bram, who is invited, creating his profile",
+    await expectRefused(
+      signedIn("cass").firestore().doc(`users/${bram()}`).set({ displayName: "Cassia Vane" }),
+      "Cass creating a profile in Bram's account",
     );
     await expectRefused(
+      signedOut().firestore().doc(`users/${bram()}`).set({ displayName: "Bramblewick" }),
+      "a signed-out visitor creating Bram's profile",
+    );
+    await expectAllowed(
+      signedIn("bram").firestore().doc(`users/${bram()}`).set({ displayName: "Bramblewick" }),
+      "Bram, with no invite, creating his profile",
+    );
+    await expectAllowed(
       signedIn("cass")
         .firestore()
         .doc(`users/${uid("cass")}`)
         .set({ displayName: "Cassia Vane" }),
-      "Cass, who isn't invited, creating her profile",
+      "Cass, with no invite, creating her profile",
     );
-    await expectRefused(
-      signedIn("bram").firestore().doc("invites/wren@example.test").get(),
-      "Bram reading Wren's invite",
-    );
-    await expectRefused(signedIn("bram").firestore().collection("invites").get(), "Bram listing the invite list");
   },
 );
 
@@ -302,7 +300,7 @@ rule({ req: ["PV-2", "TF-11"], m: "M2" }, "a profile holds only the display name
 });
 
 rule(
-  { req: ["NF-13", "TF-11"], m: "M2" },
+  { req: ["AC-1", "TF-11"], m: "M2" },
   "a signed-in user without a profile can't store characters or titles, even in their own account",
   async () => {
     const cass = signedIn("cass").firestore();
@@ -542,7 +540,7 @@ rule({ req: ["PV-2", "TF-11"], m: "M2" }, "a profile's email is the sign-in's ow
 });
 
 rule(
-  { req: ["PV-1", "NF-13", "TF-11"], m: "M2" },
+  { req: ["PV-1", "TF-11"], m: "M2" },
   "a listing needs its owner's profile, and shows the owner's own display name",
   async () => {
     const listing = {
@@ -857,24 +855,26 @@ rule(
 );
 
 rule(
-  { req: ["NF-13", "TF-11"], m: "M2" },
-  "no signed-in user can add to, change or remove the invite list, not even their own email",
+  { req: ["NF-13", "TF-11"], m: "M5" },
+  "the old invite list stays closed: nobody, signed in or not, can read, list, add to, change or remove it",
   async () => {
     await seed({ "invites/bram@example.test": { addedBy: "maintainer" } });
-    const cass = signedIn("cass").firestore();
-    await expectRefused(cass.doc("invites/cass@example.test").set({ addedBy: "cass" }), "Cass inviting herself");
-    await expectRefused(
-      cass.doc(`users/${uid("cass")}`).set({ displayName: "Cassia Vane" }),
-      "Cass, still not invited, creating her profile",
-    );
-    const mine = signedIn("bram").firestore();
-    await expectRefused(mine.doc("invites/bram@example.test").set({ addedBy: "bram" }), "Bram changing his own invite");
-    await expectRefused(mine.doc("invites/bram@example.test").delete(), "Bram removing his own invite");
-    await expectRefused(mine.doc("invites/wren@example.test").set({ addedBy: "bram" }), "Bram inviting someone else");
-    await expectAllowed(
-      mine.doc(`users/${bram()}`).set({ displayName: "Bramblewick" }),
-      "Bram, who is invited, creating his profile",
-    );
+    for (const [who, context] of [
+      ["Bram", signedIn("bram")],
+      ["Bram, not yet verified", signedInUnverified("bram")],
+      ["Cass", signedIn("cass")],
+      ["a signed-out visitor", signedOut()],
+    ] as const) {
+      const db = context.firestore();
+      await expectRefused(db.doc("invites/bram@example.test").get(), `${who} reading Bram's invite`);
+      await expectRefused(db.collection("invites").get(), `${who} listing the invites`);
+      await expectRefused(db.doc("invites/cass@example.test").set({ addedBy: "cass" }), `${who} adding an invite`);
+      await expectRefused(
+        db.doc("invites/bram@example.test").set({ addedBy: "bram" }),
+        `${who} changing Bram's invite`,
+      );
+      await expectRefused(db.doc("invites/bram@example.test").delete(), `${who} removing Bram's invite`);
+    }
   },
 );
 
@@ -1309,45 +1309,19 @@ rule(
   },
 );
 
-// ---------------------------------------------------------------- verified players only (AC-1, NF-13, PV-1)
+// ---------------------------------------------------------------- verified players only (AC-1, PV-1)
 
-rule(
-  { req: ["AC-1", "NF-13", "TF-11"], m: "M2" },
-  "an invited email can't create its profile until it's verified",
-  async () => {
-    await seed({ "invites/bram@example.test": { addedBy: "maintainer" } });
-    const profile = { displayName: "Bramblewick", email: "bram@example.test" };
-    await expectRefused(
-      signedInUnverified("bram").firestore().doc(`users/${bram()}`).set(profile),
-      "Bram, invited but not yet verified, creating his profile",
-    );
-    await expectAllowed(
-      signedIn("bram").firestore().doc(`users/${bram()}`).set(profile),
-      "Bram, invited and verified, creating his profile",
-    );
-  },
-);
-
-rule(
-  { req: ["NF-13", "TF-11"], m: "M2" },
-  "a signed-in user can read their own email's invite, verified or not, and no one else's",
-  async () => {
-    await seed({ "invites/bram@example.test": { addedBy: "maintainer" } });
-    for (const [what, context] of [
-      ["verified", signedIn("bram")],
-      ["not yet verified", signedInUnverified("bram")],
-    ] as const) {
-      const snap = await context.firestore().doc("invites/bram@example.test").get();
-      expect(snap.exists, `Bram (${what}) finding his own invite`).toBe(true);
-    }
-    const cass = signedInUnverified("cass").firestore();
-    const own = await cass.doc("invites/cass@example.test").get();
-    expect(own.exists, "Cass, who isn't invited, finding her own invite").toBe(false);
-    await expectRefused(cass.doc("invites/bram@example.test").get(), "Cass reading Bram's invite");
-    await expectRefused(cass.collection("invites").get(), "Cass listing the invites");
-    await expectRefused(signedOut().firestore().doc("invites/bram@example.test").get(), "a signed-out visitor");
-  },
-);
+rule({ req: ["AC-1", "TF-11"], m: "M2" }, "an email can't create its profile until it's verified", async () => {
+  const profile = { displayName: "Bramblewick", email: "bram@example.test" };
+  await expectRefused(
+    signedInUnverified("bram").firestore().doc(`users/${bram()}`).set(profile),
+    "Bram, not yet verified, creating his profile",
+  );
+  await expectAllowed(
+    signedIn("bram").firestore().doc(`users/${bram()}`).set(profile),
+    "Bram, verified, creating his profile",
+  );
+});
 
 rule(
   { req: ["AC-1", "TF-11"], m: "M2" },
