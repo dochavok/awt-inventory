@@ -4,7 +4,7 @@
 // (SK-1), warnings that don't block (SK-3), and the link to report a skill that
 // isn't listed (SK-5); and the record check (SK-6).
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LIMITS } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
 import { missingSkillLevels } from "../../rules/skills";
@@ -192,13 +192,24 @@ function Picker({
   const [allTrees, setAllTrees] = useState(false);
   const [query, setQuery] = useState("");
   const [picker, setPicker] = useState<SkillPicker | null>(null);
-  // The skill whose form is open (SK-1), by id.
-  const [chosen, setChosen] = useState<string | null>(null);
-  // What adding a skill gave (SK-1, SK-3), shown under that skill, wherever the list now puts it.
+  // The open form (SK-1). Kept here, not in the form, so it keeps what was typed when a change to
+  // the skills moves its skill to the other list.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  // What adding a skill gave (SK-1, SK-3), shown under that skill.
   const [result, setResult] = useState<{ skillId: string; message: string } | null>(null);
   // Whether the first look-up has finished, loaded or not (SK-5's link waits for it).
   const [lookedUp, setLookedUp] = useState(false);
   const load = useAction();
+  // Adding is the picker's, not the form's, so its failure shows on a form moved meanwhile; while
+  // it runs, the picker waits, so the form stays the one it's about.
+  const add = useAction();
+  // The skill last added to, whose form a failure shows on.
+  const [addingTo, setAddingTo] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const firstField = useRef<HTMLSelectElement>(null);
+  const shown = useRef<HTMLDivElement>(null);
+  /** How often the result has been brought into view since it was given. */
+  const resultViews = useRef(0);
 
   useEffect(() => {
     // Each look-up reads the character's entries (NF-5), so typing waits for a pause first.
@@ -222,6 +233,91 @@ function Picker({
     };
   }, [allTrees, query, version]);
 
+  // SK-1: a form opens on screen, with the cursor in its first field; as it opens only, not again
+  // when its skill moves to the other list.
+  useEffect(() => {
+    bringIntoView(form.current);
+    firstField.current?.focus({ preventScroll: true });
+  }, [draft?.skillId]);
+
+  // SK-1: the result shows on screen as it's given, and again once the lists are read again with the
+  // new skill, which can move it to the other list or push it down with the skill's card added
+  // above. The look-up after that (a search, or another change) ends it, so it never comes back stale.
+  useEffect(() => {
+    if (!result) return;
+    if (resultViews.current === 2) {
+      setResult(null);
+      return;
+    }
+    resultViews.current++;
+    bringIntoView(shown.current);
+  }, [result, picker]);
+
+  const choose = (o: SkillOption) => {
+    setResult(null);
+    setDraft((open) =>
+      open?.skillId === o.skillId
+        ? open
+        : { skillId: o.skillId, howGained: "level-up", level: String(character.level), notes: "" },
+    );
+  };
+  const edit = (fields: Partial<Draft>) => setDraft((open) => open && { ...open, ...fields });
+
+  const submit = (o: SkillOption, d: Draft) => (e: FormEvent) => {
+    e.preventDefault();
+    setAddingTo(o.skillId);
+    void add.run(async () => {
+      const { warnings } = await store.addSkill(character.id, {
+        skillId: o.skillId,
+        howGained: d.howGained,
+        levelGained: Number(d.level),
+        ...(d.notes.trim() ? { notes: d.notes } : {}),
+      });
+      // Closes this skill's form only, not one opened since.
+      setDraft((open) => (open?.skillId === o.skillId ? null : open));
+      resultViews.current = 0;
+      setResult({
+        skillId: o.skillId,
+        message:
+          warnings.length === 0
+            ? `${o.name} added.`
+            : `${o.name} added. DMs sometimes allow this, but note: ${warnings.map((w) => w.message).join(" ")}`,
+      });
+      onAdded();
+    });
+  };
+
+  // SK-1: the form, beside the skill chosen.
+  const addForm = (o: SkillOption, d: Draft) => (
+    <form ref={form} aria-label={`Add ${o.name}`} onSubmit={submit(o, d)}>
+      <h3 className="name">{o.name}</h3>
+      <label>
+        How gained
+        <select ref={firstField} value={d.howGained} onChange={(e) => edit({ howGained: e.target.value as HowGained })}>
+          {Object.entries(HOW_GAINED_NAMES).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <LevelInput
+        label="Level gained"
+        value={d.level}
+        onChange={(level) => edit({ level })}
+        max={levelCap(services.ref)}
+      />
+      <label>
+        Notes
+        <textarea maxLength={LIMITS.notes} value={d.notes} onChange={(e) => edit({ notes: e.target.value })} />
+      </label>
+      <Feedback error={addingTo === o.skillId ? add.error : null} notice={null} />
+      <button type="submit" disabled={add.busy}>
+        Add skill
+      </button>
+    </form>
+  );
+
   const treeName = (tree: string) => ref.trees.find((t) => t.id === tree)?.name ?? tree;
   const options = (label: string, list: SkillOption[]) =>
     list.length > 0 && (
@@ -233,11 +329,9 @@ function Picker({
               <button
                 type="button"
                 className="option"
-                aria-expanded={chosen === o.skillId}
-                onClick={() => {
-                  setResult(null);
-                  setChosen(o.skillId);
-                }}
+                aria-expanded={draft?.skillId === o.skillId}
+                disabled={add.busy}
+                onClick={() => choose(o)}
               >
                 {o.name}
               </button>
@@ -246,21 +340,9 @@ function Picker({
                 {treeName(o.tree)}
                 {o.taken > 0 && ` · taken ${o.taken === 1 ? "once" : `${o.taken} times`}`}
               </span>
-              {/* SK-1: the form opens beside the skill chosen, and the result shows there. */}
-              {chosen === o.skillId && (
-                <AddSkill
-                  services={services}
-                  character={character}
-                  skill={o}
-                  onDone={(message) => {
-                    setChosen(null);
-                    setResult({ skillId: o.skillId, message });
-                    onAdded();
-                  }}
-                />
-              )}
+              {draft?.skillId === o.skillId && addForm(o, draft)}
               {result?.skillId === o.skillId && (
-                <div ref={bringIntoView}>
+                <div ref={shown}>
                   <Feedback error={null} notice={result.message} />
                 </div>
               )}
@@ -275,24 +357,10 @@ function Picker({
       <h2 id="add-skill-title">Add a skill</h2>
       <label>
         Search skills
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setChosen(null);
-            setQuery(e.target.value);
-          }}
-        />
+        <input type="search" value={query} disabled={add.busy} onChange={(e) => setQuery(e.target.value)} />
       </label>
       <label className="check">
-        <input
-          type="checkbox"
-          checked={allTrees}
-          onChange={(e) => {
-            setChosen(null);
-            setAllTrees(e.target.checked);
-          }}
-        />
+        <input type="checkbox" checked={allTrees} disabled={add.busy} onChange={(e) => setAllTrees(e.target.checked)} />
         Show every tree
       </label>
       <Feedback error={load.error} notice={null} />
@@ -314,62 +382,10 @@ function Picker({
   );
 }
 
-function AddSkill({
-  services,
-  character,
-  skill,
-  onDone,
-}: {
-  services: Services;
-  character: Character;
-  skill: SkillOption;
-  onDone: (message: string) => void;
-}) {
-  const [howGained, setHowGained] = useState<HowGained>("level-up");
-  const [level, setLevel] = useState(String(character.level));
-  const [notes, setNotes] = useState("");
-  const add = useAction();
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    void add.run(async () => {
-      const { warnings } = await services.store.addSkill(character.id, {
-        skillId: skill.skillId,
-        howGained,
-        levelGained: Number(level),
-        ...(notes.trim() ? { notes } : {}),
-      });
-      onDone(
-        warnings.length === 0
-          ? `${skill.name} added.`
-          : `${skill.name} added. DMs sometimes allow this, but note: ${warnings.map((w) => w.message).join(" ")}`,
-      );
-    });
-  };
-
-  // SK-1: the form opens on screen, with the cursor in its first field.
-  return (
-    <form ref={bringIntoView} aria-label={`Add ${skill.name}`} onSubmit={submit}>
-      <h3 className="name">{skill.name}</h3>
-      <label>
-        How gained
-        <select autoFocus value={howGained} onChange={(e) => setHowGained(e.target.value as HowGained)}>
-          {Object.entries(HOW_GAINED_NAMES).map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <LevelInput label="Level gained" value={level} onChange={setLevel} max={levelCap(services.ref)} />
-      <label>
-        Notes
-        <textarea maxLength={LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <Feedback error={add.error} notice={null} />
-      <button type="submit" disabled={add.busy}>
-        Add skill
-      </button>
-    </form>
-  );
+/** What's been typed in the open form (SK-1). */
+interface Draft {
+  skillId: string;
+  howGained: HowGained;
+  level: string;
+  notes: string;
 }

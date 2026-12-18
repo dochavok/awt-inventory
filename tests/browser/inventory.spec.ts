@@ -363,15 +363,19 @@ browserRule(
     await add.getByLabel("How gained").selectOption({ label: "Starting" });
     await add.getByLabel("Level gained").fill("1");
     await add.getByRole("button", { name: "Add skill" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: `${rogue.name} added.` }),
-      `the result of adding ${rogue.name}, on screen`,
-    ).toBeInViewport();
     const taken = page.getByRole("list", { name: "Skills taken" }).getByRole("listitem");
     await expect(taken, "Wren's skills").toHaveCount(1);
     for (const detail of [rogue.name, rogue.tree, rogue.usage, "Starting", "level 1"]) {
       await expect(taken.first(), `Wren's skill showing ${detail}`).toContainText(detail);
     }
+    // The result is checked once the screen and the picker show the new skill, which can move it.
+    const option = (name: string) =>
+      page.getByRole("listitem").filter({ has: page.getByRole("button", exactly(name)) });
+    await expect(option(rogue.name), `${rogue.name} in the picker, taken`).toContainText("taken once");
+    await expect(
+      page.getByRole("status").filter({ hasText: `${rogue.name} added.` }),
+      `the result of adding ${rogue.name}, on screen`,
+    ).toBeInViewport();
 
     await page.getByLabel("Show every tree").check();
     const others = page.getByRole("list", { name: "Other skills" });
@@ -387,8 +391,9 @@ browserRule(
     await add.getByRole("button", { name: "Add skill" }).click();
     const warning = page.getByRole("status").filter({ hasText: /isn't open to Rogues/ });
     await expect(warning, "the warning for another class's skill").toContainText(mage);
-    await expect(warning, "the warning for another class's skill, on screen").toBeInViewport();
     await expect(taken, "Wren's skills, the warned one included").toHaveCount(2);
+    await expect(option(mage), `${mage} in the picker, taken`).toContainText("taken once");
+    await expect(warning, "the warning for another class's skill, on screen").toBeInViewport();
 
     await taken.filter({ hasText: mage }).getByRole("button", { name: "Remove" }).click();
     // Removing a skill asks first, like deleting any entry (SK-4, IN-15).
