@@ -520,7 +520,7 @@ browserRule(
     await openFromCharacter(page, wren, /^Items/, "Items");
     await addEntry(page, { name: "Silk Rope" });
     await rowFor(page, "Silk Rope").getByRole("link", { name: "Silk Rope" }).click();
-    // The clock only moves when the test says so, from here on.
+    // From here on the page's clock can be moved on (fastForward), as well as running as usual.
     await page.clock.install();
     await page.getByRole("button", { name: "Delete entry" }).click();
     await page.getByRole("button", { name: "Delete for good" }).click();
@@ -530,6 +530,32 @@ browserRule(
     await addEntry(page, { name: "Lantern" });
     await expect(rowFor(page, "Lantern"), "Lantern once added").toBeVisible();
     await expect(page.getByRole("button", { name: "Undo" }), "Undo after adding the Lantern").toHaveCount(0);
+  },
+);
+
+browserRule(
+  { req: ["IN-15"], m: "M2" },
+  "deleting from another character keeps the first character's Undo",
+  async ({ page }) => {
+    await signUp(page);
+    const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    for (const [character, name] of [
+      [wren, "Silk Rope"],
+      [brin, "Iron Pot"],
+    ] as const) {
+      await page.goto(`/#/characters/${character}/items`);
+      await expect(page.getByRole("heading", { level: 1 }), "an Items list").toHaveText("Items");
+      await addEntry(page, { name });
+      await rowFor(page, name).getByRole("link", { name }).click();
+      await page.getByRole("button", { name: "Delete entry" }).click();
+      await page.getByRole("button", { name: "Delete for good" }).click();
+      await expect(page.getByRole("button", { name: "Undo" }), `Undo after deleting the ${name}`).toBeVisible();
+    }
+    await page.goto(`/#/characters/${wren}/items`);
+    await expect(page.getByRole("main"), "Wren's Items screen").toContainText("Nothing here yet.");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(rowFor(page, "Silk Rope"), "Wren's Silk Rope after Undo").toBeVisible();
   },
 );
 

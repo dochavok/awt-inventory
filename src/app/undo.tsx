@@ -13,16 +13,21 @@ import { Feedback, useAction } from "./useAction";
 interface Offer {
   message: string;
   change: Undoable;
-  /** The address of the list the change was made from (for a delete, the list the record was in), where the offer shows. */
-  at: string;
 }
 
-let pending: Offer | undefined;
+/**
+ * The open offers, by the address of the list the change was made from (for a delete,
+ * the list the record was in), where each shows. One per list: a change to one
+ * character leaves another character's offer open (IN-15).
+ */
+const offers = new Map<string, Offer>();
 const listeners = new Set<() => void>();
 
 /** Offers Undo for a change just made (a delete, or accepting a replacement), on the list at the address `at`. */
 export function offerUndo(message: string, change: Undoable, at: string): void {
-  pending = { message, change, at };
+  // Offers that have ended are let go, with what they hold.
+  for (const [address, offer] of offers) if (!offer.change.canUndo()) offers.delete(address);
+  offers.set(at, { message, change });
   for (const listener of listeners) listener();
 }
 
@@ -33,8 +38,9 @@ function subscribe(listener: () => void): () => void {
 
 /** The offer still open for the list at `at`, if any; one that has ended is let go, with what it holds. */
 function open(at: string): Offer | undefined {
-  if (pending && !pending.change.canUndo()) pending = undefined;
-  return pending?.at === at ? pending : undefined;
+  const offer = offers.get(at);
+  if (offer && !offer.change.canUndo()) offers.delete(at);
+  return offers.get(at);
 }
 
 /** Shows the Undo offer for the list at `at` while it's open; `onUndone` reloads the list once it's undone. */
