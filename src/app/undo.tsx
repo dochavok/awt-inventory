@@ -31,6 +31,12 @@ export function offerUndo(message: string, change: Undoable, at: string): void {
   for (const listener of listeners) listener();
 }
 
+/** Ends every offer: signing out leaves the app's records as leaving the app does (IN-15). */
+export function endUndoOffers(): void {
+  offers.clear();
+  for (const listener of listeners) listener();
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
