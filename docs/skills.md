@@ -50,7 +50,7 @@ Level 9: no skill recorded
 
 ## Removing a skill
 
-**Remove** a skill added by mistake, like deleting any entry: the app asks first (**Remove for good**), then offers **Undo** until you make another change to the character on this phone, or leave the app. Skills can't be marked used or traded.
+**Remove** a skill added by mistake, like deleting any entry: the app asks first (**Remove for good**), then offers **Undo** until you make another change to the character on this phone, sign out, or leave the app. Skills can't be marked used or traded.
 
 ## When the skill list changes
 

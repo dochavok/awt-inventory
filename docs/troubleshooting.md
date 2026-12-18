@@ -41,7 +41,7 @@ Every refusal and warning the app shows, and what to do about it.
 ## Inventory
 
 - **"A link must be a web address":** a link with an entry you gained starts with `http://` or `https://`, such as the address of a post in Discord's rewards channel.
-- **"It's too late to undo … has changed since":** **Undo** after deleting an entry lasts until you make another change to that character on this phone. After that, add the entry again.
+- **"It's too late to undo … has changed since":** **Undo** after deleting an entry lasts until you make another change to that character on this phone, sign out, or leave the app. After that, add the entry again.
 - **"That use … was restored already":** each use can be restored once.
 - **"… is no longer in the inventory":** a use can't be restored once the rest of the entry was deleted. Add it again instead.
 - **"… is already at the most a quantity can be":** a quantity goes up to 9,999, so a use can't be restored past it.
