@@ -170,7 +170,7 @@ A character's inventory has seven categories. This section covers every category
 
 **IN-14 · Must · M2: Traded or given away.** An entry in any category except Skills can be marked *traded* or *given away*, for all or part of its quantity, with an optional note of who to. If it was equipped or active, it's unequipped first. The history records it with a snapshot of the entry (IN-16). The recipient isn't affected: a transfer between accounts is part of trading (section 18).
 
-**IN-15 · Must · M2: Hard delete.** Any entry can be deleted, for example one added by mistake. The app asks for confirmation, then offers *Undo* for about 10 seconds. A deleted entry leaves no trace: its history records go with it.
+**IN-15 · Must · M2: Hard delete.** Any entry can be deleted, for example one added by mistake. The app asks for confirmation, then offers *Undo*, with no time limit, until the player makes another change to that character on this phone, signs out, or leaves the app. A deleted entry leaves no trace: its history records go with it.
 
 **IN-16 · Must · M2: Snapshots.** When an entry leaves the inventory (traded, given away, or used down to zero), its history record keeps a copy of the entry's details at that moment: name, category, description, notes, rarity, item family and the quantity. The record stays readable after the entry is gone.
 

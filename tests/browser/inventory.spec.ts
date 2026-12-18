@@ -512,6 +512,83 @@ browserRule(
 );
 
 browserRule(
+  { req: ["IN-15"], m: "M2" },
+  "Undo stays with no time limit, and goes once another change is made to the character",
+  async ({ page }) => {
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await openFromCharacter(page, wren, /^Items/, "Items");
+    await addEntry(page, { name: "Silk Rope" });
+    await rowFor(page, "Silk Rope").getByRole("link", { name: "Silk Rope" }).click();
+    // From here on the page's clock can be moved on (fastForward), as well as running as usual.
+    await page.clock.install();
+    await page.getByRole("button", { name: "Delete entry" }).click();
+    await page.getByRole("button", { name: "Delete for good" }).click();
+    await expect(page.getByRole("button", { name: "Undo" }), "Undo just after deleting").toBeVisible();
+    await page.clock.fastForward("10:00");
+    await expect(page.getByRole("button", { name: "Undo" }), "Undo 10 minutes later").toBeVisible();
+    await addEntry(page, { name: "Lantern" });
+    await expect(rowFor(page, "Lantern"), "Lantern once added").toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo" }), "Undo after adding the Lantern").toHaveCount(0);
+  },
+);
+
+browserRule(
+  { req: ["IN-15"], m: "M2" },
+  "deleting from another character keeps the first character's Undo",
+  async ({ page }) => {
+    await signUp(page);
+    const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    for (const [character, name] of [
+      [wren, "Silk Rope"],
+      [brin, "Iron Pot"],
+    ] as const) {
+      await page.goto(`/#/characters/${character}/items`);
+      await expect(page.getByRole("heading", { level: 1 }), "an Items list").toHaveText("Items");
+      await addEntry(page, { name });
+      await rowFor(page, name).getByRole("link", { name }).click();
+      await expect(page.getByRole("heading", { level: 1 }), `the ${name}'s page`).toHaveText(name);
+      await page.getByRole("button", { name: "Delete entry" }).click();
+      await expect(page.getByRole("button", { name: "Delete for good" }), "the confirmation").toBeVisible();
+      await page.getByRole("button", { name: "Delete for good" }).click();
+      await expect(page.getByRole("button", { name: "Undo" }), `Undo after deleting the ${name}`).toBeVisible();
+    }
+    await page.goto(`/#/characters/${wren}/items`);
+    await expect(page.getByRole("main"), "Wren's Items screen").toContainText("Nothing here yet.");
+    await expect(page.getByRole("button", { name: "Undo" }), "Undo still on Wren's Items").toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(rowFor(page, "Silk Rope"), "Wren's Silk Rope after Undo").toBeVisible();
+  },
+);
+
+browserRule({ req: ["IN-15"], m: "M2" }, "signing out ends Undo, as leaving the app does", async ({ page }) => {
+  const player = await signUp(page);
+  const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+  await openFromCharacter(page, wren, /^Items/, "Items");
+  await addEntry(page, { name: "Silk Rope" });
+  await rowFor(page, "Silk Rope").getByRole("link", { name: "Silk Rope" }).click();
+  await expect(page.getByRole("heading", { level: 1 }), "the Silk Rope's page").toHaveText("Silk Rope");
+  await page.getByRole("button", { name: "Delete entry" }).click();
+  await expect(page.getByRole("button", { name: "Delete for good" }), "the confirmation").toBeVisible();
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.getByRole("button", { name: "Undo" }), "Undo after deleting").toBeVisible();
+  await expect(page.getByRole("link", { name: "Account" }), "the Account link").toBeVisible();
+  await page.getByRole("link", { name: "Account" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your account" }), "the account page").toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: /sign in/i }), "the sign-in screen").toBeVisible();
+  await expect(page.getByLabel("Email"), "the Email field").toBeVisible();
+  await page.getByLabel("Email").fill(player.email);
+  await page.getByLabel("Password").fill(player.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Account" }), "signed in again").toBeVisible();
+  await openFromCharacter(page, wren, /^Items/, "Items");
+  await expect(page.getByRole("main"), "Wren's Items after signing in again").toContainText("Nothing here yet.");
+  await expect(page.getByRole("button", { name: "Undo" }), "Undo after signing in again").toHaveCount(0);
+});
+
+browserRule(
   { req: ["IN-11"], m: "M3" },
   "a source typed without raising the quantity isn't suggested later; one recorded with a gain is",
   async ({ page }) => {

@@ -52,10 +52,38 @@ export type Change =
    * when the change was made: if two devices change the same field, the later
    * change wins, whichever reaches the server last (NF-3).
    */
-  | { op: "update"; kind: "character" | "entry" | "title"; id: Id; fields: Record<string, unknown>; at: string }
+  | { op: "update"; kind: "character" | "title"; id: Id; fields: Record<string, unknown>; at: string }
+  /** As above, for an entry of `characterId`. */
+  | { op: "update"; kind: "entry"; id: Id; characterId: Id; fields: Record<string, unknown>; at: string }
   /** Adds to (or with a negative `by`, takes from) an entry's quantity, so changes on two devices add up (NF-3). */
-  | { op: "add-quantity"; entryId: Id; by: number }
-  | { op: "delete"; kind: RecordKind; id: Id };
+  | { op: "add-quantity"; entryId: Id; characterId: Id; by: number }
+  | { op: "delete"; kind: "character" | "title" | "report"; id: Id }
+  /** An entry or history record of `characterId`. */
+  | { op: "delete"; kind: "entry" | "history"; id: Id; characterId: Id };
+
+/**
+ * The character a change is to, if it's to one (IN-15: another change to it ends Undo).
+ * Titles are the player's, not a character's, so a title change is to none, even one
+ * whose grants count for one character (TI-2).
+ */
+export function changedCharacter(change: Change): Id | undefined {
+  switch (change.op) {
+    case "set-character":
+      return change.value.id;
+    case "set-entry":
+      return change.value.characterId;
+    case "set-history":
+      return change.value.record.characterId;
+    case "add-quantity":
+      return change.characterId;
+    case "update":
+    case "delete":
+      if (change.kind === "entry" || change.kind === "history") return change.characterId;
+      return change.kind === "character" ? change.id : undefined;
+    default:
+      return undefined;
+  }
+}
 
 export interface Backend {
   /**

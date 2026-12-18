@@ -501,8 +501,10 @@ rule(
     const { w, bram, aldric, id } = await bramWithAldric();
     const characterId = aldric.character.id;
     const deleted = await bram.deleteEntry(id("aldric-helm"));
-    const cap = await bram.addEntry(characterId, { category: "armor", name: "Felt Cap", slotKind: "head" });
-    expect((await bram.equip(cap.id, "head")).outcome, "equipping the Felt Cap").toBe("allowed");
+    // On Bram's other phone, which doesn't end this phone's Undo (IN-15).
+    const otherPhone = w.as("bram");
+    const cap = await otherPhone.addEntry(characterId, { category: "armor", name: "Felt Cap", slotKind: "head" });
+    expect((await otherPhone.equip(cap.id, "head")).outcome, "equipping the Felt Cap").toBe("allowed");
     w.clock.advanceSeconds(5);
     await deleted.undo();
     const head = (await bram.sheet(characterId)).equipped.filter((q) => q.slot === "head").map((q) => q.entryId);
@@ -619,7 +621,8 @@ rule(
     }
     const deleted = await bram.deleteEntry(cloak.id);
     expect((await bram.alerts(characterId))[0]?.lost?.reason, "the Back alert's cause after deleting").toBe("deleted");
-    await bram.equip(mantle.id, "shoulder");
+    // On Bram's other phone, which doesn't end this phone's Undo (IN-15).
+    await w.as("bram").equip(mantle.id, "shoulder");
     w.clock.advanceSeconds(5);
     await deleted.undo();
     const [alert] = await bram.alerts(characterId);

@@ -628,22 +628,54 @@ rule(
   },
 );
 
-rule({ req: ["IN-15"], m: "M2" }, "Undo within 10 seconds brings a deleted entry back with its history", async () => {
-  const { w, bram, characterId, id } = await bramWithAldric();
-  const before = await bram.history(characterId);
+rule(
+  { req: ["IN-15"], m: "M2" },
+  "Undo brings a deleted entry back with its history, however long afterwards",
+  async () => {
+    const { w, bram, characterId, id } = await bramWithAldric();
+    const before = await bram.history(characterId);
+    const { undo } = await bram.deleteEntry(id("aldric-draught"));
+    w.clock.advanceSeconds(60 * 60);
+    await undo();
+    expect((await bram.entry(id("aldric-draught"))).quantity, "Healing Draughts after Undo").toBe(3);
+    expect(await bram.history(characterId), "Aldric's history after Undo").toEqual(before);
+  },
+);
+
+rule({ req: ["IN-15"], m: "M2" }, "Undo no longer works once another change is made to that character", async () => {
+  const { bram, id } = await bramWithAldric();
   const { undo } = await bram.deleteEntry(id("aldric-draught"));
-  w.clock.advanceSeconds(9);
-  await undo();
-  expect((await bram.entry(id("aldric-draught"))).quantity, "Healing Draughts after Undo").toBe(3);
-  expect(await bram.history(characterId), "Aldric's history after Undo").toEqual(before);
+  await bram.markUsed(id("aldric-shard"));
+  await expect(undo(), "Undo after marking Aldric's shard used").rejects.toThrow(ValidationError);
+  await expect(undo(), "the refusal names the draught").rejects.toThrow(/Healing Draught/);
+  await expect(bram.entry(id("aldric-draught")), "reading the deleted draught").rejects.toThrow(NotFoundError);
 });
 
-rule({ req: ["IN-15"], m: "M2" }, "after about 10 seconds, Undo no longer works", async () => {
-  const { w, bram, id } = await bramWithAldric();
+rule({ req: ["IN-15"], m: "M2" }, "editing another of the character's entries ends Undo too", async () => {
+  const { bram, id } = await bramWithAldric();
+  const { undo, canUndo } = await bram.deleteEntry(id("aldric-draught"));
+  expect(canUndo(), "Undo just after deleting").toBe(true);
+  await bram.updateEntry(id("aldric-sword"), { notes: "Freshly sharpened." });
+  expect(canUndo(), "Undo after editing Duskfang").toBe(false);
+  await expect(undo(), "Undo after editing Duskfang").rejects.toThrow(/Aldric has changed since/);
+});
+
+rule({ req: ["IN-15"], m: "M2" }, "lowering another entry's quantity by editing it ends Undo too", async () => {
+  const { bram, id } = await bramWithAldric();
+  const { undo, canUndo } = await bram.deleteEntry(id("aldric-draught"));
+  await bram.updateEntry(id("aldric-shard"), { quantity: 1 });
+  expect(canUndo(), "Undo after lowering the Ember Shards to 1").toBe(false);
+  await expect(undo(), "Undo after lowering the Ember Shards").rejects.toThrow(/Aldric has changed since/);
+});
+
+rule({ req: ["IN-15"], m: "M2" }, "a change to another of the user's characters doesn't end Undo", async () => {
+  const { bram, id } = await bramWithAldric();
+  const isolde = await seedCharacter(bram, "isolde");
   const { undo } = await bram.deleteEntry(id("aldric-draught"));
-  w.clock.advanceSeconds(15);
-  await expect(undo(), "Undo after 15 seconds").rejects.toThrow(ValidationError);
-  await expect(bram.entry(id("aldric-draught")), "reading the deleted draught").rejects.toThrow(NotFoundError);
+  await bram.updateCharacter(isolde.character.id, { notes: "Studies at the tower." });
+  await bram.updateEntry(isolde.entries.get("isolde-orb")!.id, { notes: "Kept wrapped." });
+  await undo();
+  expect((await bram.entry(id("aldric-draught"))).quantity, "Aldric's Healing Draughts after Undo").toBe(3);
 });
 
 rule({ req: ["IN-8", "IN-6"], m: "M3" }, "an ally's hearts can be cleared when editing, with null", async () => {
@@ -1079,7 +1111,7 @@ rule(
   { req: ["EQ-10", "IN-15"], m: "M5" },
   "undoing the delete of an active Legendary item brings it back inactive if Duskfang has taken the limit meanwhile",
   async () => {
-    const { bram, characterId, id } = await bramWithAldric({ full: true });
+    const { w, bram, characterId, id } = await bramWithAldric({ full: true });
     await bram.unequip(id("aldric-sword"));
     const idol = await bram.addEntry(characterId, {
       category: "items",
@@ -1088,7 +1120,11 @@ rule(
       arcane: false,
     });
     const deleted = await bram.deleteEntry(idol.id);
-    expect((await bram.equip(id("aldric-sword"), "main-hand")).outcome, "equipping Duskfang again").toBe("allowed");
+    // On Bram's other phone, which doesn't end this phone's Undo (IN-15).
+    const otherPhone = w.as("bram");
+    expect((await otherPhone.equip(id("aldric-sword"), "main-hand")).outcome, "equipping Duskfang again").toBe(
+      "allowed",
+    );
     await deleted.undo();
     expect(await bram.entry(idol.id), "the Sun Idol brought back").toMatchObject({ active: false });
     expect(await bram.alerts(characterId), "Aldric's alerts").toEqual([]);

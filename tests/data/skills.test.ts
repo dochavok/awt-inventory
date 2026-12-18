@@ -435,20 +435,20 @@ rule(
 
 rule(
   { req: ["SK-9", "IN-15"], m: "M5" },
-  "Undo within 10 seconds puts the old skill back and takes the replacement and its record away; later it's refused",
+  "Undo puts the old skill back and takes the replacement and its record away, however long afterwards; after another change to the character it's refused",
   async () => {
     const { w, bram, id, entry } = await isoldeAfterListChange({}, [{ skillId: "glimmer" }]);
     const before = { skills: await bram.skills(id), history: await bram.history(id) };
     const first = await bram.acceptReplacement(entry("glimmer"));
-    w.clock.advanceSeconds(9);
+    w.clock.advanceSeconds(60 * 60);
     await first.undo();
     expect(await bram.skills(id), "Isolde's skills after Undo").toEqual(before.skills);
     expect(await bram.history(id), "Isolde's history after Undo").toEqual(before.history);
     await expect(first.undo(), "a second Undo").rejects.toThrow(/Glimmer was brought back already/);
 
     const second = await bram.acceptReplacement(entry("glimmer"));
-    w.clock.advanceSeconds(15);
-    await expect(second.undo(), "Undo after 15 seconds").rejects.toThrow(ValidationError);
+    await bram.updateCharacter(id, { notes: "Studies at the tower." });
+    await expect(second.undo(), "Undo after Isolde's notes changed").rejects.toThrow(ValidationError);
     expect(
       (await bram.skills(id)).map((s) => s.name),
       "Isolde's skills after a late Undo",
@@ -460,14 +460,15 @@ rule(
   { req: ["SK-9", "NF-6", "IN-15"], m: "M5" },
   "accepting a split, or undoing a merge that added nothing, can't take a character past 1,000 entries",
   async () => {
-    const { bram, id, entry } = await isoldeAfterListChange({ "quick-fingers": ["veil", "moonlit-step"] }, [
+    const { w, bram, id, entry } = await isoldeAfterListChange({ "quick-fingers": ["veil", "moonlit-step"] }, [
       { skillId: "quick-fingers" },
       { skillId: "glimmer" },
       { skillId: "flicker" },
     ]);
     const count = async () => (await bram.sheet(id)).entries.length;
-    const fill = async (to: number) => {
-      for (let n = await count(); n < to; n++) await bram.addEntry(id, { category: "consumables", name: `Tonic ${n}` });
+    const fill = async (to: number, phone = bram) => {
+      for (let n = await count(); n < to; n++)
+        await phone.addEntry(id, { category: "consumables", name: `Tonic ${n}` });
     };
     await fill(1000);
     const atLimit = bram.acceptReplacement(entry("quick-fingers"));
@@ -491,7 +492,8 @@ rule(
     await bram.acceptReplacement(entry("glimmer"));
     const flicker = await bram.acceptReplacement(entry("flicker"));
     expect(flicker.added, "what accepting Flicker added").toEqual([]);
-    await fill(1000);
+    // On Bram's other phone, which doesn't end this phone's Undo (IN-15).
+    await fill(1000, w.as("bram"));
     const attempt = flicker.undo();
     await expect(attempt, "undoing Flicker's accept with 1,000 entries").rejects.toThrow(ValidationError);
     await expect(attempt, "the refusal").rejects.toThrow(/1,?000/);
@@ -503,16 +505,18 @@ rule(
   { req: ["SK-9", "IN-15"], m: "M5" },
   "Undo of accepting is refused once a skill it added has been removed, naming it, so both are never held",
   async () => {
-    const { bram, id, entry } = await isoldeAfterListChange({ "quick-fingers": ["veil", "moonlit-step"] }, [
+    const { w, bram, id, entry } = await isoldeAfterListChange({ "quick-fingers": ["veil", "moonlit-step"] }, [
       { skillId: "quick-fingers" },
     ]);
     const accepted = await bram.acceptReplacement(entry("quick-fingers"));
     const added = (skillId: string) => accepted.added.find((a) => a.skillId === skillId)!.id;
-    const veilDeleted = await bram.deleteEntry(added("veil"));
+    // Each removed on another of Bram's phones, which doesn't end this phone's Undo, and keeps
+    // each removal's own Undo on its phone (IN-15).
+    const veilDeleted = await w.as("bram").deleteEntry(added("veil"));
     const one = accepted.undo();
     await expect(one, "undoing the accept after Veil was removed").rejects.toThrow(ValidationError);
     await expect(one, "the refusal").rejects.toThrow(/^Veil was removed since: bring it back first/);
-    const stepDeleted = await bram.deleteEntry(added("moonlit-step"));
+    const stepDeleted = await w.as("bram").deleteEntry(added("moonlit-step"));
     await expect(accepted.undo(), "the refusal with both removed").rejects.toThrow(
       /^Veil and Moonlit Step were removed since: bring them back first/,
     );

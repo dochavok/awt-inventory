@@ -50,7 +50,7 @@ Level 9: no skill recorded
 
 ## Removing a skill
 
-**Remove** a skill added by mistake, like deleting any entry: the app asks first (**Remove for good**), then offers **Undo** for about 10 seconds. Skills can't be marked used or traded.
+**Remove** a skill added by mistake, like deleting any entry: the app asks first (**Remove for good**), then offers **Undo** until you make another change to the character on this phone, sign out, or leave the app. Skills can't be marked used or traded.
 
 ## When the skill list changes
 
@@ -58,7 +58,7 @@ The maintainer keeps the skill list in step with the game. A small change to a s
 
 When what a skill does changes, it's replaced by a new skill. A character that has the old one keeps it, with its card text and grants, until you change it, and the skill says what replaced it: one new skill, one merged from several old ones (naming them all), or several new ones it was split into. The character's page lists such skills under **Skills to review**, with a link here.
 
-**Accept the replacement** on the skill swaps it for the new one in one step. The new skill keeps the old one's how gained, level gained and notes. The history keeps the old skill's records, and records the new one as acquired, noting what it replaces. If the character already has the new skill as often as it can be taken (for example, after accepting the other half of a merge), nothing is added and the old skill is only removed. **Undo** is offered for about 10 seconds. The notice stays until you accept or remove the old skill, and it never stops anything.
+**Accept the replacement** on the skill swaps it for the new one in one step. The new skill keeps the old one's how gained, level gained and notes. The history keeps the old skill's records, and records the new one as acquired, noting what it replaces. If the character already has the new skill as often as it can be taken (for example, after accepting the other half of a merge), nothing is added and the old skill is only removed. **Undo** is offered as for removing a skill. The notice stays until you accept or remove the old skill, and it never stops anything.
 
 A skill taken out of the game with nothing replacing it shows **No longer in the list**, and stays on the character.
 

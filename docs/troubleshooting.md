@@ -41,7 +41,7 @@ Every refusal and warning the app shows, and what to do about it.
 ## Inventory
 
 - **"A link must be a web address":** a link with an entry you gained starts with `http://` or `https://`, such as the address of a post in Discord's rewards channel.
-- **"It's too late to undo":** **Undo** is offered for about 10 seconds after deleting an entry. After that, add the entry again.
+- **"It's too late to undo … has changed since":** **Undo** after deleting an entry lasts until you make another change to that character on this phone. After that, add the entry again.
 - **"That use … was restored already":** each use can be restored once.
 - **"… is no longer in the inventory":** a use can't be restored once the rest of the entry was deleted. Add it again instead.
 - **"… is already at the most a quantity can be":** a quantity goes up to 9,999, so a use can't be restored past it.
@@ -104,7 +104,7 @@ Warnings never stop you adding a skill: DMs sometimes allow these. Check with yo
 - **Entry level:** the character's level is below the tree's entry level.
 - **Already has it:** the character has the skill already and can't take it again, or has taken it as often as it allows.
 - **Not in the list:** skills that aren't in the list can't be added. Use **Not listed? Tell the maintainer** in the skill picker.
-- **"… was removed since: bring it back first to undo accepting":** after accepting a replaced skill, you removed the new skill, so **Undo** can't swap back yet. Undo the removal first, then undo accepting; or, once Undo has gone, add the old skill again by hand. See [Skills](skills.md).
+- **"… was removed since: bring it back first to undo accepting":** after accepting a replaced skill on this phone, the new skill was removed on another of your phones, so **Undo** can't swap back yet. Undo the removal on that phone first, then undo accepting here; or add the old skill again by hand. See [Skills](skills.md).
 
 ## Importing
 
