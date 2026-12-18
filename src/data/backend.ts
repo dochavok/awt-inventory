@@ -61,7 +61,11 @@ export type Change =
   /** An entry or history record of `characterId`. */
   | { op: "delete"; kind: "entry" | "history"; id: Id; characterId: Id };
 
-/** The character a change is to, if it's to one (IN-15: another change to it ends Undo). */
+/**
+ * The character a change is to, if it's to one (IN-15: another change to it ends Undo).
+ * Titles are the player's, not a character's, so a title change is to none, even one
+ * whose grants count for one character (TI-2).
+ */
 export function changedCharacter(change: Change): Id | undefined {
   switch (change.op) {
     case "set-character":

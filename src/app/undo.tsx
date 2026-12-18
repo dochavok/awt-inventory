@@ -2,10 +2,11 @@
 // is made to that character on this phone; so it is after accepting a skill's
 // replacement (SK-9). An entry is deleted on its own page and the offer shows on
 // the list it was in, so the offer is kept here, with that list's address, for
-// the bar on that list. Lists reload after each change, so the bar checks again
-// then whether Undo is still possible.
+// the bar on that list. The bar checks whether Undo is still possible each time
+// it renders: a change on its list re-renders the list (a reload, or the action's
+// own notice), and one made elsewhere is seen when the list opens again.
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
 import { Feedback, useAction } from "./useAction";
 
@@ -25,6 +26,11 @@ export function offerUndo(message: string, change: Undoable, at: string): void {
   for (const listener of listeners) listener();
 }
 
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** The offer still open for the list at `at`, if any; one that has ended is let go, with what it holds. */
 function open(at: string): Offer | undefined {
   if (pending && !pending.change.canUndo()) pending = undefined;
@@ -33,19 +39,9 @@ function open(at: string): Offer | undefined {
 
 /** Shows the Undo offer for the list at `at` while it's open; `onUndone` reloads the list once it's undone. */
 export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) {
-  const [, offered] = useState(0);
+  // Read again on every render, so another change ends the offer at the list's next render.
+  const offer = useSyncExternalStore(subscribe, () => open(at));
   const act = useAction();
-
-  useEffect(() => {
-    const listener = () => offered((n) => n + 1);
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-
-  // Checked on every render: the list's reload after another change ends the offer.
-  const offer = open(at);
   return (
     <>
       {offer && (
@@ -58,7 +54,6 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
             onClick={() =>
               void act.run(async () => {
                 await offer.change.undo();
-                if (pending === offer) pending = undefined;
                 onUndone();
                 return "Undone.";
               })

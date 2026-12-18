@@ -520,6 +520,14 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     return Object.keys(fields).length === 0 ? [] : [{ op: "update", kind, id, fields, at: now() }];
   }
 
+  /** Deletes an entry or history record of `characterId`. */
+  const deletion = (kind: "entry" | "history", id: Id, characterId: Id): Change => ({
+    op: "delete",
+    kind,
+    id,
+    characterId,
+  });
+
   /** As `update`, for an entry, which belongs to a character. */
   function entryUpdate(entry: { id: Id; characterId: Id }, fields: Record<string, unknown>): Change[] {
     const { id, characterId } = entry;
@@ -673,7 +681,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       backend.history(characterId),
       myTitles(),
     ]);
-    const del = (kind: "entry" | "history", id: Id): Change => ({ op: "delete", kind, id, characterId });
+    const del = (kind: "entry" | "history", id: Id) => deletion(kind, id, characterId);
     return [
       ...entries.map((e) => del("entry", e.id)),
       ...history.filter((h) => h.record.entryId !== undefined).map((h) => del("history", h.record.id)),
@@ -1148,13 +1156,8 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const records = (await backend.history(entry.characterId)).filter((h) => h.record.entryId === entryId);
       const causes = await writeLosing(
         [
-          { op: "delete", kind: "entry", id: entryId, characterId: entry.characterId },
-          ...records.map((h): Change => ({
-            op: "delete",
-            kind: "history",
-            id: h.record.id,
-            characterId: entry.characterId,
-          })),
+          deletion("entry", entryId, entry.characterId),
+          ...records.map((h) => deletion("history", h.record.id, entry.characterId)),
         ],
         "deleted",
         losingFrom(entry),
@@ -1282,7 +1285,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       // Its grants go, which may raise an alert naming it (EQ-8).
       const causes = await writeLosing(
         [
-          { op: "delete", kind: "entry", id: entryId, characterId },
+          deletion("entry", entryId, characterId),
           ...added.map((entry): Change => ({ op: "set-entry", value: entry })),
           ...records.map((r) => r.change),
         ],
@@ -1298,35 +1301,29 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         ref,
       );
       // The swap no longer explains an alert once the old skill is back.
-      const { undo, canUndo } = undoable(
-        characterId,
-        oldName,
-        `accepting the replacement of ${oldName}`,
-        causes,
-        async () => {
-          // As deleting's Undo: refused if the character has gone meanwhile (CH-6).
-          const { entries } = await sheetFor(characterId);
-          // A replacement removed since took its records with it (IN-15), and its own Undo could
-          // bring it back beside the old skill: undoing the swap waits until it's back. Best-effort:
-          // a delete from another phone at the same moment isn't seen.
-          const gone = added.filter((a) => !entries.some((e) => e.id === a.id));
-          if (gone.length > 0) {
-            const names = gone.map(entryName);
-            throw new ValidationError(
-              "undo",
-              `${listNames(names)} ${names.length === 1 ? "was" : "were"} removed since: bring ${names.length === 1 ? "it" : "them"} back first to undo accepting.`,
-            );
-          }
-          // NF-6 counts only what stays, so this refuses only when accepting added nothing.
-          checkCount(entries.filter((e) => !added.some((a) => a.id === e.id)));
-          await write([
-            { op: "set-entry", value: old },
-            ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id, characterId })),
-            ...records.map((r): Change => ({ op: "delete", kind: "history", id: r.record.id, characterId })),
-          ]);
-        },
-      );
-      return { added, message, undo, canUndo };
+      const undo = undoable(characterId, oldName, `accepting the replacement of ${oldName}`, causes, async () => {
+        // As deleting's Undo: refused if the character has gone meanwhile (CH-6).
+        const { entries } = await sheetFor(characterId);
+        // A replacement removed since took its records with it (IN-15), and its own Undo could
+        // bring it back beside the old skill: undoing the swap waits until it's back. Best-effort:
+        // a delete from another phone at the same moment isn't seen.
+        const gone = added.filter((a) => !entries.some((e) => e.id === a.id));
+        if (gone.length > 0) {
+          const names = gone.map(entryName);
+          throw new ValidationError(
+            "undo",
+            `${listNames(names)} ${names.length === 1 ? "was" : "were"} removed since: bring ${names.length === 1 ? "it" : "them"} back first to undo accepting.`,
+          );
+        }
+        // NF-6 counts only what stays, so this refuses only when accepting added nothing.
+        checkCount(entries.filter((e) => !added.some((a) => a.id === e.id)));
+        await write([
+          { op: "set-entry", value: old },
+          ...added.map((entry) => deletion("entry", entry.id, characterId)),
+          ...records.map((r) => deletion("history", r.record.id, characterId)),
+        ]);
+      });
+      return { added, message, ...undo };
     },
 
     // ---------------------------------------------------------------- grants and equipping (GR, EQ)
