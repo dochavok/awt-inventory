@@ -225,6 +225,10 @@ function Picker({
             if (current) {
               setPicker(found);
               setRead(started);
+              // A form stays open while its skill is listed; one the new lists leave out closes.
+              setDraft((open) =>
+                open && [...found.available, ...found.others].some((o) => o.skillId === open.skillId) ? open : null,
+              );
             }
           })
           .then(() => {
@@ -263,9 +267,8 @@ function Picker({
     setAddingTo(null);
     setDraft({ skillId: o.skillId, howGained: "level-up", level: String(character.level), notes: "" });
   };
-  // Changing the search or the trees closes the form and ends the result.
+  // Changing the search or the trees ends the result.
   const lookFor = (change: () => void) => {
-    setDraft(null);
     setResult(null);
     change();
   };
