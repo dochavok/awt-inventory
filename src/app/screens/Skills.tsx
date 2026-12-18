@@ -4,7 +4,7 @@
 // (SK-1), warnings that don't block (SK-3), and the link to report a skill that
 // isn't listed (SK-5); and the record check (SK-6).
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LIMITS } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
 import { missingSkillLevels } from "../../rules/skills";
@@ -192,7 +192,8 @@ function Picker({
   const [allTrees, setAllTrees] = useState(false);
   const [query, setQuery] = useState("");
   const [picker, setPicker] = useState<SkillPicker | null>(null);
-  const [chosen, setChosen] = useState<SkillOption | null>(null);
+  // The skill whose form is open (SK-1), by id.
+  const [chosen, setChosen] = useState<string | null>(null);
   // What adding a skill gave (SK-1, SK-3), shown under that skill, wherever the list now puts it.
   const [result, setResult] = useState<{ skillId: string; message: string } | null>(null);
   // Whether the first look-up has finished, loaded or not (SK-5's link waits for it).
@@ -232,10 +233,10 @@ function Picker({
               <button
                 type="button"
                 className="option"
-                aria-expanded={chosen?.skillId === o.skillId}
+                aria-expanded={chosen === o.skillId}
                 onClick={() => {
                   setResult(null);
-                  setChosen(o);
+                  setChosen(o.skillId);
                 }}
               >
                 {o.name}
@@ -246,12 +247,11 @@ function Picker({
                 {o.taken > 0 && ` · taken ${o.taken === 1 ? "once" : `${o.taken} times`}`}
               </span>
               {/* SK-1: the form opens beside the skill chosen, and the result shows there. */}
-              {chosen?.skillId === o.skillId && (
+              {chosen === o.skillId && (
                 <AddSkill
-                  key={chosen.skillId}
                   services={services}
                   character={character}
-                  skill={chosen}
+                  skill={o}
                   onDone={(message) => {
                     setChosen(null);
                     setResult({ skillId: o.skillId, message });
@@ -260,9 +260,9 @@ function Picker({
                 />
               )}
               {result?.skillId === o.skillId && (
-                <p className="notice" role="status" ref={bringIntoView}>
-                  {result.message}
-                </p>
+                <div ref={bringIntoView}>
+                  <Feedback error={null} notice={result.message} />
+                </div>
               )}
             </li>
           ))}
@@ -275,10 +275,24 @@ function Picker({
       <h2 id="add-skill-title">Add a skill</h2>
       <label>
         Search skills
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setChosen(null);
+            setQuery(e.target.value);
+          }}
+        />
       </label>
       <label className="check">
-        <input type="checkbox" checked={allTrees} onChange={(e) => setAllTrees(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={allTrees}
+          onChange={(e) => {
+            setChosen(null);
+            setAllTrees(e.target.checked);
+          }}
+        />
         Show every tree
       </label>
       <Feedback error={load.error} notice={null} />
@@ -315,13 +329,6 @@ function AddSkill({
   const [level, setLevel] = useState(String(character.level));
   const [notes, setNotes] = useState("");
   const add = useAction();
-  const form = useRef<HTMLFormElement>(null);
-  const first = useRef<HTMLSelectElement>(null);
-  // SK-1: the form opens on screen, with the cursor in its first field.
-  useEffect(() => {
-    bringIntoView(form.current);
-    first.current?.focus({ preventScroll: true });
-  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -340,12 +347,13 @@ function AddSkill({
     });
   };
 
+  // SK-1: the form opens on screen, with the cursor in its first field.
   return (
-    <form ref={form} aria-label={`Add ${skill.name}`} onSubmit={submit}>
+    <form ref={bringIntoView} aria-label={`Add ${skill.name}`} onSubmit={submit}>
       <h3 className="name">{skill.name}</h3>
       <label>
         How gained
-        <select ref={first} value={howGained} onChange={(e) => setHowGained(e.target.value as HowGained)}>
+        <select autoFocus value={howGained} onChange={(e) => setHowGained(e.target.value as HowGained)}>
           {Object.entries(HOW_GAINED_NAMES).map(([value, name]) => (
             <option key={value} value={value}>
               {name}
