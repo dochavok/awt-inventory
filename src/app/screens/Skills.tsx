@@ -26,7 +26,7 @@ import { BackTo, CharacterNotFound, LevelInput, Loading, useScreenData } from ".
 /** How long the search waits after the last key before looking the skills up. */
 const SEARCH_PAUSE_MS = 300;
 
-/** Scrolls an element just far enough to show it (SK-1); a ref callback, so it runs as the element appears. */
+/** Scrolls an element just far enough to show it (SK-1). */
 function bringIntoView(element: HTMLElement | null): void {
   element?.scrollIntoView({ block: "nearest" });
 }
@@ -195,8 +195,11 @@ function Picker({
   // The open form (SK-1). Kept here, not in the form, so it keeps what was typed when a change to
   // the skills moves its skill to the other list.
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Counts the look-ups as they start; `read` is the one the lists shown came from.
+  const reads = useRef(0);
+  const [read, setRead] = useState(0);
   // What adding a skill gave (SK-1, SK-3), shown under that skill.
-  const [result, setResult] = useState<{ skillId: string; message: string } | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
   // Whether the first look-up has finished, loaded or not (SK-5's link waits for it).
   const [lookedUp, setLookedUp] = useState(false);
   const load = useAction();
@@ -208,8 +211,6 @@ function Picker({
   const form = useRef<HTMLFormElement>(null);
   const firstField = useRef<HTMLSelectElement>(null);
   const shown = useRef<HTMLDivElement>(null);
-  /** How often the result has been brought into view since it was given. */
-  const resultViews = useRef(0);
 
   useEffect(() => {
     // Each look-up reads the character's entries (NF-5), so typing waits for a pause first.
@@ -219,8 +220,12 @@ function Picker({
       () =>
         void load
           .run(async () => {
+            const started = ++reads.current;
             const found = await store.skillPicker(character.id, { allTrees, ...(query.trim() ? { query } : {}) });
-            if (current) setPicker(found);
+            if (current) {
+              setPicker(found);
+              setRead(started);
+            }
           })
           .then(() => {
             if (current) setLookedUp(true);
@@ -240,26 +245,29 @@ function Picker({
     firstField.current?.focus({ preventScroll: true });
   }, [draft?.skillId]);
 
-  // SK-1: the result shows on screen as it's given, and again once the lists are read again with the
-  // new skill, which can move it to the other list or push it down with the skill's card added
-  // above. The look-up after that (a search, or another change) ends it, so it never comes back stale.
+  // SK-1: the result shows on screen as it's given, and again once a look-up started after the add
+  // shows the new skill, which can move it to the other list or push it down with the skill's card
+  // added above. The next look-up after that (another change) ends it, so it never comes back stale.
   useEffect(() => {
     if (!result) return;
-    if (resultViews.current === 2) {
-      setResult(null);
-      return;
-    }
-    resultViews.current++;
-    bringIntoView(shown.current);
-  }, [result, picker]);
+    if (result.settledAt === undefined) {
+      bringIntoView(shown.current);
+      if (read > result.after) setResult({ ...result, settledAt: read });
+    } else if (read > result.settledAt) setResult(null);
+  }, [result, read]);
 
   const choose = (o: SkillOption) => {
     setResult(null);
-    setDraft((open) =>
-      open?.skillId === o.skillId
-        ? open
-        : { skillId: o.skillId, howGained: "level-up", level: String(character.level), notes: "" },
-    );
+    if (draft?.skillId === o.skillId) return;
+    // A new form starts clean, without an earlier add's failure.
+    setAddingTo(null);
+    setDraft({ skillId: o.skillId, howGained: "level-up", level: String(character.level), notes: "" });
+  };
+  // Changing the search or the trees closes the form and ends the result.
+  const lookFor = (change: () => void) => {
+    setDraft(null);
+    setResult(null);
+    change();
   };
   const edit = (fields: Partial<Draft>) => setDraft((open) => open && { ...open, ...fields });
 
@@ -275,9 +283,9 @@ function Picker({
       });
       // Closes this skill's form only, not one opened since.
       setDraft((open) => (open?.skillId === o.skillId ? null : open));
-      resultViews.current = 0;
       setResult({
         skillId: o.skillId,
+        after: reads.current,
         message:
           warnings.length === 0
             ? `${o.name} added.`
@@ -357,10 +365,20 @@ function Picker({
       <h2 id="add-skill-title">Add a skill</h2>
       <label>
         Search skills
-        <input type="search" value={query} disabled={add.busy} onChange={(e) => setQuery(e.target.value)} />
+        <input
+          type="search"
+          value={query}
+          disabled={add.busy}
+          onChange={(e) => lookFor(() => setQuery(e.target.value))}
+        />
       </label>
       <label className="check">
-        <input type="checkbox" checked={allTrees} disabled={add.busy} onChange={(e) => setAllTrees(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={allTrees}
+          disabled={add.busy}
+          onChange={(e) => lookFor(() => setAllTrees(e.target.checked))}
+        />
         Show every tree
       </label>
       <Feedback error={load.error} notice={null} />
@@ -380,6 +398,16 @@ function Picker({
       )}
     </section>
   );
+}
+
+/** What adding a skill gave (SK-1, SK-3). */
+interface Result {
+  skillId: string;
+  message: string;
+  /** The last look-up started before it was given. */
+  after: number;
+  /** The look-up that showed it with the new skill, once one has. */
+  settledAt?: number;
 }
 
 /** What's been typed in the open form (SK-1). */
