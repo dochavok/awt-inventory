@@ -83,8 +83,8 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                     disabled={remove.busy}
                     onClick={() =>
                       void remove.run(async () => {
-                        const { message, undo } = await store.acceptReplacement(s.entryId);
-                        offerUndo(message, undo, here);
+                        const accepted = await store.acceptReplacement(s.entryId);
+                        offerUndo(accepted.message, accepted, here);
                         await screen.refresh();
                       })
                     }
@@ -106,8 +106,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                       disabled={remove.busy}
                       onClick={() =>
                         void remove.run(async () => {
-                          const { undo } = await store.deleteEntry(s.entryId);
-                          offerUndo(`${s.name} removed.`, undo, here);
+                          offerUndo(`${s.name} removed.`, await store.deleteEntry(s.entryId), here);
                           // Closes this skill's question only, not one opened since.
                           setRemoving((open) => (open === s.entryId ? null : open));
                           await screen.refresh();

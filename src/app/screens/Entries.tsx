@@ -891,8 +891,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
                 disabled={action.busy}
                 onClick={() =>
                   void action.run(async () => {
-                    const { undo } = await store.deleteEntry(entry.id);
-                    offerUndo(`${entry.name} deleted.`, undo, list);
+                    offerUndo(`${entry.name} deleted.`, await store.deleteEntry(entry.id), list);
                     go(list);
                   })
                 }

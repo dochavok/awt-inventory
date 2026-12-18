@@ -1,61 +1,51 @@
-// IN-15: after a delete, Undo is offered for about 10 seconds; so it is after
-// accepting a skill's replacement (SK-9). An entry is deleted on its own page
-// and the offer shows on the list it was in, so the offer is kept here, with
-// that list's address, for the bar on that list.
+// IN-15: after a delete, Undo is offered with no time limit, until another change
+// is made to that character on this phone; so it is after accepting a skill's
+// replacement (SK-9). An entry is deleted on its own page and the offer shows on
+// the list it was in, so the offer is kept here, with that list's address, for
+// the bar on that list. Lists reload after each change, so the bar checks again
+// then whether Undo is still possible.
 
 import { useEffect, useState } from "react";
-import { UNDO_SECONDS } from "../data/records";
+import type { Undoable } from "../data/store";
 import { Feedback, useAction } from "./useAction";
-
-/** How long Undo is offered: as long as the store allows it (IN-15). */
-const UNDO_MS = UNDO_SECONDS * 1000;
 
 interface Offer {
   message: string;
-  undo: () => Promise<void>;
+  change: Undoable;
   /** The address of the list the change was made from (for a delete, the list the record was in), where the offer shows. */
   at: string;
-  /** When the offer ends (Date.now() time). */
-  until: number;
 }
 
 let pending: Offer | undefined;
-const listeners = new Set<(offer: Offer) => void>();
+const listeners = new Set<() => void>();
 
 /** Offers Undo for a change just made (a delete, or accepting a replacement), on the list at the address `at`. */
-export function offerUndo(message: string, undo: () => Promise<void>, at: string): void {
-  pending = { message, undo, at, until: Date.now() + UNDO_MS };
-  for (const listener of listeners) listener(pending);
+export function offerUndo(message: string, change: Undoable, at: string): void {
+  pending = { message, change, at };
+  for (const listener of listeners) listener();
 }
 
 /** The offer still open for the list at `at`, if any; one that has ended is let go, with what it holds. */
 function open(at: string): Offer | undefined {
-  if (pending && pending.until <= Date.now()) pending = undefined;
+  if (pending && !pending.change.canUndo()) pending = undefined;
   return pending?.at === at ? pending : undefined;
 }
 
 /** Shows the Undo offer for the list at `at` while it's open; `onUndone` reloads the list once it's undone. */
 export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) {
-  const [offer, setOffer] = useState(() => open(at));
+  const [, offered] = useState(0);
   const act = useAction();
 
   useEffect(() => {
-    const listener = (o: Offer) => setOffer(o.at === at ? o : undefined);
+    const listener = () => offered((n) => n + 1);
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
     };
-  }, [at]);
+  }, []);
 
-  useEffect(() => {
-    if (!offer) return;
-    const timer = setTimeout(() => {
-      if (pending === offer) pending = undefined;
-      setOffer(undefined);
-    }, offer.until - Date.now());
-    return () => clearTimeout(timer);
-  }, [offer]);
-
+  // Checked on every render: the list's reload after another change ends the offer.
+  const offer = open(at);
   return (
     <>
       {offer && (
@@ -67,9 +57,8 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
             disabled={act.busy}
             onClick={() =>
               void act.run(async () => {
-                await offer.undo();
+                await offer.change.undo();
                 if (pending === offer) pending = undefined;
-                setOffer(undefined);
                 onUndone();
                 return "Undone.";
               })

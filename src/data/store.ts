@@ -74,6 +74,15 @@ export interface StoreContext {
   settings: AppSettings;
 }
 
+/**
+ * An Undo for a change just made (IN-15): `undo` puts it back, once, and is refused after
+ * another change to the same character on this phone; `canUndo` says whether it still can.
+ */
+export interface Undoable {
+  undo(): Promise<void>;
+  canUndo(): boolean;
+}
+
 export interface InventoryStore {
   // ---------------------------------------------------------------- account (AC, PV)
   /** Creates the signed-in user's profile once their email is verified (AC-1, AC-2). */
@@ -146,8 +155,8 @@ export interface InventoryStore {
     entryId: Id,
     options: { kind: "traded" | "given-away"; quantity?: number; note?: string; date?: string },
   ): Promise<HistoryRecord>;
-  /** IN-15: no trace left, but Undo works for about 10 seconds. */
-  deleteEntry(entryId: Id): Promise<{ undo(): Promise<void> }>;
+  /** IN-15: no trace left, but Undo works until another change is made to the character on this phone. */
+  deleteEntry(entryId: Id): Promise<Undoable>;
   /** Earlier values typed by this user for a free-text field, with the reference data's common ones (IN-2, IN-3, IN-6, IN-7, IN-11). */
   suggestions(
     field: "itemFamily" | "weaponGroup" | "allyType" | "componentTier" | "acquisitionSource",
@@ -163,9 +172,9 @@ export interface InventoryStore {
   /**
    * SK-9: swaps a replaced skill for what replaced it, keeping its own fields; returns what
    * was added (nothing already held as often as allowed), a message saying so for the Undo
-   * bar, and Undo for about 10 seconds.
+   * bar, and Undo as for a delete (IN-15).
    */
-  acceptReplacement(entryId: Id): Promise<{ added: SkillEntry[]; message: string; undo(): Promise<void> }>;
+  acceptReplacement(entryId: Id): Promise<{ added: SkillEntry[]; message: string } & Undoable>;
 
   // ---------------------------------------------------------------- grants and equipping (GR, EQ)
   addGrant(target: GrantTarget, grant: NewGrant): Promise<Grant>;

@@ -63,6 +63,7 @@ import type {
 } from "../rules/types";
 import { FILE_FORMAT_VERSION } from "../rules/import";
 import {
+  changedCharacter,
   plainEntry,
   type Backend,
   type Change,
@@ -89,9 +90,6 @@ import type {
 } from "./types";
 import { REPORT_KINDS, REPORTS_PER_DAY } from "./types";
 import * as check from "./validate";
-
-/** IN-15: how long Undo works after a hard delete. */
-export const UNDO_SECONDS = 10;
 
 /** A character as the app sees it: without what only the store keeps (backend.ts). */
 function plainCharacter(stored: StoredCharacter): Character {
@@ -206,7 +204,15 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
   /** A character's entries still in the inventory (quantity above 0). */
   const entriesOf = async (characterId: Id) => (await storedEntriesOf(characterId)).map(plainEntry);
 
-  const write = (changes: Change[]) => backend.write(changes);
+  /** IN-15: how many changes this store has made to each character, so an Undo can tell if another came since. */
+  const changeCounts = new Map<Id, number>();
+  const changesTo = (characterId: Id) => changeCounts.get(characterId) ?? 0;
+
+  async function write(changes: Change[]): Promise<void> {
+    await backend.write(changes);
+    const characters = new Set(changes.map(changedCharacter));
+    for (const id of characters) if (id !== undefined) changeCounts.set(id, changesTo(id) + 1);
+  }
 
   // ---------------------------------------------------------------- names and history
 
@@ -451,21 +457,32 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
   }
 
   /**
-   * An Undo for about 10 seconds (IN-15), once only: `restore` puts things back, and then the
+   * An Undo for a change to `characterId` just written (IN-15), once only, with no time limit
+   * until another change is made to that character: `restore` puts things back, and then the
    * `causes` the change kept no longer explain an alert (EQ-8). `name` is what's brought back.
    */
-  function undoable(name: string, action: string, causes: SheetChange[], restore: () => Promise<void>) {
-    const doneAt = clock.now().getTime();
+  function undoable(
+    characterId: Id,
+    name: string,
+    action: string,
+    causes: SheetChange[],
+    restore: () => Promise<void>,
+  ) {
+    const changesThen = changesTo(characterId);
     let undone = false;
-    return async (): Promise<void> => {
+    const canUndo = () => !undone && changesTo(characterId) === changesThen;
+    const undo = async (): Promise<void> => {
       if (undone) throw new ValidationError("undo", `${name} was brought back already.`);
-      if (clock.now().getTime() - doneAt > UNDO_SECONDS * 1000) {
-        throw new ValidationError("undo", `It's too late to undo ${action}.`);
+      if (changesTo(characterId) !== changesThen) {
+        // A deleted character is the change to name (CH-6).
+        const { name: characterName } = await storedCharacter(characterId);
+        throw new ValidationError("undo", `It's too late to undo ${action}: ${characterName} has changed since.`);
       }
       await restore();
       causes.forEach(forget);
       undone = true;
     };
+    return { undo, canUndo };
   }
 
   /** Forgets `change` as its character's cause, if it still is (a later change keeps its own). */
@@ -499,8 +516,16 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     );
   }
 
-  function update(kind: "character" | "entry" | "title", id: Id, fields: Record<string, unknown>): Change[] {
+  function update(kind: "character" | "title", id: Id, fields: Record<string, unknown>): Change[] {
     return Object.keys(fields).length === 0 ? [] : [{ op: "update", kind, id, fields, at: now() }];
+  }
+
+  /** As `update`, for an entry, which belongs to a character. */
+  function entryUpdate(entry: { id: Id; characterId: Id }, fields: Record<string, unknown>): Change[] {
+    const { id, characterId } = entry;
+    return Object.keys(fields).length === 0
+      ? []
+      : [{ op: "update", kind: "entry", id, characterId, fields, at: now() }];
   }
 
   // ---------------------------------------------------------------- skills (SK)
@@ -575,7 +600,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const result = checkEquip(sheet, ref, entryId, target);
       checks.push(result);
       if (result.outcome === "allowed") {
-        await write(update("entry", entryId, { slot: target }));
+        await write(entryUpdate({ id: entryId, characterId: sheet.character.id }, { slot: target }));
         break;
       }
     }
@@ -587,7 +612,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
   /** Where a grant goes, or is: an entry as stored, or a title. */
   type GrantSource = { kind: "entry"; entry: StoredEntry } | { kind: "title"; title: Title };
 
-  const sourceId = (source: GrantSource) => (source.kind === "entry" ? source.entry.id : source.title.id);
+  /** The change setting `fields` on a grant source. */
+  const sourceUpdate = (source: GrantSource, fields: Record<string, unknown>): Change[] =>
+    source.kind === "entry" ? entryUpdate(source.entry, fields) : update("title", source.title.id, fields);
   const sourceGrants = (source: GrantSource): Grant[] =>
     (source.kind === "entry" ? ownGrants(source.entry) : source.title.grants) ?? [];
 
@@ -615,7 +642,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     }
     const grants = all.filter((g) => g.id !== grantId);
     const read = characters ? { ...known, characters } : known;
-    await writeLosing(update(source.kind, sourceId(source), { grants }), "grant-removed", losing, read);
+    await writeLosing(sourceUpdate(source, { grants }), "grant-removed", losing, read);
   }
 
   // ---------------------------------------------------------------- titles (TI)
@@ -646,15 +673,15 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       backend.history(characterId),
       myTitles(),
     ]);
-    const del = (kind: "entry" | "history" | "character" | "title", id: Id): Change => ({ op: "delete", kind, id });
+    const del = (kind: "entry" | "history", id: Id): Change => ({ op: "delete", kind, id, characterId });
     return [
       ...entries.map((e) => del("entry", e.id)),
       ...history.filter((h) => h.record.entryId !== undefined).map((h) => del("history", h.record.id)),
-      del("character", characterId),
+      { op: "delete", kind: "character", id: characterId },
       ...history.filter((h) => h.record.entryId === undefined).map((h) => del("history", h.record.id)),
       ...titles
         .filter((t) => t.scope.level === "character" && t.scope.characterId === characterId)
-        .map((t) => del("title", t.id)),
+        .map((t): Change => ({ op: "delete", kind: "title", id: t.id })),
     ];
   }
 
@@ -951,7 +978,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const edited = changedFields(entry, next, ["id", "characterId", "quantity"]);
       const changes: Change[] = [];
       // Quantities are added to, not set, so changes made on two phones add up (NF-3).
-      if (gained !== 0) changes.push({ op: "add-quantity", entryId, by: gained });
+      if (gained !== 0) changes.push({ op: "add-quantity", entryId, characterId: entry.characterId, by: gained });
       // Where it came from is checked, and kept, only with a gain (IN-11).
       if (gained > 0) changes.push(acquired(next, gained, gainOptions(options)).change);
       // An ally or item made inactive by an edit, or an active item made arcane, stops
@@ -968,7 +995,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
           : undefined;
       const unequip = refitted || unequippedBecause !== undefined;
       await writeLosing(
-        [...update("entry", entryId, unequip ? { ...edited, slot: undefined } : edited), ...changes],
+        [...entryUpdate(entry, unequip ? { ...edited, slot: undefined } : edited), ...changes],
         "unequipped",
         deactivated || unequip ? losingFrom(stored) : [],
         known,
@@ -1032,7 +1059,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         snapshot: left === 0 ? snapshot(entry, entry.quantity) : undefined,
         summary: `Used 1 × ${entry.name}`,
       });
-      await write([used.change, { op: "add-quantity", entryId, by: -1 }]);
+      await write([used.change, { op: "add-quantity", entryId, characterId: entry.characterId, by: -1 }]);
       return used.record;
     },
 
@@ -1069,7 +1096,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       });
       // NF-3: below 0 (two offline phones each used the last one), it comes back with 1.
       const by = entry.quantity < 0 ? 1 - entry.quantity : 1;
-      await write([{ op: "add-quantity", entryId: entry.id, by }, restored.change]);
+      await write([{ op: "add-quantity", entryId: entry.id, characterId: entry.characterId, by }, restored.change]);
       return restored.record;
     },
 
@@ -1103,9 +1130,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       await writeLosing(
         [
           traded.change,
-          { op: "add-quantity", entryId, by: -quantity },
-          ...(isActive(entry) ? update("entry", entryId, { active: false }) : []),
-          ...(stored.slot !== undefined ? update("entry", entryId, { slot: undefined }) : []),
+          { op: "add-quantity", entryId, characterId: entry.characterId, by: -quantity },
+          ...(isActive(entry) ? entryUpdate(entry, { active: false }) : []),
+          ...(stored.slot !== undefined ? entryUpdate(entry, { slot: undefined }) : []),
         ],
         kind,
         losingFrom(stored),
@@ -1121,36 +1148,39 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const records = (await backend.history(entry.characterId)).filter((h) => h.record.entryId === entryId);
       const causes = await writeLosing(
         [
-          { op: "delete", kind: "entry", id: entryId },
-          ...records.map((h): Change => ({ op: "delete", kind: "history", id: h.record.id })),
+          { op: "delete", kind: "entry", id: entryId, characterId: entry.characterId },
+          ...records.map((h): Change => ({
+            op: "delete",
+            kind: "history",
+            id: h.record.id,
+            characterId: entry.characterId,
+          })),
         ],
         "deleted",
         losingFrom(entry),
       );
-      return {
-        // The deletion no longer explains an alert once the entry is back.
-        undo: undoable(entryName(entry), `deleting ${entryName(entry)}`, causes, async () => {
-          // NF-6: Undo can't take the character past its entries, and the entry comes back where it
-          // was equipped only if that's still allowed (EQ-2, EQ-7, EQ-10); otherwise unequipped. An
-          // active item comes back active only if its rarity still allows it (EQ-10, EQ-11, IN-17).
-          const sheet = await sheetFor(entry.characterId);
-          checkCount(sheet.entries);
-          const { slot, ...unequipped } = entry;
-          const back: StoredEntry = { ...unequipped } as StoredEntry;
-          if (slot !== undefined) {
-            const withIt = { ...sheet, entries: [...sheet.entries, plainEntry(back)] };
-            if (checkEquip(withIt, ref, entry.id, slot).outcome === "allowed") back.slot = slot;
-          }
-          if (back.category === "items" && isActive(back)) {
-            const item = { ...plainEntry(back), characterId: entry.characterId } as ItemEntry;
-            if ((await rarityRefusal(item, { sheet })) !== undefined) back.active = false;
-          }
-          await write([
-            { op: "set-entry", value: back },
-            ...records.map((h): Change => ({ op: "set-history", value: h })),
-          ]);
-        }),
-      };
+      // The deletion no longer explains an alert once the entry is back.
+      return undoable(entry.characterId, entryName(entry), `deleting ${entryName(entry)}`, causes, async () => {
+        // NF-6: Undo can't take the character past its entries, and the entry comes back where it
+        // was equipped only if that's still allowed (EQ-2, EQ-7, EQ-10); otherwise unequipped. An
+        // active item comes back active only if its rarity still allows it (EQ-10, EQ-11, IN-17).
+        const sheet = await sheetFor(entry.characterId);
+        checkCount(sheet.entries);
+        const { slot, ...unequipped } = entry;
+        const back: StoredEntry = { ...unequipped } as StoredEntry;
+        if (slot !== undefined) {
+          const withIt = { ...sheet, entries: [...sheet.entries, plainEntry(back)] };
+          if (checkEquip(withIt, ref, entry.id, slot).outcome === "allowed") back.slot = slot;
+        }
+        if (back.category === "items" && isActive(back)) {
+          const item = { ...plainEntry(back), characterId: entry.characterId } as ItemEntry;
+          if ((await rarityRefusal(item, { sheet })) !== undefined) back.active = false;
+        }
+        await write([
+          { op: "set-entry", value: back },
+          ...records.map((h): Change => ({ op: "set-history", value: h })),
+        ]);
+      });
     },
 
     async suggestions(field) {
@@ -1252,7 +1282,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       // Its grants go, which may raise an alert naming it (EQ-8).
       const causes = await writeLosing(
         [
-          { op: "delete", kind: "entry", id: entryId },
+          { op: "delete", kind: "entry", id: entryId, characterId },
           ...added.map((entry): Change => ({ op: "set-entry", value: entry })),
           ...records.map((r) => r.change),
         ],
@@ -1268,29 +1298,35 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         ref,
       );
       // The swap no longer explains an alert once the old skill is back.
-      const undo = undoable(oldName, `accepting the replacement of ${oldName}`, causes, async () => {
-        // As deleting's Undo: refused if the character has gone meanwhile (CH-6).
-        const { entries } = await sheetFor(characterId);
-        // A replacement removed since took its records with it (IN-15), and its own Undo could
-        // bring it back beside the old skill: undoing the swap waits until it's back. Best-effort:
-        // a delete from another phone at the same moment isn't seen.
-        const gone = added.filter((a) => !entries.some((e) => e.id === a.id));
-        if (gone.length > 0) {
-          const names = gone.map(entryName);
-          throw new ValidationError(
-            "undo",
-            `${listNames(names)} ${names.length === 1 ? "was" : "were"} removed since: bring ${names.length === 1 ? "it" : "them"} back first to undo accepting.`,
-          );
-        }
-        // NF-6 counts only what stays, so this refuses only when accepting added nothing.
-        checkCount(entries.filter((e) => !added.some((a) => a.id === e.id)));
-        await write([
-          { op: "set-entry", value: old },
-          ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id })),
-          ...records.map((r): Change => ({ op: "delete", kind: "history", id: r.record.id })),
-        ]);
-      });
-      return { added, message, undo };
+      const { undo, canUndo } = undoable(
+        characterId,
+        oldName,
+        `accepting the replacement of ${oldName}`,
+        causes,
+        async () => {
+          // As deleting's Undo: refused if the character has gone meanwhile (CH-6).
+          const { entries } = await sheetFor(characterId);
+          // A replacement removed since took its records with it (IN-15), and its own Undo could
+          // bring it back beside the old skill: undoing the swap waits until it's back. Best-effort:
+          // a delete from another phone at the same moment isn't seen.
+          const gone = added.filter((a) => !entries.some((e) => e.id === a.id));
+          if (gone.length > 0) {
+            const names = gone.map(entryName);
+            throw new ValidationError(
+              "undo",
+              `${listNames(names)} ${names.length === 1 ? "was" : "were"} removed since: bring ${names.length === 1 ? "it" : "them"} back first to undo accepting.`,
+            );
+          }
+          // NF-6 counts only what stays, so this refuses only when accepting added nothing.
+          checkCount(entries.filter((e) => !added.some((a) => a.id === e.id)));
+          await write([
+            { op: "set-entry", value: old },
+            ...added.map((entry): Change => ({ op: "delete", kind: "entry", id: entry.id, characterId })),
+            ...records.map((r): Change => ({ op: "delete", kind: "history", id: r.record.id, characterId })),
+          ]);
+        },
+      );
+      return { added, message, undo, canUndo };
     },
 
     // ---------------------------------------------------------------- grants and equipping (GR, EQ)
@@ -1298,7 +1334,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const source = await grantSource(target);
       if (source.kind === "entry") check.grantsAllowed(source.entry.category);
       const grants = oneMore(sourceGrants(source), input);
-      await write(update(source.kind, sourceId(source), { grants }));
+      await write(sourceUpdate(source, { grants }));
       return grants.at(-1)!;
     },
 
@@ -1377,7 +1413,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     async unequip(entryId) {
       const entry = await storedEntry(entryId);
       if (entry.slot === undefined) return;
-      await writeLosing(update("entry", entryId, { slot: undefined }), "unequipped", losingFrom(entry));
+      await writeLosing(entryUpdate(entry, { slot: undefined }), "unequipped", losingFrom(entry));
     },
 
     async setActive(entryId, active) {
@@ -1401,7 +1437,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       if (refused !== undefined)
         throw new ValidationError("active", `${entryName(entry)} can't be made active: ${refused}`);
       // An ally or item made inactive stops granting (GR-3, IN-17), like an unequipped entry.
-      await writeLosing(update("entry", entryId, { active }), "unequipped", active ? [] : losingFrom(entry));
+      await writeLosing(entryUpdate(entry, { active }), "unequipped", active ? [] : losingFrom(entry));
     },
 
     async totals(characterId) {
@@ -1539,7 +1575,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
                   note: gain.note,
                   summary: `Used ${-by} × ${entryName(plain)}`,
                 });
-          changes.push(made.change, { op: "add-quantity", entryId: entry.id, by });
+          changes.push(made.change, { op: "add-quantity", entryId: entry.id, characterId, by });
         }
       });
       for (const t of plan.titles) {
