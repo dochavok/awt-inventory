@@ -970,9 +970,15 @@ browserRule(
     await expect(first, "a skill available to Wren").toBeVisible();
     const name = (await first.textContent())?.trim() ?? "";
     expect(name, "the first available skill's name").not.toBe("");
+    const option = page.getByRole("button", { name, exact: true });
     await first.click();
     const add = page.getByRole("form", { name: `Add ${name}` });
     await expect(add, `the form for ${name}`).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(add, `the form for ${name} after Escape`).toBeHidden();
+    await expect(option, `focus on ${name} after Escape`).toBeFocused();
+    await option.click();
+    await expect(add, `the form for ${name}, opened again`).toBeVisible();
     await add.getByLabel("How gained").selectOption({ label: "Quest" });
     await add.getByLabel("Level gained").fill("1");
     await tapShown(add.getByRole("button", { name: "Add skill" }), "Add skill");
@@ -980,5 +986,12 @@ browserRule(
       page.getByRole("status").filter({ hasText: `${name} added.` }),
       `focus on the message saying ${name} was added`,
     ).toBeFocused();
+
+    // Removing it asks first, in place, then the Undo offer takes focus.
+    const taken = page.getByRole("list", { name: "Skills taken" }).getByRole("listitem");
+    await tapShown(taken.getByRole("button", { name: "Remove", exact: true }), "Remove");
+    await expect(page.getByRole("button", { name: "Remove for good" }), "focus on Remove for good").toBeFocused();
+    await tapShown(page.getByRole("button", { name: "Remove for good" }), "Remove for good");
+    await expectFocusIn(page.getByRole("status", { name: "Undo" }), `the notice offering Undo for ${name}`);
   },
 );
