@@ -358,7 +358,7 @@ browserRule(
     await available.getByRole("button", exactly(rogue.name)).click();
     let add = page.getByRole("form", { name: `Add ${rogue.name}` });
     // SK-1: the form opens on screen, with the cursor in its first field, and the result shows on screen.
-    await expect(add, `the form for ${rogue.name}, on screen`).toBeInViewport();
+    await expect(add, `the form for ${rogue.name}, on screen`).toBeInViewport({ ratio: 0.9 });
     await expect(add.getByLabel("How gained"), `the cursor in ${rogue.name}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Starting" });
     await add.getByLabel("Level gained").fill("1");
@@ -380,7 +380,7 @@ browserRule(
     await expect(others.getByRole("button"), `other skills matching ${mage}`).toHaveText([mage]);
     await others.getByRole("button", exactly(mage)).click();
     add = page.getByRole("form", { name: `Add ${mage}` });
-    await expect(add, `the form for ${mage}, on screen`).toBeInViewport();
+    await expect(add, `the form for ${mage}, on screen`).toBeInViewport({ ratio: 0.9 });
     await expect(add.getByLabel("How gained"), `the cursor in ${mage}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Quest" });
     await add.getByLabel("Level gained").fill("3");
