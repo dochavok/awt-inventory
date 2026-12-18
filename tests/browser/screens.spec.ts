@@ -853,6 +853,16 @@ browserRule(
   async ({ page }) => {
     await signUp(page);
     const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    // A DM lets Brin wear armor, so equipping a cloak says only that it's equipped.
+    await page.goto(`/#/characters/${brin}`);
+    const manual = page.getByRole("form", { name: "Add a manual grant" });
+    await expect(manual, "the form for a manual grant on Brin's page").toBeVisible({ timeout: 15_000 });
+    await manual.getByLabel("Reason").fill("DM ruling, made-up faire");
+    await manual.getByLabel("Kind").selectOption({ label: "Permission" });
+    // Its label holds the select, so its name ends with the chosen permission.
+    await manual.getByRole("combobox", { name: /^Permission/ }).selectOption({ label: "Armor Use" });
+    await tapShown(manual.getByRole("button", { name: "Add manual grant" }), "Add manual grant");
+    await expect(page.getByRole("list", { name: "Manual grants" }), "Brin's manual grant").toContainText("Armor Use");
     await openInventory(page, brin, /^Armor/);
     const back = (form: Locator) =>
       form
@@ -868,7 +878,7 @@ browserRule(
       "focus on Unequip Spare Cloak after equipping it",
     ).toBeFocused();
     await expect(
-      page.getByRole("status").filter({ hasText: "Spare Cloak equipped." }),
+      page.getByRole("status").filter({ hasText: /^Spare Cloak equipped\.$/ }),
       "the message saying Spare Cloak was equipped, as its button keeps focus",
     ).toBeVisible();
     await tapShown(listRow(page, "Moth Cloak").getByRole("button", { name: "Equip Moth Cloak" }), "Equip");
