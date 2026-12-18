@@ -125,8 +125,8 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
     };
   }, [services, ready, signedIn, holding]);
 
-  // AC-1: once the profile is made (or refused), the screen starts afresh with it. A refusal
-  // shows its message above the screen, which takes focus (NF-9), so it isn't counted as a new screen.
+  // AC-1: once the profile is made (or refused), the screen starts afresh with it. A refusal's
+  // message above the screen takes focus (NF-9), so for focus it isn't counted as a new screen.
   const [accountChanges, setAccountChanges] = useState(0);
   const [profilesMade, setProfilesMade] = useState(0);
   const onAccountChange = useCallback((refused: boolean) => {

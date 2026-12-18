@@ -867,6 +867,10 @@ browserRule(
       listRow(page, "Spare Cloak").getByRole("button", { name: "Unequip Spare Cloak" }),
       "focus on Unequip Spare Cloak after equipping it",
     ).toBeFocused();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Spare Cloak equipped." }),
+      "the message saying Spare Cloak was equipped, as its button keeps focus",
+    ).toBeVisible();
     await tapShown(listRow(page, "Moth Cloak").getByRole("button", { name: "Equip Moth Cloak" }), "Equip");
     await expect(page.getByRole("alert"), "the block for a second cloak").toContainText("Back is full");
     await expect(

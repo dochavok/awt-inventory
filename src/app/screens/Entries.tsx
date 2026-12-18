@@ -64,12 +64,12 @@ export function Category({ services, id, category }: { services: Services; id: s
       items: data.items.map((item) => (item.entry.id === entryId ? { ...item, equipped } : item)),
     }));
   // Equip in one tap where the entry fits (NF-1, EQ-2); a block changes nothing and says why.
-  // The row says it's equipped; a permission warning is said too (EQ-9).
+  // The row says it's equipped, and so does a message, with any permission warning (EQ-9), since
+  // the button's new label isn't always read out (NF-9).
   const equip = (entry: Entry) =>
     void action.run(async () => {
       const check = await equipWherever(services, entry);
       markEquipped(entry.id, true);
-      if (check.warnings.length === 0) return;
       return equippedNotice("name" in entry ? entry.name : "", check.warnings);
     });
   const unequip = (entry: Entry) =>

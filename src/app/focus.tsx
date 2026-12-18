@@ -43,10 +43,11 @@ export function focusOn(element: HTMLElement | null): void {
  */
 export function focusTappedButtons(): () => void {
   const tapped = (e: MouseEvent) => {
-    // A click from the keyboard (Enter in a field submitting its form) leaves focus where it is.
-    if (e.detail === 0) return;
     const button = e.target instanceof Element ? e.target.closest("button") : null;
-    if (button && document.activeElement !== button) button.focus({ preventScroll: true });
+    if (!button || document.activeElement === button) return;
+    // Enter in a field sends its form's submit button a click (not a tap): focus stays in the field.
+    if (e.detail === 0 && button.form?.contains(document.activeElement)) return;
+    button.focus({ preventScroll: true });
   };
   document.addEventListener("click", tapped, true);
   return () => document.removeEventListener("click", tapped, true);
