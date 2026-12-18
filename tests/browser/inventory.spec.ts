@@ -357,9 +357,16 @@ browserRule(
     await expect(available.getByRole("button", exactly(mage)), `${mage}, not available to Wren`).toHaveCount(0);
     await available.getByRole("button", exactly(rogue.name)).click();
     let add = page.getByRole("form", { name: `Add ${rogue.name}` });
+    // SK-1: the form opens on screen, with the cursor in its first field, and the result shows on screen.
+    await expect(add, `the form for ${rogue.name}, on screen`).toBeInViewport();
+    await expect(add.getByLabel("How gained"), `the cursor in ${rogue.name}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Starting" });
     await add.getByLabel("Level gained").fill("1");
     await add.getByRole("button", { name: "Add skill" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: `${rogue.name} added.` }),
+      `the result of adding ${rogue.name}, on screen`,
+    ).toBeInViewport();
     const taken = page.getByRole("list", { name: "Skills taken" }).getByRole("listitem");
     await expect(taken, "Wren's skills").toHaveCount(1);
     for (const detail of [rogue.name, rogue.tree, rogue.usage, "Starting", "level 1"]) {
@@ -373,13 +380,14 @@ browserRule(
     await expect(others.getByRole("button"), `other skills matching ${mage}`).toHaveText([mage]);
     await others.getByRole("button", exactly(mage)).click();
     add = page.getByRole("form", { name: `Add ${mage}` });
+    await expect(add, `the form for ${mage}, on screen`).toBeInViewport();
+    await expect(add.getByLabel("How gained"), `the cursor in ${mage}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Quest" });
     await add.getByLabel("Level gained").fill("3");
     await add.getByRole("button", { name: "Add skill" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: /isn't open to Rogues/ }),
-      "the warning for another class's skill",
-    ).toContainText(mage);
+    const warning = page.getByRole("status").filter({ hasText: /isn't open to Rogues/ });
+    await expect(warning, "the warning for another class's skill").toContainText(mage);
+    await expect(warning, "the warning for another class's skill, on screen").toBeInViewport();
     await expect(taken, "Wren's skills, the warned one included").toHaveCount(2);
 
     await taken.filter({ hasText: mage }).getByRole("button", { name: "Remove" }).click();
