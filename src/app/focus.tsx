@@ -43,6 +43,8 @@ export function focusOn(element: HTMLElement | null): void {
  */
 export function focusTappedButtons(): () => void {
   const tapped = (e: MouseEvent) => {
+    // A click from the keyboard (Enter in a field submitting its form) leaves focus where it is.
+    if (e.detail === 0) return;
     const button = e.target instanceof Element ? e.target.closest("button") : null;
     if (button && document.activeElement !== button) button.focus({ preventScroll: true });
   };
@@ -123,7 +125,8 @@ export function InPlace({
 /**
  * A button that stays on screen while its action changes things in place (its label may
  * change): it keeps focus. It stays enabled while `busy` (a disabled button drops focus) and
- * does nothing meanwhile.
+ * does nothing meanwhile. On an iPhone it takes focus when tapped only through
+ * `focusTappedButtons`, which App installs.
  */
 export function StayingButton({
   busy,

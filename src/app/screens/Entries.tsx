@@ -76,8 +76,9 @@ export function Category({ services, id, category }: { services: Services; id: s
     void action.run(async () => {
       await store.unequip(entry.id);
       markEquipped(entry.id, false);
-      // NF-9: said when the entry leaves a list filtered to what's equipped, with the button that had focus.
-      if (active.equipped) return `${"name" in entry ? entry.name : ""} unequipped.`;
+      // NF-9: said every time, since a button's new label isn't always read out; when a list filtered
+      // to what's equipped drops the row, and its button with it, the message takes focus.
+      return `${"name" in entry ? entry.name : ""} unequipped.`;
     });
 
   const used = (entry: Entry) =>

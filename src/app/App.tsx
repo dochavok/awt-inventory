@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { characterOf, type RefusedChange } from "../data/firestore-store";
-import { focusNewScreen, focusTappedButtons } from "./focus";
+import { focusLost, focusNewScreen, focusTappedButtons } from "./focus";
 import { useRoute, type Route } from "./router";
 import type { Services } from "./services";
 import type { NewVersion } from "./new-version";
@@ -125,29 +125,35 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
     };
   }, [services, ready, signedIn, holding]);
 
-  // AC-1: once the profile is made (or refused), the screen starts afresh with it.
+  // AC-1: once the profile is made (or refused), the screen starts afresh with it. A refusal
+  // shows its message above the screen, which takes focus (NF-9), so it isn't counted as a new screen.
   const [accountChanges, setAccountChanges] = useState(0);
-  const onAccountChange = useCallback(() => setAccountChanges((n) => n + 1), []);
+  const [profilesMade, setProfilesMade] = useState(0);
+  const onAccountChange = useCallback((refused: boolean) => {
+    setAccountChanges((n) => n + 1);
+    if (!refused) setProfilesMade((n) => n + 1);
+  }, []);
 
   const inApp = ready && signedIn && holding === null;
 
-  // NF-9: moving to another screen (a new address, or signing in or out) puts focus on its heading, so
-  // the screen reader reads it out; not as the app opens, when the phone reads the page title.
+  // NF-9: moving to another screen (a new address, a refusal or a finished profile starting it
+  // afresh, or signing in or out) puts focus on its heading, so the screen reader reads it out; not
+  // as the app opens, when the phone reads the page title. Help and privacy show the same page
+  // signed in or out, so there signing in or out moves focus only if the control that had it went.
   const address = JSON.stringify(route);
-  // A refusal or an account change starts the screen afresh, which counts too; help and privacy
-  // show the same page signed in or out.
-  const signInShows = route?.screen !== "help" && route?.screen !== "privacy";
-  const showing = ready ? `${signInShows && inApp}:${refusals}:${accountChanges}:${address}` : null;
-  // The screen the app opened at, until another shows; compared, not a first-run flag, since
-  // StrictMode runs this twice as the app opens in development.
-  const opened = useRef<string | null | undefined>(undefined);
+  const page = `${refusals}:${profilesMade}:${address}`;
+  const samePageSignedInOrOut = route?.screen === "help" || route?.screen === "privacy";
+  // What showed last; compared, not a first-run flag, since StrictMode runs this twice as the app
+  // opens in development.
+  const last = useRef<{ inApp: boolean; page: string } | null>(null);
   useEffect(() => {
-    if (showing === null) return;
-    if (opened.current === undefined) opened.current = showing;
-    if (showing === opened.current) return;
-    opened.current = null;
-    return focusNewScreen();
-  }, [showing]);
+    if (!ready) return;
+    const before = last.current;
+    last.current = { inApp, page };
+    if (before === null) return;
+    const signInChanged = before.inApp !== inApp && (!samePageSignedInOrOut || focusLost());
+    if (before.page !== page || signInChanged) return focusNewScreen();
+  }, [ready, inApp, page, samePageSignedInOrOut]);
   let screen;
   if (!ready) screen = <p className="center hint">Loading…</p>;
   else if (route?.screen === "privacy") screen = <Privacy signedIn={signedIn} />;

@@ -878,6 +878,10 @@ browserRule(
       listRow(page, "Spare Cloak").getByRole("button", { name: "Equip Spare Cloak" }),
       "focus on Equip Spare Cloak after unequipping it",
     ).toBeFocused();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Spare Cloak unequipped." }),
+      "the message saying Spare Cloak was unequipped, as its button keeps focus",
+    ).toBeVisible();
 
     // In a list showing only what's equipped, Unequip takes the row away: its message takes focus. The
     // helmet stays equipped, so the filter stays (a filter with nothing left to show stops filtering).
@@ -968,6 +972,13 @@ browserRule(
       "Patron of the Tower",
     );
     await expect(addTitle.getByRole("button", { name: "Add title" }), "focus on Add title once added").toBeFocused();
+    // Enter in the Name field adds the title and leaves focus in the field, ready for the next.
+    await addTitle.getByLabel("Name").fill("Keeper of the Lamps");
+    await addTitle.getByLabel("Name").press("Enter");
+    await expect(page.getByRole("list", { name: "Your titles" }), "the title added with Enter").toContainText(
+      "Keeper of the Lamps",
+    );
+    await expect(addTitle.getByLabel("Name"), "focus still in Name after adding with Enter").toBeFocused();
 
     // A category list: Add an entry.
     await openInventory(page, wren, /^Items/);
