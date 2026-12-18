@@ -4,7 +4,7 @@
 import { useState, type FormEvent } from "react";
 import type { Accounts } from "../../data/accounts";
 import { ValidationError } from "../../errors";
-import { usePageTitle } from "../focus";
+import { PageTitle } from "../focus";
 import { href } from "../router";
 import { Feedback, useAction } from "../useAction";
 import { HomeScreenHelp } from "./HomeScreenHelp";
@@ -14,7 +14,6 @@ export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
   const [password, setPassword] = useState("");
   // This screen stays up while signing in (onBusy), so a refusal is shown here.
   const { busy, error, notice, run } = useAction(onBusy);
-  usePageTitle(["Sign in"]);
 
   const signIn = (e: FormEvent) => {
     e.preventDefault();
@@ -37,6 +36,7 @@ export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
 
   return (
     <>
+      <PageTitle parts={["Sign in"]} />
       <h1>Sign in</h1>
       <form className="card" onSubmit={signIn}>
         <label>

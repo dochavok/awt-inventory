@@ -1,25 +1,26 @@
 // NF-9: page titles, and where focus goes as screens and panels change, so a
 // screen reader reads out what happened. Moving to another screen puts focus
-// on its heading; a form or confirmation that opens in place takes focus and
-// gives it back to the button that opened it when cancelled (Escape too);
-// and when an action takes away the control that had focus, the message
-// saying what happened takes it.
+// on its heading; a button that stays on screen keeps focus; a form or
+// confirmation that opens in place takes focus and gives it back to the button
+// that opened it when cancelled (Escape too); and when an action takes away
+// the control that had focus, the message saying what happened takes it.
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 
 /** What can take focus without being given a tabindex. */
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]";
 
 /**
- * Sets the page title: the parts given, most specific first, then the app's name. Parts not
- * known yet (still loading) are left out. Nothing for `null`, where a part shown inside the
- * screen (such as CharacterNotFound) sets its own.
+ * Sets the page title: the parts given, most specific first, then the app's name; parts not
+ * known yet are left out. Rendered beside the screen's heading, so only what's shown sets it
+ * (a character's screen, or the "Character not found" in its place).
  */
-export function usePageTitle(parts: (string | undefined)[] | null): void {
-  const title = parts && [...parts.filter(Boolean), "AWT Inventory"].join(" · ");
+export function PageTitle({ parts }: { parts: (string | undefined)[] }) {
+  const title = [...parts.filter(Boolean), "AWT Inventory"].join(" · ");
   useEffect(() => {
-    if (title !== null) document.title = title;
+    document.title = title;
   }, [title]);
+  return null;
 }
 
 /** Scrolls an element just far enough to show it. */
@@ -36,26 +37,15 @@ export function focusOn(element: HTMLElement | null): void {
 }
 
 /** Whether focus is on the page itself, as after the control that had it went away. */
-export function focusLost(): boolean {
+function focusLost(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
 }
 
-/** What the next screen focuses instead of its heading, once it shows (a selector). */
-let instead: string | null = null;
-
-/** Asks the next screen to focus what `selector` finds, such as the Undo offer, instead of its heading. */
-export function focusOnNextScreen(selector: string): void {
-  instead = selector;
-}
-
 /**
- * After a move to another screen: focus its heading once it shows (or what focusOnNextScreen
- * asked for, if it's there). Left alone if something has taken focus meanwhile. Returns what
- * stops waiting.
+ * After a move to another screen: focus its heading once it shows. Left alone if something has
+ * taken focus meanwhile (such as an Undo offer). Returns what stops waiting.
  */
 export function focusNewScreen(): () => void {
-  const wanted = instead;
-  instead = null;
   const before = document.activeElement;
   const attempt = (): boolean => {
     const main = document.querySelector("main");
@@ -63,7 +53,7 @@ export function focusNewScreen(): () => void {
     if (main?.contains(active) || (active !== before && !focusLost())) return true;
     const heading = main?.querySelector<HTMLElement>("h1");
     if (!heading) return false;
-    focusOn((wanted && main!.querySelector<HTMLElement>(wanted)) || heading);
+    focusOn(heading);
     return true;
   };
   if (attempt()) return () => {};
@@ -82,6 +72,15 @@ export function useTakeLostFocus(ref: { current: HTMLElement | null }, key: unkn
   }, [key]);
 }
 
+/** A key handler that calls `cancel` on Escape, unless something inside has handled it already. */
+export function onEscape(cancel: () => void) {
+  return (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    e.preventDefault();
+    cancel();
+  };
+}
+
 /**
  * A form or confirmation that opens in place: it takes focus at its first field or button as
  * it opens, and Escape cancels it.
@@ -89,15 +88,33 @@ export function useTakeLostFocus(ref: { current: HTMLElement | null }, key: unkn
 export function InPlace({ onCancel, children }: { onCancel: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => focusOn(panel.current?.querySelector<HTMLElement>(FOCUSABLE) ?? null), []);
-  const escape = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || e.defaultPrevented) return;
-    e.preventDefault();
-    onCancel();
-  };
   return (
-    <div ref={panel} onKeyDown={escape}>
+    <div ref={panel} onKeyDown={onEscape(onCancel)}>
       {children}
     </div>
+  );
+}
+
+/**
+ * A button that stays on screen while its action changes things in place (its label may
+ * change): it keeps focus, also on a phone whose taps don't focus a button. It stays enabled
+ * while `busy` (a disabled button drops focus) and does nothing meanwhile.
+ */
+export function StayingButton({
+  busy,
+  onClick,
+  ...props
+}: { busy: boolean; onClick: () => void } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled">) {
+  return (
+    <button
+      type="button"
+      {...props}
+      aria-disabled={busy}
+      onClick={(e) => {
+        e.currentTarget.focus();
+        if (!busy) onClick();
+      }}
+    />
   );
 }
 
@@ -120,12 +137,13 @@ export function usePanels<T extends string>() {
   };
   return {
     open,
-    /** The ref for the button that opens `panel`. */
-    opener: (panel: T) => (button: HTMLElement | null) => {
-      if (button) openers.current.set(panel, button);
-    },
-    /** Opens `panel`, or cancels it if it's open. */
-    toggle: (panel: T) => (open === panel ? cancel() : setOpen(panel)),
+    /** The props for the button that opens `panel`, or cancels it if it's open. */
+    opener: (panel: T) => ({
+      ref: (button: HTMLElement | null) => {
+        if (button) openers.current.set(panel, button);
+      },
+      onClick: () => (open === panel ? cancel() : setOpen(panel)),
+    }),
     cancel,
     /**
      * Closes the panel once its action is done: the message saying what happened takes focus.

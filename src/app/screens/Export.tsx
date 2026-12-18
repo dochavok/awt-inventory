@@ -16,7 +16,7 @@ import type { ImportPreview, PrintOptions } from "../../data/types";
 import { fileName } from "../../data/sheet";
 import { importSchema, importSkillNames, importTemplate } from "../../rules/import";
 import type { Character, ReferenceData } from "../../rules/types";
-import { usePageTitle } from "../focus";
+import { PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
@@ -74,14 +74,13 @@ export function Export({ services, id }: { services: Services; id?: string | und
   const screen = useScreenData(async () =>
     (await Promise.all([store.listCharacters("main"), store.listCharacters("retired")])).flat(),
   );
+  if (!screen.data) return <Loading error={screen.error} />;
   // An address naming a character that isn't there (deleted on another phone, or a wrong
   // link) says so, rather than quietly offering every character instead.
-  const missing = id !== undefined && screen.data !== null && !screen.data.some((c) => c.id === id);
-  usePageTitle(missing ? null : ["Print and export"]);
-  if (!screen.data) return <Loading error={screen.error} />;
-  if (missing) return <CharacterNotFound />;
+  if (id !== undefined && !screen.data.some((c) => c.id === id)) return <CharacterNotFound />;
   return (
     <>
+      <PageTitle parts={["Print and export"]} />
       <h1>Print and export</h1>
       <PrintableSheet services={services} characters={screen.data} chosen={id} />
       <JsonExport services={services} />

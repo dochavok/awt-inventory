@@ -7,7 +7,7 @@ import { useState } from "react";
 import { HISTORY_EVENT_NAMES, type HistoryEvent } from "../../data/types";
 import { categoryName, isWebLink } from "../../data/validate";
 import { CATEGORIES, type Category } from "../../rules/types";
-import { usePageTitle } from "../focus";
+import { PageTitle } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, Loading, shownDate, useScreenData } from "./common";
@@ -24,7 +24,6 @@ export function History({ services, id }: { services: Services; id: string }) {
   const [event, setEvent] = useState<HistoryEvent | "">("");
   const [category, setCategory] = useState<Category | "">("");
   const action = useAction();
-  usePageTitle(screen.missing ? null : ["History", screen.data?.character.name]);
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
@@ -36,6 +35,7 @@ export function History({ services, id }: { services: Services; id: string }) {
   return (
     <>
       <BackTo character={character} />
+      <PageTitle parts={["History", character.name]} />
       <h1>History</h1>
       <div className="filters">
         <label>

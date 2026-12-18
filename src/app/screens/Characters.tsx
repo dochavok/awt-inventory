@@ -21,7 +21,7 @@ import {
   type ReplacementNotice,
   type Totals,
 } from "../../rules/types";
-import { InPlace, usePageTitle, usePanels } from "../focus";
+import { InPlace, PageTitle, StayingButton, usePanels } from "../focus";
 import { effectLines, grantText, totalsView } from "../grant-text";
 import { go, href } from "../router";
 import type { Services } from "../services";
@@ -51,7 +51,6 @@ export function Characters({ services }: { services: Services }) {
   const { store } = services;
   const [lists, setLists] = useState<{ main: Character[]; retired: Character[] } | null>(null);
   const load = useAction();
-  usePageTitle(["Your characters"]);
 
   useEffect(() => {
     void load.run(async () => {
@@ -63,6 +62,7 @@ export function Characters({ services }: { services: Services }) {
 
   return (
     <>
+      <PageTitle parts={["Your characters"]} />
       <h1>Your characters</h1>
       <Feedback error={load.error} notice={null} />
       <p>
@@ -94,7 +94,6 @@ export function NewCharacter({ services }: { services: Services }) {
   const [level, setLevel] = useState("1");
   const [notes, setNotes] = useState("");
   const add = useAction();
-  usePageTitle(["New character"]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -111,6 +110,7 @@ export function NewCharacter({ services }: { services: Services }) {
 
   return (
     <>
+      <PageTitle parts={["New character"]} />
       <h1>New character</h1>
       <form className="card" onSubmit={submit}>
         <label>
@@ -194,7 +194,6 @@ export function CharacterPage({ services, id }: { services: Services; id: string
   const screen = useScreenData(() => store.sheetWithAlerts(id));
   const panels = usePanels<"edit" | "class">();
   const action = useAction();
-  usePageTitle(screen.missing ? null : [screen.data?.sheet.character.name]);
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
@@ -211,6 +210,7 @@ export function CharacterPage({ services, id }: { services: Services; id: string
 
   return (
     <>
+      <PageTitle parts={[character.name]} />
       <h1 className="name">{character.name}</h1>
       <p>
         {describe(character)}
@@ -234,13 +234,12 @@ export function CharacterPage({ services, id }: { services: Services; id: string
       <InventoryLinks id={character.id} entries={entries} />
       <Feedback error={action.error} notice={action.notice} />
       <div className="actions">
-        <button type="button" className="secondary" ref={panels.opener("edit")} onClick={() => panels.toggle("edit")}>
+        <button type="button" className="secondary" {...panels.opener("edit")}>
           Edit
         </button>
-        <button
-          type="button"
+        <StayingButton
           className="secondary"
-          disabled={action.busy}
+          busy={action.busy}
           onClick={() =>
             void action.run(async () => {
               if (character.retired) {
@@ -253,8 +252,8 @@ export function CharacterPage({ services, id }: { services: Services; id: string
           }
         >
           {character.retired ? "Bring back" : "Retire"}
-        </button>
-        <button type="button" className="secondary" ref={panels.opener("class")} onClick={() => panels.toggle("class")}>
+        </StayingButton>
+        <button type="button" className="secondary" {...panels.opener("class")}>
           Correct the class
         </button>
         <a className="button secondary" href={href(`export/${character.id}`)}>

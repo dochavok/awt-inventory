@@ -7,14 +7,16 @@
 // own notice), and one made elsewhere is seen when the list opens again. Signing
 // out, or another player signing in, ends every offer, as leaving the app does.
 
-import { useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
-import { useTakeLostFocus } from "./focus";
+import { focusOn } from "./focus";
 import { Feedback, useAction } from "./useAction";
 
 interface Offer {
   message: string;
   change: Undoable;
+  /** Whether a bar has shown it yet: the first time, it takes focus (NF-9). */
+  shown?: boolean;
 }
 
 /**
@@ -71,11 +73,14 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
   // Read again on every render, so another change ends the offer at the list's next render.
   const offer = useSyncExternalStore(subscribe, () => openUndo(at));
   const act = useAction();
-  // NF-9: a new offer made here takes focus if the control that had it went away (such as Remove for
-  // good). One already open as the list opens doesn't: a delete on an entry's page asks for it instead.
+  // NF-9: a new offer takes focus the first time it shows, here after Remove for good or on the list
+  // a delete went back to; before paint, so the new screen's heading doesn't take it first.
   const bar = useRef<HTMLDivElement>(null);
-  const opened = useRef(offer);
-  useTakeLostFocus(bar, offer === opened.current ? null : offer);
+  useLayoutEffect(() => {
+    if (!offer || offer.shown) return;
+    offer.shown = true;
+    focusOn(bar.current);
+  }, [offer]);
   return (
     <>
       {offer && (

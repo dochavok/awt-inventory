@@ -5,7 +5,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { LIMITS } from "../../data/validate";
 import type { Character, Title, TitleScope } from "../../rules/types";
-import { InPlace, usePageTitle, usePanels } from "../focus";
+import { InPlace, PageTitle, usePanels } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";
@@ -91,7 +91,6 @@ export function Titles({ services }: { services: Services }) {
   const editing = usePanels<string>();
   const load = useAction();
   const action = useAction();
-  usePageTitle(["Titles"]);
 
   const refresh = async () => {
     const [t, main, retired] = await Promise.all([
@@ -116,6 +115,7 @@ export function Titles({ services }: { services: Services }) {
 
   return (
     <>
+      <PageTitle parts={["Titles"]} />
       <h1>Titles</h1>
       <p className="hint">
         Honours from the game, including Patreon tiers. A new title applies to all your characters; you can make it one
@@ -159,12 +159,7 @@ export function Titles({ services }: { services: Services }) {
                 </InPlace>
               ) : (
                 <div className="actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    ref={editing.opener(t.id)}
-                    onClick={() => editing.toggle(t.id)}
-                  >
+                  <button type="button" className="secondary" {...editing.opener(t.id)}>
                     Edit
                   </button>
                   <button

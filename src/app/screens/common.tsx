@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { NotFoundError } from "../../errors";
 import type { Character, PermissionMark } from "../../rules/types";
-import { usePageTitle } from "../focus";
+import { PageTitle } from "../focus";
 import { href } from "../router";
 import { Feedback, useAction } from "../useAction";
 
@@ -47,11 +47,10 @@ export function Loading({ error }: { error: string | null }) {
   );
 }
 
-/** A screen showing this passes `null` to usePageTitle, so this title stands. */
 export function CharacterNotFound() {
-  usePageTitle(["Character not found"]);
   return (
     <>
+      <PageTitle parts={["Character not found"]} />
       <h1>Character not found</h1>
       <p>
         This character isn&apos;t in your account. It may have been deleted on another phone.{" "}

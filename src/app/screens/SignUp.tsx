@@ -4,7 +4,7 @@
 import { useState, type FormEvent } from "react";
 import type { Accounts } from "../../data/accounts";
 import { PASSWORD_MIN } from "../../data/validate";
-import { usePageTitle } from "../focus";
+import { PageTitle } from "../focus";
 import { go, href } from "../router";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";
@@ -17,7 +17,6 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
   const [accepted, setAccepted] = useState(false);
   // This screen stays up while signing up (onBusy), then the characters screen opens if it worked.
   const { busy, error, notice, run } = useAction(onBusy);
-  usePageTitle(["Create an account"]);
 
   const signUp = (action: () => Promise<unknown>) =>
     run(async () => {
@@ -36,6 +35,7 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
 
   return (
     <>
+      <PageTitle parts={["Create an account"]} />
       <h1>Create an account</h1>
       <form className="card" onSubmit={create}>
         <DisplayNameField value={displayName} onChange={setDisplayName} />

@@ -891,6 +891,12 @@ browserRule(
     const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
     const main = page.getByRole("main");
 
+    // The character's page: Retire stays on screen as Bring back, so it keeps focus.
+    await tapShown(page.getByRole("button", { name: "Retire" }), "Retire");
+    await expect(page.getByRole("button", { name: "Bring back" }), "focus on Bring back once retired").toBeFocused();
+    await tapShown(page.getByRole("button", { name: "Bring back" }), "Bring back");
+    await expect(page.getByRole("button", { name: "Retire" }), "focus on Retire once brought back").toBeFocused();
+
     // The character's page: Edit and Correct the class.
     const edit = page.getByRole("button", { name: "Edit", exact: true });
     await tapShown(edit, "Edit");

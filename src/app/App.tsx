@@ -125,10 +125,12 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   // NF-9: moving to another screen puts focus on its heading, so the screen reader reads it out; not as
   // the app opens, when the phone reads the page title.
   const address = JSON.stringify(route);
-  const opened = useRef(address);
+  // The address the app opened at, until it first changes; compared, not a first-run flag, since
+  // StrictMode runs this twice as the app opens in development.
+  const opened = useRef<string | null>(address);
   useEffect(() => {
     if (address === opened.current) return;
-    opened.current = "";
+    opened.current = null;
     return focusNewScreen();
   }, [address]);
 

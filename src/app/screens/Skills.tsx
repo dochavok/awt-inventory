@@ -4,7 +4,7 @@
 // (SK-1), warnings that don't block (SK-3), and the link to report a skill that
 // isn't listed (SK-5); and the record check (SK-6).
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LIMITS } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
 import { missingSkillLevels } from "../../rules/skills";
@@ -17,7 +17,7 @@ import {
   type SkillOption,
   type SkillPicker,
 } from "../../rules/types";
-import { bringIntoView, focusOn, InPlace, usePageTitle, usePanels } from "../focus";
+import { bringIntoView, focusOn, InPlace, onEscape, PageTitle, usePanels } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { UndoBar, undoFor } from "../undo";
@@ -40,7 +40,6 @@ export function Skills({ services, id }: { services: Services; id: string }) {
   const action = useAction();
   // A removal has its own action, so reloading or adding meanwhile can't end its busy state early.
   const remove = useAction();
-  usePageTitle(screen.missing ? null : ["Skills", screen.data?.character.name]);
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
@@ -51,6 +50,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
   return (
     <>
       <BackTo character={character} />
+      <PageTitle parts={["Skills", character.name]} />
       <h1>Skills</h1>
       <UndoBar at={here} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
@@ -121,13 +121,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                   </div>
                 </InPlace>
               ) : (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={remove.busy}
-                  ref={removing.opener(s.entryId)}
-                  onClick={() => removing.toggle(s.entryId)}
-                >
+                <button type="button" className="secondary" disabled={remove.busy} {...removing.opener(s.entryId)}>
                   Remove
                 </button>
               )}
@@ -206,6 +200,8 @@ function Picker({
   const form = useRef<HTMLFormElement>(null);
   const firstField = useRef<HTMLSelectElement>(null);
   const shown = useRef<HTMLDivElement>(null);
+  // Each skill's button, by skill, so a form closed with Escape gives focus back to it.
+  const optionButtons = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
     // Each look-up reads the character's entries (NF-5), so typing waits for a pause first.
@@ -294,16 +290,21 @@ function Picker({
   };
 
   // SK-1: the form, beside the skill chosen.
-  // NF-9: Escape closes the form, and focus goes back to the skill that opened it.
-  const escape = (e: KeyboardEvent<HTMLFormElement>) => {
-    if (e.key !== "Escape" || e.defaultPrevented || add.busy) return;
-    e.preventDefault();
-    focusOn(e.currentTarget.closest("li")?.querySelector<HTMLElement>("button.option") ?? null);
+  // NF-9: Escape closes the form, and focus goes back to the skill that opened it. The form isn't an
+  // InPlace: it stays open as its skill moves to the other list, without taking focus again.
+  const closeForm = (skillId: string) => {
+    if (add.busy) return;
+    focusOn(optionButtons.current.get(skillId) ?? null);
     setDraft(null);
   };
 
   const addForm = (o: SkillOption, d: Draft) => (
-    <form ref={form} aria-label={`Add ${o.name}`} onSubmit={submit(o, d)} onKeyDown={escape}>
+    <form
+      ref={form}
+      aria-label={`Add ${o.name}`}
+      onSubmit={submit(o, d)}
+      onKeyDown={onEscape(() => closeForm(o.skillId))}
+    >
       <h3 className="name">{o.name}</h3>
       <label>
         How gained
@@ -343,6 +344,9 @@ function Picker({
               <button
                 type="button"
                 className="option"
+                ref={(button) => {
+                  if (button) optionButtons.current.set(o.skillId, button);
+                }}
                 aria-expanded={draft?.skillId === o.skillId}
                 disabled={add.busy}
                 onClick={() => choose(o)}

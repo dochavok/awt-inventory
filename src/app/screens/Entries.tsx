@@ -4,8 +4,8 @@
 // and an entry's page, where it's edited (IN-8), used with a date or note,
 // traded or given away (IN-14), or deleted with Undo (IN-15).
 
-import { useEffect, useId, useState, type FormEvent, type MouseEvent } from "react";
-import { focusOnNextScreen, InPlace, usePageTitle, usePanels } from "../focus";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { InPlace, PageTitle, StayingButton, usePanels } from "../focus";
 import { matchesFilter } from "../../data/search";
 import type { EntryListItem, EntryPatch, GainOptions, NewEntry } from "../../data/types";
 import { categoryName, LIMITS } from "../../data/validate";
@@ -36,7 +36,6 @@ export function Category({ services, id, category }: { services: Services; id: s
   const panels = usePanels<"add">();
   const [filter, setFilter] = useState<Filter>({ rarity: "", family: "", equipped: false });
   const action = useAction();
-  usePageTitle(screen.missing ? null : [categoryName(category), screen.data?.character.name]);
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
@@ -100,6 +99,7 @@ export function Category({ services, id, category }: { services: Services; id: s
   return (
     <>
       <BackTo character={character} />
+      <PageTitle parts={[categoryName(category), character.name]} />
       <h1>{categoryName(category)}</h1>
       <UndoBar at={categoryAddress(character.id, category)} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
@@ -136,7 +136,7 @@ export function Category({ services, id, category }: { services: Services; id: s
         </InPlace>
       ) : (
         <p>
-          <button type="button" ref={panels.opener("add")} onClick={() => panels.toggle("add")}>
+          <button type="button" {...panels.opener("add")}>
             Add an entry
           </button>
         </p>
@@ -253,12 +253,6 @@ function EntryList({
   onEquip: (entry: Entry) => void;
   onUnequip: (entry: Entry) => void;
 }) {
-  // NF-9: these change in place, so each keeps focus, also on a phone whose taps don't focus a button.
-  // They stay enabled while an action runs (a disabled button drops focus), and do nothing meanwhile.
-  const tap = (act: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
-    e.currentTarget.focus();
-    if (!busy) act();
-  };
   return (
     <ul className="entry-list" aria-label={categoryName(category)}>
       {items.map(({ entry, equipped }) => {
@@ -273,26 +267,24 @@ function EntryList({
             {equipped && <span className="tag">{isActive(entry) ? "Active" : "Equipped"}</span>}
             {/* An ally, or an item that isn't arcane, is made active in its own form, not equipped, so it has no targets. */}
             {equipTargets(entry).length > 0 && (
-              <button
-                type="button"
+              <StayingButton
                 className="secondary"
                 aria-label={`${equipped ? "Unequip" : "Equip"} ${name}`}
-                aria-disabled={busy}
-                onClick={tap(() => (equipped ? onUnequip(entry) : onEquip(entry)))}
+                busy={busy}
+                onClick={() => (equipped ? onUnequip(entry) : onEquip(entry))}
               >
                 {equipped ? "Unequip" : "Equip"}
-              </button>
+              </StayingButton>
             )}
             {usable(category) && (
-              <button
-                type="button"
+              <StayingButton
                 className="secondary"
                 aria-label={`Mark one ${name} used`}
-                aria-disabled={busy}
-                onClick={tap(() => onUsed(entry))}
+                busy={busy}
+                onClick={() => onUsed(entry)}
               >
                 Used
-              </button>
+              </StayingButton>
             )}
           </li>
         );
@@ -791,18 +783,14 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
   const screen = useScreenData(() => store.entryWithSlot(id, entryId));
   const panels = usePanels<"edit" | "delete">();
   const action = useAction();
-  const found = screen.data?.entry?.category === "skills" ? undefined : screen.data?.entry;
-  usePageTitle(
-    screen.missing ? null : [screen.data ? (found?.name ?? "Entry not found") : undefined, screen.data?.character.name],
-  );
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
-  const { character, slot, marks } = screen.data;
-  const entry = found;
-  if (!entry) {
+  const { character, entry, slot, marks } = screen.data;
+  if (!entry || entry.category === "skills") {
     return (
       <>
+        <PageTitle parts={["Entry not found", character.name]} />
         <BackTo character={character} />
         <h1>Entry not found</h1>
         <p>
@@ -829,6 +817,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
   return (
     <>
       <BackTo character={character} />
+      <PageTitle parts={[entry.name, character.name]} />
       <h1 className="name">{entry.name}</h1>
       <p className="hint">
         <a href={href(list)}>{categoryName(entry.category)}</a>
@@ -843,7 +832,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
         ))}
       </dl>
       <div className="actions">
-        <button type="button" className="secondary" ref={panels.opener("edit")} onClick={() => panels.toggle("edit")}>
+        <button type="button" className="secondary" {...panels.opener("edit")}>
           Edit
         </button>
       </div>
@@ -910,8 +899,6 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
                   void action.run(async () => {
                     const offerUndo = undoFor(list);
                     offerUndo(`${entry.name} deleted.`, await store.deleteEntry(entry.id));
-                    // NF-9: the list's Undo offer takes focus, not its heading.
-                    focusOnNextScreen(".undo");
                     go(list);
                   })
                 }
@@ -924,12 +911,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
             </div>
           </InPlace>
         ) : (
-          <button
-            type="button"
-            className="danger"
-            ref={panels.opener("delete")}
-            onClick={() => panels.toggle("delete")}
-          >
+          <button type="button" className="danger" {...panels.opener("delete")}>
             Delete entry
           </button>
         )}
