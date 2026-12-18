@@ -1,6 +1,6 @@
 # Skills
 
-reviewed: 2026-12-05
+reviewed: 2026-12-17
 
 Skills and spells aren't typed in: you pick them from the game's skill list. On this page, "skill" covers spells too.
 
@@ -10,7 +10,7 @@ Open **Skills** from the character's page. Under **Add a skill**, search the lis
 
 Some skills are printed in several trees, sometimes with different prerequisites in each. Such a skill is listed once, and it's offered first if any of its trees allows it.
 
-With each skill you record **how it was gained** (Starting, Level-up, Quest, Trained under the old system, or Other), the **level** it was gained at, and any notes.
+Tap a skill to add it: its form opens right under it. With each skill you record **how it was gained** (Starting, Level-up, Quest, Trained under the old system, or Other), the **level** it was gained at, and any notes.
 
 ## Warnings, not blocks
 

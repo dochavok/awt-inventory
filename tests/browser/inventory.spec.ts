@@ -357,6 +357,9 @@ browserRule(
     await expect(available.getByRole("button", exactly(mage)), `${mage}, not available to Wren`).toHaveCount(0);
     await available.getByRole("button", exactly(rogue.name)).click();
     let add = page.getByRole("form", { name: `Add ${rogue.name}` });
+    // SK-1: the form opens on screen, with the cursor in its first field, and the result shows on screen.
+    await expect(add, `the form for ${rogue.name}, on screen`).toBeInViewport({ ratio: 0.9 });
+    await expect(add.getByLabel("How gained"), `the cursor in ${rogue.name}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Starting" });
     await add.getByLabel("Level gained").fill("1");
     await add.getByRole("button", { name: "Add skill" }).click();
@@ -365,6 +368,14 @@ browserRule(
     for (const detail of [rogue.name, rogue.tree, rogue.usage, "Starting", "level 1"]) {
       await expect(taken.first(), `Wren's skill showing ${detail}`).toContainText(detail);
     }
+    // The result is checked once the screen and the picker show the new skill, which can move it.
+    const option = (name: string) =>
+      page.getByRole("listitem").filter({ has: page.getByRole("button", exactly(name)) });
+    await expect(option(rogue.name), `${rogue.name} in the picker, taken`).toContainText("taken once");
+    await expect(
+      page.getByRole("status").filter({ hasText: `${rogue.name} added.` }),
+      `the result of adding ${rogue.name}, on screen`,
+    ).toBeInViewport();
 
     await page.getByLabel("Show every tree").check();
     const others = page.getByRole("list", { name: "Other skills" });
@@ -373,14 +384,16 @@ browserRule(
     await expect(others.getByRole("button"), `other skills matching ${mage}`).toHaveText([mage]);
     await others.getByRole("button", exactly(mage)).click();
     add = page.getByRole("form", { name: `Add ${mage}` });
+    await expect(add, `the form for ${mage}, on screen`).toBeInViewport({ ratio: 0.9 });
+    await expect(add.getByLabel("How gained"), `the cursor in ${mage}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Quest" });
     await add.getByLabel("Level gained").fill("3");
     await add.getByRole("button", { name: "Add skill" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: /isn't open to Rogues/ }),
-      "the warning for another class's skill",
-    ).toContainText(mage);
+    const warning = page.getByRole("status").filter({ hasText: /isn't open to Rogues/ });
+    await expect(warning, "the warning for another class's skill").toContainText(mage);
     await expect(taken, "Wren's skills, the warned one included").toHaveCount(2);
+    await expect(option(mage), `${mage} in the picker, taken`).toContainText("taken once");
+    await expect(warning, "the warning for another class's skill, on screen").toBeInViewport();
 
     await taken.filter({ hasText: mage }).getByRole("button", { name: "Remove" }).click();
     // Removing a skill asks first, like deleting any entry (SK-4, IN-15).
