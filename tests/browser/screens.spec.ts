@@ -4,7 +4,8 @@
 // reload and the offline bar (NF-3), how fast a character's page opens on
 // slow signal and that the app opens, and email sign-in works, while Google's
 // sign-in service doesn't answer (NF-4), that every select is named by its label alone for
-// the screen reader, and that colours meet WCAG AA contrast in light and dark mode (NF-9).
+// the screen reader, that colours meet WCAG AA contrast in light and dark mode, and each
+// screen's page title and where focus goes as screens and panels change (NF-9).
 // Each test signs up its own made-up player.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -731,5 +732,253 @@ browserRule(
     await context.setOffline(true);
     await expect(connection(page), "the connection bar offline").toContainText(/offline/i, { timeout: 10_000 });
     await checkBoth("Wren's page offline", 1);
+  },
+);
+
+/** Taps a control once it's there, so one a screen doesn't have yet fails as an assertion (TF-5), not a timeout. */
+async function tapShown(control: Locator, what: string): Promise<void> {
+  await expect(control, what).toBeVisible();
+  await control.click();
+}
+
+/** An entry's row in the category list showing. */
+function listRow(page: Page, name: string): Locator {
+  return page.getByRole("main").getByRole("list").first().getByRole("listitem").filter({ hasText: name });
+}
+
+/** Adds an entry on the category screen showing; `more` fills the category's own fields. */
+async function addToList(page: Page, name: string, more?: (form: Locator) => Promise<void>): Promise<void> {
+  await tapShown(page.getByRole("button", { name: "Add an entry" }), "Add an entry");
+  const form = page.getByRole("form", { name: "New entry" });
+  await expect(form, "the form for a new entry").toBeVisible();
+  await form.getByLabel("Name", { exact: true }).fill(name);
+  await more?.(form);
+  await form.getByRole("button", { name: "Add entry" }).click();
+  await expect(listRow(page, name), `${name} in the list`).toBeVisible();
+}
+
+/** Opens one of a character's screens from its page's inventory links. */
+async function openInventory(page: Page, characterId: string, link: RegExp): Promise<void> {
+  await page.goto(`/#/characters/${characterId}`);
+  const inventory = page.getByRole("navigation", { name: "Inventory" });
+  await expect(inventory, "the inventory links on the character's page").toBeVisible({ timeout: 15_000 });
+  await tapShown(inventory.getByRole("link", { name: link }), `the link ${link}`);
+}
+
+/** NF-9: focus is inside `region`, such as on a notice or on its Undo button. */
+async function expectFocusIn(region: Locator, what: string): Promise<void> {
+  await expect(region, what).toBeVisible();
+  await expect.poll(() => region.evaluate((el) => el.contains(document.activeElement)), `focus in ${what}`).toBe(true);
+}
+
+browserRule(
+  { req: ["NF-9"], m: "M4" },
+  "each screen has its own page title, naming the screen and the character or entry it shows, most specific first",
+  async ({ page }) => {
+    await page.goto("/#/sign-in");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" }), "the sign-in screen").toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page, "the sign-in screen's title").toHaveTitle("Sign in · AWT Inventory");
+    await page.goto("/#/help/characters-and-titles");
+    await expect(page, "a help page's title").toHaveTitle("Characters and titles · Help · AWT Inventory");
+
+    await signUp(page);
+    const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    await page.goto(`/#/characters/${brin}/armor`);
+    await addToList(page, "Spare Cloak", (form) =>
+      form
+        .getByLabel("Slot")
+        .selectOption({ label: "Back" })
+        .then(() => undefined),
+    );
+    await tapShown(listRow(page, "Spare Cloak").getByRole("link", { name: "Spare Cloak" }), "the link to Spare Cloak");
+    await expect(page.getByRole("heading", { level: 1 }), "Spare Cloak's page").toHaveText("Spare Cloak");
+    const entryAddress = new URL(page.url()).hash;
+
+    const screens: [string, string, string][] = [
+      ["the characters screen", "/#/characters", "Your characters · AWT Inventory"],
+      ["the titles screen", "/#/titles", "Titles · AWT Inventory"],
+      ["Brin's page", `/#/characters/${brin}`, "Brin · AWT Inventory"],
+      ["Brin's armor", `/#/characters/${brin}/armor`, "Armor · Brin · AWT Inventory"],
+      ["Brin's skills", `/#/characters/${brin}/skills`, "Skills · Brin · AWT Inventory"],
+      ["Spare Cloak's page", `/${entryAddress}`, "Spare Cloak · Brin · AWT Inventory"],
+    ];
+    for (const [what, address, title] of screens) {
+      await page.goto(address);
+      await expect(page, `the title of ${what}`).toHaveTitle(title);
+    }
+  },
+);
+
+browserRule(
+  { req: ["NF-9"], m: "M4" },
+  "moving to another screen, by a link in the page, the header or the back button, puts focus on its heading",
+  async ({ page }) => {
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await openInventory(page, wren, /^Weapons/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Weapons" }),
+      "focus on the Weapons heading after the link on Wren's page",
+    ).toBeFocused();
+
+    await tapShown(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Titles" }), "Titles");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Titles" }),
+      "focus on the Titles heading after the header's link",
+    ).toBeFocused();
+
+    await page.goBack();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Weapons" }),
+      "focus on the Weapons heading after going back",
+    ).toBeFocused();
+  },
+);
+
+browserRule(
+  { req: ["NF-9"], m: "M4" },
+  "Equip, Unequip and Used keep focus on the entry's button, refused or not; the last one used moves it to the message",
+  async ({ page }) => {
+    await signUp(page);
+    const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    await openInventory(page, brin, /^Armor/);
+    const back = (form: Locator) =>
+      form
+        .getByLabel("Slot")
+        .selectOption({ label: "Back" })
+        .then(() => undefined);
+    await addToList(page, "Spare Cloak", back);
+    await addToList(page, "Moth Cloak", back);
+
+    await tapShown(listRow(page, "Spare Cloak").getByRole("button", { name: "Equip Spare Cloak" }), "Equip");
+    await expect(
+      listRow(page, "Spare Cloak").getByRole("button", { name: "Unequip Spare Cloak" }),
+      "focus on Unequip Spare Cloak after equipping it",
+    ).toBeFocused();
+    await tapShown(listRow(page, "Moth Cloak").getByRole("button", { name: "Equip Moth Cloak" }), "Equip");
+    await expect(page.getByRole("alert"), "the block for a second cloak").toContainText("Back is full");
+    await expect(
+      listRow(page, "Moth Cloak").getByRole("button", { name: "Equip Moth Cloak" }),
+      "focus on Equip Moth Cloak after it's refused",
+    ).toBeFocused();
+    await tapShown(listRow(page, "Spare Cloak").getByRole("button", { name: "Unequip Spare Cloak" }), "Unequip");
+    await expect(
+      listRow(page, "Spare Cloak").getByRole("button", { name: "Equip Spare Cloak" }),
+      "focus on Equip Spare Cloak after unequipping it",
+    ).toBeFocused();
+
+    await openInventory(page, brin, /^Consumables/);
+    await addToList(page, "Healing Draught", (form) => form.getByLabel("Quantity").fill("2"));
+    const used = listRow(page, "Healing Draught").getByRole("button", { name: "Mark one Healing Draught used" });
+    await tapShown(used, "Used");
+    await expect(listRow(page, "Healing Draught"), "Healing Draughts after one is used").toContainText("× 1");
+    await expect(used, "focus on Used after one Healing Draught is used").toBeFocused();
+    await tapShown(used, "Used, the last one");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Used the last Healing Draught." }),
+      "focus on the message once the last Healing Draught is used",
+    ).toBeFocused();
+  },
+);
+
+browserRule(
+  { req: ["NF-9", "IN-15"], m: "M4" },
+  "a form or confirmation that opens in place takes focus, and Cancel or Escape closes it and gives focus back",
+  async ({ page }) => {
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    const main = page.getByRole("main");
+
+    // The character's page: Edit and Correct the class.
+    const edit = page.getByRole("button", { name: "Edit", exact: true });
+    await tapShown(edit, "Edit");
+    const editForm = page.getByRole("form", { name: "Edit Wren" });
+    await expect(editForm.getByLabel("Name", { exact: true }), "focus in Edit Wren's first field").toBeFocused();
+    await editForm.getByLabel("Name", { exact: true }).fill("Wren the Bold");
+    await page.keyboard.press("Escape");
+    await expect(editForm, "Edit Wren after Escape").toBeHidden();
+    await expect(edit, "focus on Edit after Escape").toBeFocused();
+    await expect(page.getByRole("heading", { level: 1 }), "Wren's name after Escape").toHaveText("Wren");
+    await tapShown(edit, "Edit");
+    await tapShown(editForm.getByRole("button", { name: "Cancel" }), "Cancel");
+    await expect(editForm, "Edit Wren after Cancel").toBeHidden();
+    await expect(edit, "focus on Edit after Cancel").toBeFocused();
+    await tapShown(page.getByRole("button", { name: "Correct the class" }), "Correct the class");
+    await expect(page.getByLabel("Correct the class to"), "focus in the class correction's first field").toBeFocused();
+
+    // A category list: Add an entry.
+    await openInventory(page, wren, /^Items/);
+    const addButton = page.getByRole("button", { name: "Add an entry" });
+    const newEntry = page.getByRole("form", { name: "New entry" });
+    await tapShown(addButton, "Add an entry");
+    await expect(newEntry.getByLabel("Name", { exact: true }), "focus in the new entry's Name").toBeFocused();
+    await tapShown(newEntry.getByRole("button", { name: "Cancel" }), "Cancel");
+    await expect(addButton, "focus on Add an entry after Cancel").toBeFocused();
+    await tapShown(addButton, "Add an entry");
+    await newEntry.getByLabel("Name", { exact: true }).fill("Silk Rope");
+    await page.keyboard.press("Escape");
+    await expect(newEntry, "the new entry form after Escape").toBeHidden();
+    await expect(addButton, "focus on Add an entry after Escape").toBeFocused();
+    await expect(main, "the Items screen after Escape, nothing added").not.toContainText("Silk Rope");
+    await tapShown(addButton, "Add an entry");
+    await newEntry.getByLabel("Name", { exact: true }).fill("Silk Rope");
+    await tapShown(newEntry.getByRole("button", { name: "Add entry" }), "Add entry");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Silk Rope" }),
+      "focus on the message saying Silk Rope was added",
+    ).toBeFocused();
+
+    // An entry's page: Delete entry, then Undo.
+    await tapShown(listRow(page, "Silk Rope").getByRole("link", { name: "Silk Rope" }), "the link to Silk Rope");
+    await expect(page.getByRole("heading", { level: 1 }), "Silk Rope's page").toHaveText("Silk Rope");
+    const deleteEntry = page.getByRole("button", { name: "Delete entry" });
+    const forGood = page.getByRole("button", { name: "Delete for good" });
+    await tapShown(deleteEntry, "Delete entry");
+    await expect(forGood, "focus on Delete for good once asked").toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(forGood, "Delete for good after Escape").toBeHidden();
+    await expect(deleteEntry, "focus on Delete entry after Escape").toBeFocused();
+    await tapShown(deleteEntry, "Delete entry");
+    await tapShown(page.getByRole("region", { name: "Delete" }).getByRole("button", { name: "Cancel" }), "Cancel");
+    await expect(deleteEntry, "focus on Delete entry after Cancel").toBeFocused();
+    await tapShown(deleteEntry, "Delete entry");
+    await tapShown(forGood, "Delete for good");
+    await expect(page.getByRole("heading", { level: 1 }), "the screen after deleting").toHaveText("Items");
+    await expectFocusIn(page.getByRole("status", { name: "Undo" }), "the notice offering Undo");
+  },
+);
+
+browserRule(
+  { req: ["NF-9", "SK-1", "AC-1"], m: "M4" },
+  "a refused sign-in and adding a skill move focus to the message saying what happened",
+  async ({ page }) => {
+    await page.goto("/#/sign-in");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" }), "the sign-in screen").toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByLabel("Email").fill(`nobody-${Date.now()}@example.test`);
+    await page.getByLabel("Password").fill("not-the-password-123");
+    await tapShown(page.getByRole("button", { name: "Sign in", exact: true }), "Sign in");
+    await expect(page.getByRole("alert"), "the refused sign-in's message, focused").toBeFocused();
+
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await openInventory(page, wren, /^Skills/);
+    const first = page.getByRole("list", { name: "Available now" }).getByRole("button").first();
+    await expect(first, "a skill available to Wren").toBeVisible();
+    const name = (await first.textContent())?.trim() ?? "";
+    expect(name, "the first available skill's name").not.toBe("");
+    await first.click();
+    const add = page.getByRole("form", { name: `Add ${name}` });
+    await expect(add, `the form for ${name}`).toBeVisible();
+    await add.getByLabel("How gained").selectOption({ label: "Quest" });
+    await add.getByLabel("Level gained").fill("1");
+    await tapShown(add.getByRole("button", { name: "Add skill" }), "Add skill");
+    await expect(
+      page.getByRole("status").filter({ hasText: `${name} added.` }),
+      `focus on the message saying ${name} was added`,
+    ).toBeFocused();
   },
 );
