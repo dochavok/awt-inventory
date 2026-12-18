@@ -1094,7 +1094,7 @@ rule(
   { req: ["EQ-10", "IN-15"], m: "M5" },
   "undoing the delete of an active Legendary item brings it back inactive if Duskfang has taken the limit meanwhile",
   async () => {
-    const { bram, characterId, id } = await bramWithAldric({ full: true });
+    const { w, bram, characterId, id } = await bramWithAldric({ full: true });
     await bram.unequip(id("aldric-sword"));
     const idol = await bram.addEntry(characterId, {
       category: "items",
@@ -1103,7 +1103,11 @@ rule(
       arcane: false,
     });
     const deleted = await bram.deleteEntry(idol.id);
-    expect((await bram.equip(id("aldric-sword"), "main-hand")).outcome, "equipping Duskfang again").toBe("allowed");
+    // On Bram's other phone, which doesn't end this phone's Undo (IN-15).
+    const otherPhone = w.as("bram");
+    expect((await otherPhone.equip(id("aldric-sword"), "main-hand")).outcome, "equipping Duskfang again").toBe(
+      "allowed",
+    );
     await deleted.undo();
     expect(await bram.entry(idol.id), "the Sun Idol brought back").toMatchObject({ active: false });
     expect(await bram.alerts(characterId), "Aldric's alerts").toEqual([]);

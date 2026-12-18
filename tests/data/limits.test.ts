@@ -15,7 +15,7 @@ async function bramWithRook() {
   const bram = w.as("bram");
   await seedProfile(bram, "bram");
   const rook = await bram.createCharacter({ name: "Rook", className: "Warrior", level: 1 });
-  return { bram, id: rook.id };
+  return { w, bram, id: rook.id };
 }
 
 rule(
@@ -206,11 +206,12 @@ rule(
   { req: ["NF-6", "IN-15"], m: "M4" },
   "Undo can't take a character past 1,000 entries, and the refusal says so",
   async () => {
-    const { bram, id } = await bramWithRook();
+    const { w, bram, id } = await bramWithRook();
     for (let i = 1; i <= 1000; i++) await bram.addEntry(id, { category: "consumables", name: `Tonic ${i}` });
     const [first] = await bram.listEntries(id, "consumables");
     const deleted = await bram.deleteEntry(first!.entry.id);
-    await bram.addEntry(id, { category: "consumables", name: "Tonic 1001" });
+    // On Bram's other phone, which doesn't end this phone's Undo (IN-15).
+    await w.as("bram").addEntry(id, { category: "consumables", name: "Tonic 1001" });
     const attempt = deleted.undo();
     await expect(attempt, "Undo with 1,000 entries again").rejects.toThrow(ValidationError);
     await expect(attempt, "the refusal").rejects.toThrow(/1,?000/);
