@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { LIMITS } from "../../data/validate";
 import type { Character, Title, TitleScope } from "../../rules/types";
+import { InPlace, usePageTitle, usePanels } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";
@@ -86,9 +87,11 @@ export function Titles({ services }: { services: Services }) {
   const { store } = services;
   const [titles, setTitles] = useState<Title[] | null>(null);
   const [characters, setCharacters] = useState<Character[]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
+  // The title being edited.
+  const editing = usePanels<string>();
   const load = useAction();
   const action = useAction();
+  usePageTitle(["Titles"]);
 
   const refresh = async () => {
     const [t, main, retired] = await Promise.all([
@@ -137,22 +140,31 @@ export function Titles({ services }: { services: Services }) {
                 grants={t.grants ?? []}
                 onChanged={refresh}
               />
-              {editing === t.id ? (
-                <EditTitle
-                  services={services}
-                  title={t}
-                  characters={characters}
-                  onDone={() =>
-                    void action.run(async () => {
-                      setEditing(null);
-                      await refresh();
-                    })
-                  }
-                  onCancel={() => setEditing(null)}
-                />
+              {editing.open === t.id ? (
+                <InPlace onCancel={editing.cancel}>
+                  <EditTitle
+                    services={services}
+                    title={t}
+                    characters={characters}
+                    onDone={() =>
+                      void action.run(async () => {
+                        editing.close(t.id);
+                        await refresh();
+                        // NF-9: the Save button has gone, so this takes focus.
+                        return "Saved.";
+                      })
+                    }
+                    onCancel={editing.cancel}
+                  />
+                </InPlace>
               ) : (
                 <div className="actions">
-                  <button type="button" className="secondary" onClick={() => setEditing(t.id)}>
+                  <button
+                    type="button"
+                    className="secondary"
+                    ref={editing.opener(t.id)}
+                    onClick={() => editing.toggle(t.id)}
+                  >
                     Edit
                   </button>
                   <button

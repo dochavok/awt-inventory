@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchResult } from "../../data/types";
 import { categoryName } from "../../data/validate";
 import type { Character } from "../../rules/types";
+import { usePageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { messageFor } from "../messages";
@@ -26,6 +27,7 @@ const ALL = "all";
 export function Search({ services, id }: { services: Services; id?: string | undefined }) {
   // The character searched, if there is one; null while it's read.
   const screen = useScreenData(async () => (id === undefined ? undefined : services.store.character(id)));
+  usePageTitle(screen.missing ? null : ["Search", screen.data?.name]);
   if (screen.missing) return <CharacterNotFound />;
   if (screen.data === null) return <Loading error={screen.error} />;
   return <SearchBox services={services} character={screen.data} />;

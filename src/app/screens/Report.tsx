@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { REPORT_KIND_NAMES, REPORT_KINDS, REPORTS_PER_DAY, type ReportKind } from "../../data/types";
 import { LIMITS } from "../../data/validate";
 import type { Character } from "../../rules/types";
+import { usePageTitle } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";
@@ -18,6 +19,7 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
   const [characterId, setCharacterId] = useState("");
   const [characters, setCharacters] = useState<Character[]>([]);
   const send = useAction();
+  usePageTitle(["Send a report"]);
 
   useEffect(() => {
     // The characters to choose from; without them, a report can still be sent.

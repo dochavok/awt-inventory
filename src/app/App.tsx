@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { characterOf, type RefusedChange } from "../data/firestore-store";
+import { focusNewScreen } from "./focus";
 import { useRoute, type Route } from "./router";
 import type { Services } from "./services";
 import type { NewVersion } from "./new-version";
@@ -121,6 +122,16 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
     };
   }, [services, ready, signedIn, holding]);
 
+  // NF-9: moving to another screen puts focus on its heading, so the screen reader reads it out; not as
+  // the app opens, when the phone reads the page title.
+  const address = JSON.stringify(route);
+  const opened = useRef(address);
+  useEffect(() => {
+    if (address === opened.current) return;
+    opened.current = "";
+    return focusNewScreen();
+  }, [address]);
+
   // AC-1: once the profile is made (or refused), the screen starts afresh with it.
   const [accountChanges, setAccountChanges] = useState(0);
   const onAccountChange = useCallback(() => setAccountChanges((n) => n + 1), []);
@@ -166,7 +177,7 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
         />
       )}
       {/* Each address, each refusal that touches what's shown, and a sign-up finished or refused start the screen afresh. */}
-      <main className="page" key={`${refusals}:${accountChanges}:${JSON.stringify(route)}`}>
+      <main className="page" key={`${refusals}:${accountChanges}:${address}`}>
         {screen}
       </main>
     </>

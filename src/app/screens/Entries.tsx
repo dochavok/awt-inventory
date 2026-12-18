@@ -4,7 +4,8 @@
 // and an entry's page, where it's edited (IN-8), used with a date or note,
 // traded or given away (IN-14), or deleted with Undo (IN-15).
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent, type MouseEvent } from "react";
+import { focusOnNextScreen, InPlace, usePageTitle, usePanels } from "../focus";
 import { matchesFilter } from "../../data/search";
 import type { EntryListItem, EntryPatch, GainOptions, NewEntry } from "../../data/types";
 import { categoryName, LIMITS } from "../../data/validate";
@@ -32,9 +33,10 @@ export function Category({ services, id, category }: { services: Services; id: s
     const [character, items] = await Promise.all([store.character(id), store.listEntries(id, category)]);
     return { character, items };
   });
-  const [adding, setAdding] = useState(false);
+  const panels = usePanels<"add">();
   const [filter, setFilter] = useState<Filter>({ rarity: "", family: "", equipped: false });
   const action = useAction();
+  usePageTitle(screen.missing ? null : [categoryName(category), screen.data?.character.name]);
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
@@ -116,23 +118,25 @@ export function Category({ services, id, category }: { services: Services; id: s
           onUnequip={unequip}
         />
       )}
-      {adding ? (
-        <EntryForm
-          services={services}
-          character={character}
-          category={category}
-          onDone={(message) =>
-            void action.run(async () => {
-              setAdding(false);
-              await screen.refresh();
-              return message;
-            })
-          }
-          onCancel={() => setAdding(false)}
-        />
+      {panels.open === "add" ? (
+        <InPlace onCancel={panels.cancel}>
+          <EntryForm
+            services={services}
+            character={character}
+            category={category}
+            onDone={(message) =>
+              void action.run(async () => {
+                panels.close();
+                await screen.refresh();
+                return message;
+              })
+            }
+            onCancel={panels.cancel}
+          />
+        </InPlace>
       ) : (
         <p>
-          <button type="button" onClick={() => setAdding(true)}>
+          <button type="button" ref={panels.opener("add")} onClick={() => panels.toggle("add")}>
             Add an entry
           </button>
         </p>
@@ -249,6 +253,12 @@ function EntryList({
   onEquip: (entry: Entry) => void;
   onUnequip: (entry: Entry) => void;
 }) {
+  // NF-9: these change in place, so each keeps focus, also on a phone whose taps don't focus a button.
+  // They stay enabled while an action runs (a disabled button drops focus), and do nothing meanwhile.
+  const tap = (act: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.focus();
+    if (!busy) act();
+  };
   return (
     <ul className="entry-list" aria-label={categoryName(category)}>
       {items.map(({ entry, equipped }) => {
@@ -267,8 +277,8 @@ function EntryList({
                 type="button"
                 className="secondary"
                 aria-label={`${equipped ? "Unequip" : "Equip"} ${name}`}
-                disabled={busy}
-                onClick={() => (equipped ? onUnequip(entry) : onEquip(entry))}
+                aria-disabled={busy}
+                onClick={tap(() => (equipped ? onUnequip(entry) : onEquip(entry)))}
               >
                 {equipped ? "Unequip" : "Equip"}
               </button>
@@ -278,8 +288,8 @@ function EntryList({
                 type="button"
                 className="secondary"
                 aria-label={`Mark one ${name} used`}
-                disabled={busy}
-                onClick={() => onUsed(entry)}
+                aria-disabled={busy}
+                onClick={tap(() => onUsed(entry))}
               >
                 Used
               </button>
@@ -779,13 +789,18 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
   // isn't there is "missing"; an entry that isn't (deleted, or all of it used, traded or given
   // away) is shown as gone from the character's inventory.
   const screen = useScreenData(() => store.entryWithSlot(id, entryId));
-  const [panel, setPanel] = useState<"edit" | "delete" | null>(null);
+  const panels = usePanels<"edit" | "delete">();
   const action = useAction();
+  const found = screen.data?.entry?.category === "skills" ? undefined : screen.data?.entry;
+  usePageTitle(
+    screen.missing ? null : [screen.data ? (found?.name ?? "Entry not found") : undefined, screen.data?.character.name],
+  );
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
-  const { character, entry, slot, marks } = screen.data;
-  if (!entry || entry.category === "skills") {
+  const { character, slot, marks } = screen.data;
+  const entry = found;
+  if (!entry) {
     return (
       <>
         <BackTo character={character} />
@@ -807,7 +822,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
         return;
       }
       await screen.refresh();
-      setPanel(null);
+      panels.close();
       return message;
     });
 
@@ -828,19 +843,21 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
         ))}
       </dl>
       <div className="actions">
-        <button type="button" className="secondary" onClick={() => setPanel(panel === "edit" ? null : "edit")}>
+        <button type="button" className="secondary" ref={panels.opener("edit")} onClick={() => panels.toggle("edit")}>
           Edit
         </button>
       </div>
-      {panel === "edit" && (
-        <EntryForm
-          services={services}
-          character={character}
-          category={entry.category}
-          entry={entry}
-          onDone={(message) => done(entry.quantity, message)}
-          onCancel={() => setPanel(null)}
-        />
+      {panels.open === "edit" && (
+        <InPlace onCancel={panels.cancel}>
+          <EntryForm
+            services={services}
+            character={character}
+            category={entry.category}
+            entry={entry}
+            onDone={(message) => done(entry.quantity, message)}
+            onCancel={panels.cancel}
+          />
+        </InPlace>
       )}
       <Equipping
         services={services}
@@ -879,8 +896,8 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
       <section className="card danger" aria-labelledby="delete-entry-title">
         <h2 id="delete-entry-title">Delete</h2>
         <p>For an entry added by mistake. It leaves no trace: its history goes with it.</p>
-        {panel === "delete" ? (
-          <>
+        {panels.open === "delete" ? (
+          <InPlace onCancel={panels.cancel}>
             <p>
               Delete <span className="name">{entry.name}</span> for good?
             </p>
@@ -893,19 +910,26 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
                   void action.run(async () => {
                     const offerUndo = undoFor(list);
                     offerUndo(`${entry.name} deleted.`, await store.deleteEntry(entry.id));
+                    // NF-9: the list's Undo offer takes focus, not its heading.
+                    focusOnNextScreen(".undo");
                     go(list);
                   })
                 }
               >
                 Delete for good
               </button>
-              <button type="button" className="secondary" disabled={action.busy} onClick={() => setPanel(null)}>
+              <button type="button" className="secondary" disabled={action.busy} onClick={panels.cancel}>
                 Cancel
               </button>
             </div>
-          </>
+          </InPlace>
         ) : (
-          <button type="button" className="danger" onClick={() => setPanel("delete")}>
+          <button
+            type="button"
+            className="danger"
+            ref={panels.opener("delete")}
+            onClick={() => panels.toggle("delete")}
+          >
             Delete entry
           </button>
         )}

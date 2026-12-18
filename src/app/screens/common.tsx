@@ -5,6 +5,7 @@
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { NotFoundError } from "../../errors";
 import type { Character, PermissionMark } from "../../rules/types";
+import { usePageTitle } from "../focus";
 import { href } from "../router";
 import { Feedback, useAction } from "../useAction";
 
@@ -46,7 +47,9 @@ export function Loading({ error }: { error: string | null }) {
   );
 }
 
+/** A screen showing this passes `null` to usePageTitle, so this title stands. */
 export function CharacterNotFound() {
+  usePageTitle(["Character not found"]);
   return (
     <>
       <h1>Character not found</h1>

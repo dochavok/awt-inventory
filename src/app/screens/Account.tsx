@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Profile } from "../../data/types";
 import { NotFoundError } from "../../errors";
 import { LIMITS } from "../../data/validate";
+import { usePageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
@@ -20,6 +21,7 @@ export function Account({ services }: { services: Services }) {
   const load = useAction();
   const rename = useAction();
   const remove = useAction();
+  usePageTitle(["Your account"]);
 
   useEffect(() => {
     void load.run(async () => {

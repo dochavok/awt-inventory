@@ -1,7 +1,8 @@
 // Runs a form's action, tracking whether it's busy and what went wrong.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { reportError } from "./error-service";
+import { useTakeLostFocus } from "./focus";
 import { messageFor } from "./messages";
 
 /**
@@ -35,16 +36,21 @@ export function useAction(onBusy?: (busy: boolean) => void) {
   return { busy, error, notice, run };
 }
 
+/** What an action gave or why it failed. It takes focus if the control that had it went away (NF-9). */
 export function Feedback({ error, notice }: { error: string | null; notice: string | null }) {
+  const errorShown = useRef<HTMLParagraphElement>(null);
+  const noticeShown = useRef<HTMLParagraphElement>(null);
+  useTakeLostFocus(errorShown, error);
+  useTakeLostFocus(noticeShown, notice);
   return (
     <>
       {error && (
-        <p className="error" role="alert">
+        <p ref={errorShown} className="error" role="alert">
           {error}
         </p>
       )}
       {notice && (
-        <p className="notice" role="status">
+        <p ref={noticeShown} className="notice" role="status">
           {notice}
         </p>
       )}

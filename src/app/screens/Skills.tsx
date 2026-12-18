@@ -4,7 +4,7 @@
 // (SK-1), warnings that don't block (SK-3), and the link to report a skill that
 // isn't listed (SK-5); and the record check (SK-6).
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { LIMITS } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
 import { missingSkillLevels } from "../../rules/skills";
@@ -17,6 +17,7 @@ import {
   type SkillOption,
   type SkillPicker,
 } from "../../rules/types";
+import { bringIntoView, focusOn, InPlace, usePageTitle, usePanels } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { UndoBar, undoFor } from "../undo";
@@ -26,11 +27,6 @@ import { BackTo, CharacterNotFound, LevelInput, Loading, useScreenData } from ".
 /** How long the search waits after the last key before looking the skills up. */
 const SEARCH_PAUSE_MS = 300;
 
-/** Scrolls an element just far enough to show it (SK-1). */
-function bringIntoView(element: HTMLElement | null): void {
-  element?.scrollIntoView({ block: "nearest" });
-}
-
 export function Skills({ services, id }: { services: Services; id: string }) {
   const { store } = services;
   const screen = useScreenData(async () => {
@@ -39,10 +35,12 @@ export function Skills({ services, id }: { services: Services; id: string }) {
     const levels = skills.map((s) => s.levelGained);
     return { character, skills, missingLevels: missingSkillLevels(character, levels, services.ref) };
   });
-  const [removing, setRemoving] = useState<string | null>(null);
+  // The skill whose removal is being asked about.
+  const removing = usePanels<string>();
   const action = useAction();
   // A removal has its own action, so reloading or adding meanwhile can't end its busy state early.
   const remove = useAction();
+  usePageTitle(screen.missing ? null : ["Skills", screen.data?.character.name]);
 
   if (screen.missing) return <CharacterNotFound />;
   if (!screen.data) return <Loading error={screen.error} />;
@@ -95,8 +93,8 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                 </div>
               )}
               {/* Removing asks first, then offers Undo, like deleting any entry (SK-4, IN-15). */}
-              {removing === s.entryId ? (
-                <>
+              {removing.open === s.entryId ? (
+                <InPlace onCancel={removing.cancel}>
                   <p>
                     Remove <span className="name">{s.name}</span> for good?
                   </p>
@@ -110,29 +108,25 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                           const offerUndo = undoFor(here);
                           offerUndo(`${s.name} removed.`, await store.deleteEntry(s.entryId));
                           // Closes this skill's question only, not one opened since.
-                          setRemoving((open) => (open === s.entryId ? null : open));
+                          removing.close(s.entryId);
                           await screen.refresh();
                         })
                       }
                     >
                       Remove for good
                     </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={remove.busy}
-                      onClick={() => setRemoving(null)}
-                    >
+                    <button type="button" className="secondary" disabled={remove.busy} onClick={removing.cancel}>
                       Cancel
                     </button>
                   </div>
-                </>
+                </InPlace>
               ) : (
                 <button
                   type="button"
                   className="secondary"
                   disabled={remove.busy}
-                  onClick={() => setRemoving(s.entryId)}
+                  ref={removing.opener(s.entryId)}
+                  onClick={() => removing.toggle(s.entryId)}
                 >
                   Remove
                 </button>
@@ -300,8 +294,16 @@ function Picker({
   };
 
   // SK-1: the form, beside the skill chosen.
+  // NF-9: Escape closes the form, and focus goes back to the skill that opened it.
+  const escape = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== "Escape" || e.defaultPrevented || add.busy) return;
+    e.preventDefault();
+    focusOn(e.currentTarget.closest("li")?.querySelector<HTMLElement>("button.option") ?? null);
+    setDraft(null);
+  };
+
   const addForm = (o: SkillOption, d: Draft) => (
-    <form ref={form} aria-label={`Add ${o.name}`} onSubmit={submit(o, d)}>
+    <form ref={form} aria-label={`Add ${o.name}`} onSubmit={submit(o, d)} onKeyDown={escape}>
       <h3 className="name">{o.name}</h3>
       <label>
         How gained

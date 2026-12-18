@@ -7,8 +7,9 @@
 // own notice), and one made elsewhere is seen when the list opens again. Signing
 // out, or another player signing in, ends every offer, as leaving the app does.
 
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
+import { useTakeLostFocus } from "./focus";
 import { Feedback, useAction } from "./useAction";
 
 interface Offer {
@@ -70,10 +71,15 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
   // Read again on every render, so another change ends the offer at the list's next render.
   const offer = useSyncExternalStore(subscribe, () => openUndo(at));
   const act = useAction();
+  // NF-9: a new offer made here takes focus if the control that had it went away (such as Remove for
+  // good). One already open as the list opens doesn't: a delete on an entry's page asks for it instead.
+  const bar = useRef<HTMLDivElement>(null);
+  const opened = useRef(offer);
+  useTakeLostFocus(bar, offer === opened.current ? null : offer);
   return (
     <>
       {offer && (
-        <div className="card undo" role="status" aria-label="Undo">
+        <div ref={bar} className="card undo" role="status" aria-label="Undo">
           <span>{offer.message}</span>
           <button
             type="button"

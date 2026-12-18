@@ -3,6 +3,7 @@
 // it opens without signal.
 
 import pages from "virtual:help-pages";
+import { usePageTitle } from "../focus";
 import type { Route } from "../router";
 import { href } from "../router";
 
@@ -74,6 +75,8 @@ export function DocBody({ html }: { html: string }) {
 }
 
 export function Help({ page }: { page?: string | undefined }) {
+  const found = page === undefined ? undefined : helpPage(page);
+  usePageTitle(page === undefined ? ["Help"] : [found?.title ?? "Page not found", "Help"]);
   if (page === undefined) {
     return (
       <>
@@ -88,7 +91,6 @@ export function Help({ page }: { page?: string | undefined }) {
       </>
     );
   }
-  const found = helpPage(page);
   if (!found) {
     return (
       <>
