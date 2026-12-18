@@ -4,7 +4,8 @@
 // the list it was in, so the offer is kept here, with that list's address, for
 // the bar on that list. The bar checks whether Undo is still possible each time
 // it renders: a change on its list re-renders the list (a reload, or the action's
-// own notice), and one made elsewhere is seen when the list opens again.
+// own notice), and one made elsewhere is seen when the list opens again. Signing
+// out, or another player signing in, ends every offer, as leaving the app does.
 
 import { useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
@@ -22,17 +23,25 @@ interface Offer {
  */
 const offers = new Map<string, Offer>();
 const listeners = new Set<() => void>();
+/** Who is signed in, as the app last said: offers are only made, and kept, for them. */
+let player: string | null = null;
 
-/** Offers Undo for a change just made (a delete, or accepting a replacement), on the list at the address `at`. */
+/**
+ * Offers Undo for a change just made (a delete, or accepting a replacement), on the list at
+ * the address `at`. A change that finishes after its player has signed out offers nothing.
+ */
 export function offerUndo(message: string, change: Undoable, at: string): void {
+  if (player === null) return;
   // Offers that have ended are let go, with what they hold.
   for (const [address, offer] of offers) if (!offer.change.canUndo()) offers.delete(address);
   offers.set(at, { message, change });
   for (const listener of listeners) listener();
 }
 
-/** Ends every offer: signing out leaves the app's records as leaving the app does (IN-15). */
-export function endUndoOffers(): void {
+/** Tells the offers who is signed in (`null` for no one); any change of player ends every offer (IN-15). */
+export function undoPlayerIs(uid: string | null): void {
+  if (uid === player) return;
+  player = uid;
   offers.clear();
   for (const listener of listeners) listener();
 }

@@ -573,10 +573,12 @@ browserRule({ req: ["IN-15"], m: "M2" }, "signing out ends Undo, as leaving the 
   await expect(page.getByRole("button", { name: "Delete for good" }), "the confirmation").toBeVisible();
   await page.getByRole("button", { name: "Delete for good" }).click();
   await expect(page.getByRole("button", { name: "Undo" }), "Undo after deleting").toBeVisible();
+  await expect(page.getByRole("link", { name: "Account" }), "the Account link").toBeVisible();
   await page.getByRole("link", { name: "Account" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your account" }), "the account page").toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: /sign in/i }), "the sign-in screen").toBeVisible();
+  await expect(page.getByLabel("Email"), "the Email field").toBeVisible();
   await page.getByLabel("Email").fill(player.email);
   await page.getByLabel("Password").fill(player.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

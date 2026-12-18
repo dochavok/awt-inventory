@@ -7,7 +7,7 @@ import { characterOf, type RefusedChange } from "../data/firestore-store";
 import { useRoute, type Route } from "./router";
 import type { Services } from "./services";
 import type { NewVersion } from "./new-version";
-import { endUndoOffers } from "./undo";
+import { undoPlayerIs } from "./undo";
 import { ConnectionBar, Header, NewVersionBar, RefusedNotices, VerifyEmail } from "./Shell";
 import { Account } from "./screens/Account";
 import { CharacterPage, Characters, NewCharacter } from "./screens/Characters";
@@ -82,11 +82,13 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   useEffect(() => {
     void services.accounts.start();
     void services.ready.then(() => setReady(true));
-    return services.onSignInChange(() => {
-      const signedInNow = services.auth.currentUser() !== null;
-      if (!signedInNow) endUndoOffers();
-      setSignedIn(signedInNow);
-    });
+    const signInChanged = () => {
+      const user = services.auth.currentUser();
+      undoPlayerIs(user?.uid ?? null);
+      setSignedIn(user !== null);
+    };
+    signInChanged();
+    return services.onSignInChange(signInChanged);
   }, [services]);
 
   // NF-3: a change the server refused is undone on the phone; a screen showing that record
