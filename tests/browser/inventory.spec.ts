@@ -512,6 +512,28 @@ browserRule(
 );
 
 browserRule(
+  { req: ["IN-15"], m: "M2" },
+  "Undo stays with no time limit, and goes once another change is made to the character",
+  async ({ page }) => {
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await openFromCharacter(page, wren, /^Items/, "Items");
+    await addEntry(page, { name: "Silk Rope" });
+    await rowFor(page, "Silk Rope").getByRole("link", { name: "Silk Rope" }).click();
+    // The clock only moves when the test says so, from here on.
+    await page.clock.install();
+    await page.getByRole("button", { name: "Delete entry" }).click();
+    await page.getByRole("button", { name: "Delete for good" }).click();
+    await expect(page.getByRole("button", { name: "Undo" }), "Undo just after deleting").toBeVisible();
+    await page.clock.fastForward("10:00");
+    await expect(page.getByRole("button", { name: "Undo" }), "Undo 10 minutes later").toBeVisible();
+    await addEntry(page, { name: "Lantern" });
+    await expect(rowFor(page, "Lantern"), "Lantern once added").toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo" }), "Undo after adding the Lantern").toHaveCount(0);
+  },
+);
+
+browserRule(
   { req: ["IN-11"], m: "M3" },
   "a source typed without raising the quantity isn't suggested later; one recorded with a gain is",
   async ({ page }) => {

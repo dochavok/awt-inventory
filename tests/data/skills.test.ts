@@ -435,20 +435,20 @@ rule(
 
 rule(
   { req: ["SK-9", "IN-15"], m: "M5" },
-  "Undo within 10 seconds puts the old skill back and takes the replacement and its record away; later it's refused",
+  "Undo puts the old skill back and takes the replacement and its record away, however long afterwards; after another change to the character it's refused",
   async () => {
     const { w, bram, id, entry } = await isoldeAfterListChange({}, [{ skillId: "glimmer" }]);
     const before = { skills: await bram.skills(id), history: await bram.history(id) };
     const first = await bram.acceptReplacement(entry("glimmer"));
-    w.clock.advanceSeconds(9);
+    w.clock.advanceSeconds(60 * 60);
     await first.undo();
     expect(await bram.skills(id), "Isolde's skills after Undo").toEqual(before.skills);
     expect(await bram.history(id), "Isolde's history after Undo").toEqual(before.history);
     await expect(first.undo(), "a second Undo").rejects.toThrow(/Glimmer was brought back already/);
 
     const second = await bram.acceptReplacement(entry("glimmer"));
-    w.clock.advanceSeconds(15);
-    await expect(second.undo(), "Undo after 15 seconds").rejects.toThrow(ValidationError);
+    await bram.updateCharacter(id, { notes: "Studies at the tower." });
+    await expect(second.undo(), "Undo after Isolde's notes changed").rejects.toThrow(ValidationError);
     expect(
       (await bram.skills(id)).map((s) => s.name),
       "Isolde's skills after a late Undo",
