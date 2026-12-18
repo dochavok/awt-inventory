@@ -41,6 +41,8 @@ export function useScreenData<T>(read: () => Promise<T>) {
 export function Loading({ error }: { error: string | null }) {
   return (
     <>
+      {/* Not the last screen's title while this one loads (NF-9). */}
+      <PageTitle parts={[]} />
       <Feedback error={error} notice={null} />
       {!error && <p className="hint">Loading…</p>}
     </>

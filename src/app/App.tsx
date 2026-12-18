@@ -122,23 +122,26 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
     };
   }, [services, ready, signedIn, holding]);
 
-  // NF-9: moving to another screen puts focus on its heading, so the screen reader reads it out; not as
-  // the app opens, when the phone reads the page title.
-  const address = JSON.stringify(route);
-  // The address the app opened at, until it first changes; compared, not a first-run flag, since
-  // StrictMode runs this twice as the app opens in development.
-  const opened = useRef<string | null>(address);
-  useEffect(() => {
-    if (address === opened.current) return;
-    opened.current = null;
-    return focusNewScreen();
-  }, [address]);
-
   // AC-1: once the profile is made (or refused), the screen starts afresh with it.
   const [accountChanges, setAccountChanges] = useState(0);
   const onAccountChange = useCallback(() => setAccountChanges((n) => n + 1), []);
 
   const inApp = ready && signedIn && holding === null;
+
+  // NF-9: moving to another screen (a new address, or signing in or out) puts focus on its heading, so
+  // the screen reader reads it out; not as the app opens, when the phone reads the page title.
+  const address = JSON.stringify(route);
+  const showing = ready ? `${inApp}:${address}` : null;
+  // The screen the app opened at, until another shows; compared, not a first-run flag, since
+  // StrictMode runs this twice as the app opens in development.
+  const opened = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (showing === null) return;
+    if (opened.current === undefined) opened.current = showing;
+    if (showing === opened.current) return;
+    opened.current = null;
+    return focusNewScreen();
+  }, [showing]);
   let screen;
   if (!ready) screen = <p className="center hint">Loading…</p>;
   else if (route?.screen === "privacy") screen = <Privacy signedIn={signedIn} />;

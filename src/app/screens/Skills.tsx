@@ -94,7 +94,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
               )}
               {/* Removing asks first, then offers Undo, like deleting any entry (SK-4, IN-15). */}
               {removing.open === s.entryId ? (
-                <InPlace onCancel={removing.cancel}>
+                <InPlace onCancel={removing.cancel} busy={remove.busy}>
                   <p>
                     Remove <span className="name">{s.name}</span> for good?
                   </p>

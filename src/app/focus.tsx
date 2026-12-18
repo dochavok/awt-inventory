@@ -37,7 +37,7 @@ export function focusOn(element: HTMLElement | null): void {
 }
 
 /** Whether focus is on the page itself, as after the control that had it went away. */
-function focusLost(): boolean {
+export function focusLost(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
 }
 
@@ -81,15 +81,26 @@ export function onEscape(cancel: () => void) {
   };
 }
 
+/** The first field or button a panel opens at: one that can be used, and is reached by Tab. */
+const FIRST_FIELD = "a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex='0']";
+
 /**
  * A form or confirmation that opens in place: it takes focus at its first field or button as
- * it opens, and Escape cancels it.
+ * it opens, and Escape cancels it, except while `busy` (when its Cancel can't be used either).
  */
-export function InPlace({ onCancel, children }: { onCancel: () => void; children: ReactNode }) {
+export function InPlace({
+  onCancel,
+  busy = false,
+  children,
+}: {
+  onCancel: () => void;
+  busy?: boolean;
+  children: ReactNode;
+}) {
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => focusOn(panel.current?.querySelector<HTMLElement>(FOCUSABLE) ?? null), []);
+  useEffect(() => focusOn(panel.current?.querySelector<HTMLElement>(FIRST_FIELD) ?? null), []);
   return (
-    <div ref={panel} onKeyDown={onEscape(onCancel)}>
+    <div ref={panel} onKeyDown={onEscape(() => !busy && onCancel())}>
       {children}
     </div>
   );

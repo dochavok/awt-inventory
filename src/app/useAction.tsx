@@ -1,8 +1,8 @@
 // Runs a form's action, tracking whether it's busy and what went wrong.
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { reportError } from "./error-service";
-import { useTakeLostFocus } from "./focus";
+import { focusLost, useTakeLostFocus } from "./focus";
 import { messageFor } from "./messages";
 
 /**
@@ -14,8 +14,21 @@ export function useAction(onBusy?: (busy: boolean) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // NF-9: what had focus as the action started. A button disabled while it runs drops focus; once it
+  // has worked, focus goes back to it if it's still there (before a message can take it). If it
+  // failed, or the control has gone, the message saying what happened takes focus instead.
+  const startedFrom = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (busy) return;
+    const from = startedFrom.current;
+    startedFrom.current = null;
+    if (!error && from instanceof HTMLElement && from !== document.body && from.isConnected && focusLost()) {
+      from.focus({ preventScroll: true });
+    }
+  }, [busy]);
 
   async function run(action: () => Promise<string | void>): Promise<void> {
+    startedFrom.current = document.activeElement;
     setBusy(true);
     onBusy?.(true);
     setError(null);

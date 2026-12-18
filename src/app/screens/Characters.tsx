@@ -416,6 +416,8 @@ function ManualGrants({
                   void remove.run(async () => {
                     await store.removeManualGrant(characterId, m.id);
                     await onChanged();
+                    // NF-9: its row has gone, so this message takes focus.
+                    return `${m.reason} removed.`;
                   })
                 }
               >
@@ -425,7 +427,7 @@ function ManualGrants({
           ))}
         </ul>
       )}
-      <Feedback error={remove.error} notice={null} />
+      <Feedback error={remove.error} notice={remove.notice} />
       <GrantForm
         services={services}
         label="Add a manual grant"

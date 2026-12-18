@@ -834,6 +834,15 @@ browserRule(
       page.getByRole("heading", { level: 1, name: "Weapons" }),
       "focus on the Weapons heading after going back",
     ).toBeFocused();
+
+    // Signing out shows another screen at the same address.
+    await tapShown(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account" }), "Account");
+    await expect(page.getByRole("heading", { level: 1, name: "Your account" }), "the account page").toBeVisible();
+    await tapShown(page.getByRole("button", { name: "Sign out" }), "Sign out");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Sign in" }),
+      "focus on the Sign in heading after signing out",
+    ).toBeFocused();
   },
 );
 
@@ -914,6 +923,17 @@ browserRule(
     await tapShown(page.getByRole("button", { name: "Correct the class" }), "Correct the class");
     await expect(page.getByLabel("Correct the class to"), "focus in the class correction's first field").toBeFocused();
 
+    // A form that stays on screen: Add title keeps focus once the title is added.
+    await page.goto("/#/titles");
+    const addTitle = page.getByRole("form", { name: "Add a title" });
+    await expect(addTitle, "the form to add a title").toBeVisible();
+    await addTitle.getByLabel("Name").fill("Patron of the Tower");
+    await tapShown(addTitle.getByRole("button", { name: "Add title" }), "Add title");
+    await expect(page.getByRole("list", { name: "Your titles" }), "the titles once added").toContainText(
+      "Patron of the Tower",
+    );
+    await expect(addTitle.getByRole("button", { name: "Add title" }), "focus on Add title once added").toBeFocused();
+
     // A category list: Add an entry.
     await openInventory(page, wren, /^Items/);
     const addButton = page.getByRole("button", { name: "Add an entry" });
@@ -936,9 +956,20 @@ browserRule(
       "focus on the message saying Silk Rope was added",
     ).toBeFocused();
 
-    // An entry's page: Delete entry, then Undo.
+    // An entry's page: a grant removed says so, then Delete entry, then Undo.
     await tapShown(listRow(page, "Silk Rope").getByRole("link", { name: "Silk Rope" }), "the link to Silk Rope");
     await expect(page.getByRole("heading", { level: 1 }), "Silk Rope's page").toHaveText("Silk Rope");
+    const grantForm = page.getByRole("form", { name: "Add a grant" });
+    await expect(grantForm, "the form to add a grant").toBeVisible();
+    await grantForm.getByLabel("Kind").selectOption({ label: "CM" });
+    await grantForm.getByLabel("Amount").fill("1");
+    await tapShown(grantForm.getByRole("button", { name: "Add grant" }), "Add grant");
+    const grants = page.getByRole("region", { name: "Grants" });
+    await tapShown(grants.getByRole("button", { name: /^Remove / }), "Remove the grant");
+    await expect(
+      grants.getByRole("status").filter({ hasText: "removed." }),
+      "focus on the message saying the grant was removed",
+    ).toBeFocused();
     const deleteEntry = page.getByRole("button", { name: "Delete entry" });
     const forGood = page.getByRole("button", { name: "Delete for good" });
     await tapShown(deleteEntry, "Delete entry");

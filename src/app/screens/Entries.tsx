@@ -76,6 +76,8 @@ export function Category({ services, id, category }: { services: Services; id: s
     void action.run(async () => {
       await store.unequip(entry.id);
       markEquipped(entry.id, false);
+      // NF-9: said, as the entry leaves a list filtered to what's equipped, with the button that had focus.
+      return `${"name" in entry ? entry.name : ""} unequipped.`;
     });
 
   const used = (entry: Entry) =>
@@ -886,7 +888,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
         <h2 id="delete-entry-title">Delete</h2>
         <p>For an entry added by mistake. It leaves no trace: its history goes with it.</p>
         {panels.open === "delete" ? (
-          <InPlace onCancel={panels.cancel}>
+          <InPlace onCancel={panels.cancel} busy={action.busy}>
             <p>
               Delete <span className="name">{entry.name}</span> for good?
             </p>

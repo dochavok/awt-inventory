@@ -80,7 +80,7 @@ export function Export({ services, id }: { services: Services; id?: string | und
   if (id !== undefined && !screen.data.some((c) => c.id === id)) return <CharacterNotFound />;
   return (
     <>
-      <PageTitle parts={["Print and export"]} />
+      <PageTitle parts={["Print and export", screen.data.find((c) => c.id === id)?.name]} />
       <h1>Print and export</h1>
       <PrintableSheet services={services} characters={screen.data} chosen={id} />
       <JsonExport services={services} />

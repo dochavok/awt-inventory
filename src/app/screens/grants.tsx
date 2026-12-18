@@ -346,10 +346,12 @@ export function GrantsEditor({
           void remove.run(async () => {
             await store.removeGrantFrom(target, g.id);
             await onChanged();
+            // NF-9: its row has gone, so this message takes focus.
+            return `${grantText(g, ref)} removed.`;
           })
         }
       />
-      <Feedback error={remove.error} notice={null} />
+      <Feedback error={remove.error} notice={remove.notice} />
       <GrantForm
         services={services}
         onAdd={async (grant) => {
