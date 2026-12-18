@@ -11,7 +11,7 @@ import { categoryName, LIMITS } from "../../data/validate";
 import type { Character, Entry, ItemCategory, ItemEntry, PermissionMark, ReferenceData } from "../../rules/types";
 import { go, href } from "../router";
 import type { Services } from "../services";
-import { offerUndo, UndoBar } from "../undo";
+import { UndoBar, undoFor } from "../undo";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, DayField, Hinted, Loading, Marks, pickedDate, useScreenData } from "./common";
 import { equipTargets, slotTargetName } from "../../rules/equipping";
@@ -891,7 +891,8 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
                 disabled={action.busy}
                 onClick={() =>
                   void action.run(async () => {
-                    offerUndo(`${entry.name} deleted.`, await store.deleteEntry(entry.id), list);
+                    const offerUndo = undoFor(list);
+                    offerUndo(`${entry.name} deleted.`, await store.deleteEntry(entry.id));
                     go(list);
                   })
                 }

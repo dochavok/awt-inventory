@@ -19,7 +19,7 @@ import {
 } from "../../rules/types";
 import { href } from "../router";
 import type { Services } from "../services";
-import { offerUndo, UndoBar } from "../undo";
+import { UndoBar, undoFor } from "../undo";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, LevelInput, Loading, useScreenData } from "./common";
 
@@ -83,8 +83,9 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                     disabled={remove.busy}
                     onClick={() =>
                       void remove.run(async () => {
+                        const offerUndo = undoFor(here);
                         const accepted = await store.acceptReplacement(s.entryId);
-                        offerUndo(accepted.message, accepted, here);
+                        offerUndo(accepted.message, accepted);
                         await screen.refresh();
                       })
                     }
@@ -106,7 +107,8 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                       disabled={remove.busy}
                       onClick={() =>
                         void remove.run(async () => {
-                          offerUndo(`${s.name} removed.`, await store.deleteEntry(s.entryId), here);
+                          const offerUndo = undoFor(here);
+                          offerUndo(`${s.name} removed.`, await store.deleteEntry(s.entryId));
                           // Closes this skill's question only, not one opened since.
                           setRemoving((open) => (open === s.entryId ? null : open));
                           await screen.refresh();
