@@ -36,6 +36,20 @@ export function focusOn(element: HTMLElement | null): void {
   bringIntoView(element);
 }
 
+/**
+ * Gives a tapped button focus, as Chrome and computers do but Safari on iPhone doesn't, so what
+ * happens next (the button keeping focus, or a message taking it when the button goes) is the
+ * same on every phone. Runs before the button's own click handler. Returns what stops it.
+ */
+export function focusTappedButtons(): () => void {
+  const tapped = (e: MouseEvent) => {
+    const button = e.target instanceof Element ? e.target.closest("button") : null;
+    if (button && document.activeElement !== button) button.focus({ preventScroll: true });
+  };
+  document.addEventListener("click", tapped, true);
+  return () => document.removeEventListener("click", tapped, true);
+}
+
 /** Whether focus is on the page itself, as after the control that had it went away. */
 export function focusLost(): boolean {
   return document.activeElement === null || document.activeElement === document.body;
@@ -108,8 +122,8 @@ export function InPlace({
 
 /**
  * A button that stays on screen while its action changes things in place (its label may
- * change): it keeps focus, also on a phone whose taps don't focus a button. It stays enabled
- * while `busy` (a disabled button drops focus) and does nothing meanwhile.
+ * change): it keeps focus. It stays enabled while `busy` (a disabled button drops focus) and
+ * does nothing meanwhile.
  */
 export function StayingButton({
   busy,
@@ -121,8 +135,7 @@ export function StayingButton({
       type="button"
       {...props}
       aria-disabled={busy}
-      onClick={(e) => {
-        e.currentTarget.focus();
+      onClick={() => {
         if (!busy) onClick();
       }}
     />

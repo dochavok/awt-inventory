@@ -803,6 +803,7 @@ browserRule(
       ["Brin's armor", `/#/characters/${brin}/armor`, "Armor · Brin · AWT Inventory"],
       ["Brin's skills", `/#/characters/${brin}/skills`, "Skills · Brin · AWT Inventory"],
       ["Spare Cloak's page", `/${entryAddress}`, "Spare Cloak · Brin · AWT Inventory"],
+      ["Brin's printable sheet and export", `/#/export/${brin}`, "Print and export · Brin · AWT Inventory"],
     ];
     for (const [what, address, title] of screens) {
       await page.goto(address);
@@ -813,7 +814,7 @@ browserRule(
 
 browserRule(
   { req: ["NF-9"], m: "M4" },
-  "moving to another screen, by a link in the page, the header or the back button, puts focus on its heading",
+  "moving to another screen, by a link in the page, the header, the back button or signing out, puts focus on its heading",
   async ({ page }) => {
     await signUp(page);
     const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
@@ -878,6 +879,24 @@ browserRule(
       "focus on Equip Spare Cloak after unequipping it",
     ).toBeFocused();
 
+    // In a list showing only what's equipped, Unequip takes the row away: its message takes focus. The
+    // helmet stays equipped, so the filter stays (a filter with nothing left to show stops filtering).
+    await addToList(page, "Iron Helm", (form) =>
+      form
+        .getByLabel("Slot")
+        .selectOption({ label: "Head" })
+        .then(() => undefined),
+    );
+    await tapShown(listRow(page, "Iron Helm").getByRole("button", { name: "Equip Iron Helm" }), "Equip");
+    await tapShown(listRow(page, "Spare Cloak").getByRole("button", { name: "Equip Spare Cloak" }), "Equip");
+    await expect(listRow(page, "Spare Cloak"), "Spare Cloak equipped again").toContainText("Equipped");
+    await page.getByLabel("Equipped only").check();
+    await tapShown(listRow(page, "Spare Cloak").getByRole("button", { name: "Unequip Spare Cloak" }), "Unequip");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Spare Cloak unequipped." }),
+      "focus on the message once Spare Cloak leaves the list",
+    ).toBeFocused();
+
     await openInventory(page, brin, /^Consumables/);
     await addToList(page, "Healing Draught", (form) => form.getByLabel("Quantity").fill("2"));
     const used = listRow(page, "Healing Draught").getByRole("button", { name: "Mark one Healing Draught used" });
@@ -894,7 +913,7 @@ browserRule(
 
 browserRule(
   { req: ["NF-9", "IN-15"], m: "M4" },
-  "a form or confirmation that opens in place takes focus, and Cancel or Escape closes it and gives focus back",
+  "a form or confirmation that opens in place takes focus and gives it back on Cancel or Escape; a button that stays keeps it; a removed row's message takes it",
   async ({ page }) => {
     await signUp(page);
     const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
@@ -922,6 +941,22 @@ browserRule(
     await expect(edit, "focus on Edit after Cancel").toBeFocused();
     await tapShown(page.getByRole("button", { name: "Correct the class" }), "Correct the class");
     await expect(page.getByLabel("Correct the class to"), "focus in the class correction's first field").toBeFocused();
+
+    // A manual grant removed says so.
+    const manual = page.getByRole("form", { name: "Add a manual grant" });
+    await expect(manual, "the form for a manual grant").toBeVisible();
+    await manual.getByLabel("Reason").fill("DM ruling, made-up faire");
+    await manual.getByLabel("Kind").selectOption({ label: "CM" });
+    await manual.getByLabel("Amount").fill("1");
+    await tapShown(manual.getByRole("button", { name: "Add manual grant" }), "Add manual grant");
+    await tapShown(
+      page.getByRole("list", { name: "Manual grants" }).getByRole("button", { name: "Remove" }),
+      "Remove the manual grant",
+    );
+    await expect(
+      page.getByRole("status").filter({ hasText: "DM ruling, made-up faire removed." }),
+      "focus on the message saying the manual grant was removed",
+    ).toBeFocused();
 
     // A form that stays on screen: Add title keeps focus once the title is added.
     await page.goto("/#/titles");

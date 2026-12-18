@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { characterOf, type RefusedChange } from "../data/firestore-store";
-import { focusNewScreen } from "./focus";
+import { focusNewScreen, focusTappedButtons } from "./focus";
 import { useRoute, type Route } from "./router";
 import type { Services } from "./services";
 import type { NewVersion } from "./new-version";
@@ -80,6 +80,9 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   // Until a kept sign-in is restored, show nothing rather than a sign-in screen that's about to vanish.
   const [ready, setReady] = useState(false);
 
+  // NF-9: a tapped button takes focus on every phone.
+  useEffect(focusTappedButtons, []);
+
   useEffect(() => {
     void services.accounts.start();
     void services.ready.then(() => setReady(true));
@@ -131,7 +134,10 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   // NF-9: moving to another screen (a new address, or signing in or out) puts focus on its heading, so
   // the screen reader reads it out; not as the app opens, when the phone reads the page title.
   const address = JSON.stringify(route);
-  const showing = ready ? `${inApp}:${address}` : null;
+  // A refusal or an account change starts the screen afresh, which counts too; help and privacy
+  // show the same page signed in or out.
+  const signInShows = route?.screen !== "help" && route?.screen !== "privacy";
+  const showing = ready ? `${signInShows && inApp}:${refusals}:${accountChanges}:${address}` : null;
   // The screen the app opened at, until another shows; compared, not a first-run flag, since
   // StrictMode runs this twice as the app opens in development.
   const opened = useRef<string | null | undefined>(undefined);
