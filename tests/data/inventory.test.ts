@@ -651,6 +651,23 @@ rule({ req: ["IN-15"], m: "M2" }, "Undo no longer works once another change is m
   await expect(bram.entry(id("aldric-draught")), "reading the deleted draught").rejects.toThrow(NotFoundError);
 });
 
+rule({ req: ["IN-15"], m: "M2" }, "editing another of the character's entries ends Undo too", async () => {
+  const { bram, id } = await bramWithAldric();
+  const { undo, canUndo } = await bram.deleteEntry(id("aldric-draught"));
+  expect(canUndo(), "Undo just after deleting").toBe(true);
+  await bram.updateEntry(id("aldric-sword"), { notes: "Freshly sharpened." });
+  expect(canUndo(), "Undo after editing Duskfang").toBe(false);
+  await expect(undo(), "Undo after editing Duskfang").rejects.toThrow(/Aldric has changed since/);
+});
+
+rule({ req: ["IN-15"], m: "M2" }, "lowering another entry's quantity by editing it ends Undo too", async () => {
+  const { bram, id } = await bramWithAldric();
+  const { undo, canUndo } = await bram.deleteEntry(id("aldric-draught"));
+  await bram.updateEntry(id("aldric-shard"), { quantity: 1 });
+  expect(canUndo(), "Undo after lowering the Ember Shards to 1").toBe(false);
+  await expect(undo(), "Undo after lowering the Ember Shards").rejects.toThrow(/Aldric has changed since/);
+});
+
 rule({ req: ["IN-15"], m: "M2" }, "a change to another of the user's characters doesn't end Undo", async () => {
   const { bram, id } = await bramWithAldric();
   const isolde = await seedCharacter(bram, "isolde");
