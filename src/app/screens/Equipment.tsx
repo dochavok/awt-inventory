@@ -7,6 +7,7 @@
 import { marksOn, permissionMarks, slotState } from "../../rules/equipping";
 import type { OverLimitAlert, Occupant } from "../../rules/types";
 import { arcaneCount, arcaneSources, slotParts } from "../grant-text";
+import { PageTitle } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, Loading, Marks, useScreenData } from "./common";
@@ -63,6 +64,7 @@ export function Equipment({ services, id }: { services: Services; id: string }) 
   return (
     <>
       <BackTo character={sheet.character} />
+      <PageTitle parts={["Equipment", sheet.character.name]} />
       <h1>Equipment</h1>
       <Feedback error={action.error} notice={action.notice} />
       <Alerts alerts={alerts} />

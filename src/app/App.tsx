@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { characterOf, type RefusedChange } from "../data/firestore-store";
+import { focusLost, focusNewScreen, focusTappedButtons } from "./focus";
 import { useRoute, type Route } from "./router";
 import type { Services } from "./services";
 import type { NewVersion } from "./new-version";
@@ -79,6 +80,9 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   // Until a kept sign-in is restored, show nothing rather than a sign-in screen that's about to vanish.
   const [ready, setReady] = useState(false);
 
+  // NF-9: a tapped button takes focus on every phone.
+  useEffect(focusTappedButtons, []);
+
   useEffect(() => {
     void services.accounts.start();
     void services.ready.then(() => setReady(true));
@@ -121,11 +125,35 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
     };
   }, [services, ready, signedIn, holding]);
 
-  // AC-1: once the profile is made (or refused), the screen starts afresh with it.
+  // AC-1: once the profile is made (or refused), the screen starts afresh with it. A refusal's
+  // message above the screen takes focus (NF-9), so for focus it isn't counted as a new screen.
   const [accountChanges, setAccountChanges] = useState(0);
-  const onAccountChange = useCallback(() => setAccountChanges((n) => n + 1), []);
+  const [profilesMade, setProfilesMade] = useState(0);
+  const onAccountChange = useCallback((refused: boolean) => {
+    setAccountChanges((n) => n + 1);
+    if (!refused) setProfilesMade((n) => n + 1);
+  }, []);
 
   const inApp = ready && signedIn && holding === null;
+
+  // NF-9: moving to another screen (a new address, a refusal or a finished profile starting it
+  // afresh, or signing in or out) puts focus on its heading, so the screen reader reads it out; not
+  // as the app opens, when the phone reads the page title. Help and privacy show the same page
+  // signed in or out, so there signing in or out moves focus only if the control that had it went.
+  const address = JSON.stringify(route);
+  const page = `${refusals}:${profilesMade}:${address}`;
+  const samePageSignedInOrOut = route?.screen === "help" || route?.screen === "privacy";
+  // What showed last; compared, not a first-run flag, since StrictMode runs this twice as the app
+  // opens in development.
+  const last = useRef<{ inApp: boolean; page: string } | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const before = last.current;
+    last.current = { inApp, page };
+    if (before === null) return;
+    const signInChanged = before.inApp !== inApp && (!samePageSignedInOrOut || focusLost());
+    if (before.page !== page || signInChanged) return focusNewScreen();
+  }, [ready, inApp, page, samePageSignedInOrOut]);
   let screen;
   if (!ready) screen = <p className="center hint">Loading…</p>;
   else if (route?.screen === "privacy") screen = <Privacy signedIn={signedIn} />;
@@ -166,7 +194,7 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
         />
       )}
       {/* Each address, each refusal that touches what's shown, and a sign-up finished or refused start the screen afresh. */}
-      <main className="page" key={`${refusals}:${accountChanges}:${JSON.stringify(route)}`}>
+      <main className="page" key={`${refusals}:${accountChanges}:${address}`}>
         {screen}
       </main>
     </>

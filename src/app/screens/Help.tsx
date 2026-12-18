@@ -3,6 +3,7 @@
 // it opens without signal.
 
 import pages from "virtual:help-pages";
+import { PageTitle } from "../focus";
 import type { Route } from "../router";
 import { href } from "../router";
 
@@ -77,6 +78,7 @@ export function Help({ page }: { page?: string | undefined }) {
   if (page === undefined) {
     return (
       <>
+        <PageTitle parts={["Help"]} />
         <h1>Help</h1>
         <ul className="link-list">
           {ordered.map((p) => (
@@ -92,6 +94,7 @@ export function Help({ page }: { page?: string | undefined }) {
   if (!found) {
     return (
       <>
+        <PageTitle parts={["Page not found", "Help"]} />
         <h1>Page not found</h1>
         <p>
           There&apos;s no help page here. <a href={href("help")}>See every page</a>.
@@ -101,6 +104,7 @@ export function Help({ page }: { page?: string | undefined }) {
   }
   return (
     <article>
+      <PageTitle parts={[found.title, "Help"]} />
       <h1>{found.title}</h1>
       <p className="hint">
         {found.updated && <>Updated {found.updated}</>}

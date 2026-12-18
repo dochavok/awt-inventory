@@ -17,6 +17,7 @@ import {
   type SkillOption,
   type SkillPicker,
 } from "../../rules/types";
+import { bringIntoView, focusOn, InPlace, onEscape, PageTitle, usePanels } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { UndoBar, undoFor } from "../undo";
@@ -26,11 +27,6 @@ import { BackTo, CharacterNotFound, LevelInput, Loading, useScreenData } from ".
 /** How long the search waits after the last key before looking the skills up. */
 const SEARCH_PAUSE_MS = 300;
 
-/** Scrolls an element just far enough to show it (SK-1). */
-function bringIntoView(element: HTMLElement | null): void {
-  element?.scrollIntoView({ block: "nearest" });
-}
-
 export function Skills({ services, id }: { services: Services; id: string }) {
   const { store } = services;
   const screen = useScreenData(async () => {
@@ -39,7 +35,8 @@ export function Skills({ services, id }: { services: Services; id: string }) {
     const levels = skills.map((s) => s.levelGained);
     return { character, skills, missingLevels: missingSkillLevels(character, levels, services.ref) };
   });
-  const [removing, setRemoving] = useState<string | null>(null);
+  // The skill whose removal is being asked about.
+  const removing = usePanels<string>();
   const action = useAction();
   // A removal has its own action, so reloading or adding meanwhile can't end its busy state early.
   const remove = useAction();
@@ -53,6 +50,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
   return (
     <>
       <BackTo character={character} />
+      <PageTitle parts={["Skills", character.name]} />
       <h1>Skills</h1>
       <UndoBar at={here} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
@@ -95,8 +93,8 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                 </div>
               )}
               {/* Removing asks first, then offers Undo, like deleting any entry (SK-4, IN-15). */}
-              {removing === s.entryId ? (
-                <>
+              {removing.open === s.entryId ? (
+                <InPlace onCancel={removing.cancel} busy={remove.busy}>
                   <p>
                     Remove <span className="name">{s.name}</span> for good?
                   </p>
@@ -110,30 +108,20 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                           const offerUndo = undoFor(here);
                           offerUndo(`${s.name} removed.`, await store.deleteEntry(s.entryId));
                           // Closes this skill's question only, not one opened since.
-                          setRemoving((open) => (open === s.entryId ? null : open));
+                          removing.close(s.entryId);
                           await screen.refresh();
                         })
                       }
                     >
                       Remove for good
                     </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={remove.busy}
-                      onClick={() => setRemoving(null)}
-                    >
+                    <button type="button" className="secondary" disabled={remove.busy} onClick={removing.cancel}>
                       Cancel
                     </button>
                   </div>
-                </>
+                </InPlace>
               ) : (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={remove.busy}
-                  onClick={() => setRemoving(s.entryId)}
-                >
+                <button type="button" className="secondary" disabled={remove.busy} {...removing.opener(s.entryId)}>
                   Remove
                 </button>
               )}
@@ -212,6 +200,8 @@ function Picker({
   const form = useRef<HTMLFormElement>(null);
   const firstField = useRef<HTMLSelectElement>(null);
   const shown = useRef<HTMLDivElement>(null);
+  // Each skill's button, by skill, so a form closed with Escape gives focus back to it.
+  const optionButtons = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
     // Each look-up reads the character's entries (NF-5), so typing waits for a pause first.
@@ -300,8 +290,21 @@ function Picker({
   };
 
   // SK-1: the form, beside the skill chosen.
+  // NF-9: Escape closes the form, and focus goes back to the skill that opened it. The form isn't an
+  // InPlace: it stays open as its skill moves to the other list, without taking focus again.
+  const closeForm = (skillId: string) => {
+    if (add.busy) return;
+    focusOn(optionButtons.current.get(skillId) ?? null);
+    setDraft(null);
+  };
+
   const addForm = (o: SkillOption, d: Draft) => (
-    <form ref={form} aria-label={`Add ${o.name}`} onSubmit={submit(o, d)}>
+    <form
+      ref={form}
+      aria-label={`Add ${o.name}`}
+      onSubmit={submit(o, d)}
+      onKeyDown={onEscape(() => closeForm(o.skillId))}
+    >
       <h3 className="name">{o.name}</h3>
       <label>
         How gained
@@ -341,6 +344,9 @@ function Picker({
               <button
                 type="button"
                 className="option"
+                ref={(button) => {
+                  if (button) optionButtons.current.set(o.skillId, button);
+                }}
                 aria-expanded={draft?.skillId === o.skillId}
                 disabled={add.busy}
                 onClick={() => choose(o)}

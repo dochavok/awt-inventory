@@ -5,6 +5,7 @@
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { NotFoundError } from "../../errors";
 import type { Character, PermissionMark } from "../../rules/types";
+import { PageTitle } from "../focus";
 import { href } from "../router";
 import { Feedback, useAction } from "../useAction";
 
@@ -40,6 +41,8 @@ export function useScreenData<T>(read: () => Promise<T>) {
 export function Loading({ error }: { error: string | null }) {
   return (
     <>
+      {/* Not the last screen's title while this one loads (NF-9). */}
+      <PageTitle parts={[]} />
       <Feedback error={error} notice={null} />
       {!error && <p className="hint">Loading…</p>}
     </>
@@ -49,6 +52,7 @@ export function Loading({ error }: { error: string | null }) {
 export function CharacterNotFound() {
   return (
     <>
+      <PageTitle parts={["Character not found"]} />
       <h1>Character not found</h1>
       <p>
         This character isn&apos;t in your account. It may have been deleted on another phone.{" "}

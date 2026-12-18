@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchResult } from "../../data/types";
 import { categoryName } from "../../data/validate";
 import type { Character } from "../../rules/types";
+import { PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { messageFor } from "../messages";
@@ -88,6 +89,7 @@ function SearchBox({ services, character }: { services: Services; character: Cha
   return (
     <>
       {character && <BackTo character={character} />}
+      <PageTitle parts={["Search", character?.name]} />
       <h1>Search</h1>
       <form role="search" className="card" onSubmit={(e) => e.preventDefault()}>
         <Hinted

@@ -21,6 +21,7 @@ import {
   type ReplacementNotice,
   type Totals,
 } from "../../rules/types";
+import { InPlace, PageTitle, StayingButton, usePanels } from "../focus";
 import { effectLines, grantText, totalsView } from "../grant-text";
 import { go, href } from "../router";
 import type { Services } from "../services";
@@ -61,6 +62,7 @@ export function Characters({ services }: { services: Services }) {
 
   return (
     <>
+      <PageTitle parts={["Your characters"]} />
       <h1>Your characters</h1>
       <Feedback error={load.error} notice={null} />
       <p>
@@ -108,6 +110,7 @@ export function NewCharacter({ services }: { services: Services }) {
 
   return (
     <>
+      <PageTitle parts={["New character"]} />
       <h1>New character</h1>
       <form className="card" onSubmit={submit}>
         <label>
@@ -189,7 +192,7 @@ export function CharacterPage({ services, id }: { services: Services; id: string
   const { store, ref } = services;
   // The character, its entries (for the counts and totals) and its titles (TI-2), with its alerts.
   const screen = useScreenData(() => store.sheetWithAlerts(id));
-  const [panel, setPanel] = useState<"edit" | "class" | null>(null);
+  const panels = usePanels<"edit" | "class">();
   const action = useAction();
 
   if (screen.missing) return <CharacterNotFound />;
@@ -201,12 +204,13 @@ export function CharacterPage({ services, id }: { services: Services; id: string
 
   const done = async (message: string) => {
     await screen.refresh();
-    setPanel(null);
+    panels.close();
     return message;
   };
 
   return (
     <>
+      <PageTitle parts={[character.name]} />
       <h1 className="name">{character.name}</h1>
       <p>
         {describe(character)}
@@ -230,13 +234,12 @@ export function CharacterPage({ services, id }: { services: Services; id: string
       <InventoryLinks id={character.id} entries={entries} />
       <Feedback error={action.error} notice={action.notice} />
       <div className="actions">
-        <button type="button" className="secondary" onClick={() => setPanel(panel === "edit" ? null : "edit")}>
+        <button type="button" className="secondary" {...panels.opener("edit")}>
           Edit
         </button>
-        <button
-          type="button"
+        <StayingButton
           className="secondary"
-          disabled={action.busy}
+          busy={action.busy}
           onClick={() =>
             void action.run(async () => {
               if (character.retired) {
@@ -249,28 +252,32 @@ export function CharacterPage({ services, id }: { services: Services; id: string
           }
         >
           {character.retired ? "Bring back" : "Retire"}
-        </button>
-        <button type="button" className="secondary" onClick={() => setPanel(panel === "class" ? null : "class")}>
+        </StayingButton>
+        <button type="button" className="secondary" {...panels.opener("class")}>
           Correct the class
         </button>
         <a className="button secondary" href={href(`export/${character.id}`)}>
           Print or export
         </a>
       </div>
-      {panel === "edit" && (
-        <EditCharacter
-          services={services}
-          character={character}
-          onSaved={() => void action.run(() => done("Saved."))}
-          onCancel={() => setPanel(null)}
-        />
+      {panels.open === "edit" && (
+        <InPlace onCancel={panels.cancel}>
+          <EditCharacter
+            services={services}
+            character={character}
+            onSaved={() => void action.run(() => done("Saved."))}
+            onCancel={panels.cancel}
+          />
+        </InPlace>
       )}
-      {panel === "class" && (
-        <CorrectClass
-          services={services}
-          character={character}
-          onDone={() => void action.run(() => done("Class corrected. The change is in the history."))}
-        />
+      {panels.open === "class" && (
+        <InPlace onCancel={panels.cancel}>
+          <CorrectClass
+            services={services}
+            character={character}
+            onDone={() => void action.run(() => done("Class corrected. The change is in the history."))}
+          />
+        </InPlace>
       )}
       <section className="card" aria-labelledby="titles-title">
         <h2 id="titles-title">Titles</h2>
@@ -409,6 +416,8 @@ function ManualGrants({
                   void remove.run(async () => {
                     await store.removeManualGrant(characterId, m.id);
                     await onChanged();
+                    // NF-9: its row has gone, so this message takes focus.
+                    return `${m.reason} removed.`;
                   })
                 }
               >
@@ -418,7 +427,7 @@ function ManualGrants({
           ))}
         </ul>
       )}
-      <Feedback error={remove.error} notice={null} />
+      <Feedback error={remove.error} notice={remove.notice} />
       <GrantForm
         services={services}
         label="Add a manual grant"

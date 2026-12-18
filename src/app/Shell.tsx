@@ -11,6 +11,7 @@ import { FinishSignUp } from "./screens/FinishSignUp";
 import type { InventoryStore } from "../data/store";
 import type { AuthProvider, AuthUser } from "../platform/auth";
 import type { NewVersion } from "./new-version";
+import { useTakeLostFocus } from "./focus";
 import { href } from "./router";
 import { Feedback, useAction } from "./useAction";
 
@@ -173,7 +174,7 @@ export function RefusedNotices({ subscribe }: { subscribe: (listener: (c: Refuse
  * made with the display name this phone kept, or the user is asked for one. If
  * the server still refuses it, that's reported (NF-12) and shown with a way to
  * sign out, and tried again whenever the app is back in view.
- * `onChange` lets the screen start afresh once the profile is made, or first refused.
+ * `onChange` lets the screen start afresh once the profile is made, or first refused (`refused`).
  */
 export function VerifyEmail({
   auth,
@@ -182,7 +183,7 @@ export function VerifyEmail({
 }: {
   auth: AuthProvider;
   accounts: Accounts;
-  onChange: () => void;
+  onChange: (refused: boolean) => void;
 }) {
   const [user, setUser] = useState<AuthUser | null>(() => auth.currentUser());
   const [askName, setAskName] = useState(false);
@@ -200,7 +201,7 @@ export function VerifyEmail({
     finished.current = true;
     setAskName(false);
     setRefused(null);
-    if (waited.current) onChange();
+    if (waited.current) onChange(false);
   }, [onChange]);
 
   /** Makes the profile of a verified email sign-in that has none yet. */
@@ -225,7 +226,7 @@ export function VerifyEmail({
             // refusal means the player signed out meanwhile, so there's nothing to show.
             if (!refusedBefore.current) reportError(error);
             // The screen behind no longer waits for a verified email: it starts afresh the first time only.
-            if (!refusedBefore.current) onChange();
+            if (!refusedBefore.current) onChange(true);
             refusedBefore.current = true;
             setRefused(error.message);
           } else throw error;
@@ -258,9 +259,13 @@ export function VerifyEmail({
     return () => document.removeEventListener("visibilitychange", inView);
   }, [auth, finish, recheck]);
 
+  // NF-9: the refusal replaces the button that had focus, so its message takes it.
+  const refusedCard = useRef<HTMLDivElement>(null);
+  useTakeLostFocus(refusedCard, refused);
+
   if (refused) {
     return (
-      <div className="card error-card" role="alert">
+      <div ref={refusedCard} className="card error-card" role="alert">
         <p>{refused}</p>
         <button type="button" className="secondary" onClick={() => void accounts.signOut()}>
           Sign out

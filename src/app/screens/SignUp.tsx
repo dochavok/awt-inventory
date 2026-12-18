@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import type { Accounts } from "../../data/accounts";
 import { PASSWORD_MIN } from "../../data/validate";
+import { PageTitle } from "../focus";
 import { go, href } from "../router";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";
@@ -34,6 +35,7 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
 
   return (
     <>
+      <PageTitle parts={["Create an account"]} />
       <h1>Create an account</h1>
       <form className="card" onSubmit={create}>
         <DisplayNameField value={displayName} onChange={setDisplayName} />

@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { REPORT_KIND_NAMES, REPORT_KINDS, REPORTS_PER_DAY, type ReportKind } from "../../data/types";
 import { LIMITS } from "../../data/validate";
 import type { Character } from "../../rules/types";
+import { PageTitle } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";
@@ -40,6 +41,7 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
 
   return (
     <>
+      <PageTitle parts={["Send a report"]} />
       <h1>Send a report</h1>
       <p className="hint">
         Tell the maintainer about a skill missing from the list or wrong in it, a bug, an idea, or a problem with your

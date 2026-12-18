@@ -5,6 +5,7 @@
 // traded or given away (IN-14), or deleted with Undo (IN-15).
 
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { InPlace, PageTitle, StayingButton, usePanels } from "../focus";
 import { matchesFilter } from "../../data/search";
 import type { EntryListItem, EntryPatch, GainOptions, NewEntry } from "../../data/types";
 import { categoryName, LIMITS } from "../../data/validate";
@@ -32,7 +33,7 @@ export function Category({ services, id, category }: { services: Services; id: s
     const [character, items] = await Promise.all([store.character(id), store.listEntries(id, category)]);
     return { character, items };
   });
-  const [adding, setAdding] = useState(false);
+  const panels = usePanels<"add">();
   const [filter, setFilter] = useState<Filter>({ rarity: "", family: "", equipped: false });
   const action = useAction();
 
@@ -63,18 +64,21 @@ export function Category({ services, id, category }: { services: Services; id: s
       items: data.items.map((item) => (item.entry.id === entryId ? { ...item, equipped } : item)),
     }));
   // Equip in one tap where the entry fits (NF-1, EQ-2); a block changes nothing and says why.
-  // The row says it's equipped; a permission warning is said too (EQ-9).
+  // The row says it's equipped, and so does a message, with any permission warning (EQ-9), since
+  // the button's new label isn't always read out (NF-9).
   const equip = (entry: Entry) =>
     void action.run(async () => {
       const check = await equipWherever(services, entry);
       markEquipped(entry.id, true);
-      if (check.warnings.length === 0) return;
       return equippedNotice("name" in entry ? entry.name : "", check.warnings);
     });
   const unequip = (entry: Entry) =>
     void action.run(async () => {
       await store.unequip(entry.id);
       markEquipped(entry.id, false);
+      // NF-9: said every time, since a button's new label isn't always read out; when a list filtered
+      // to what's equipped drops the row, and its button with it, the message takes focus.
+      return `${"name" in entry ? entry.name : ""} unequipped.`;
     });
 
   const used = (entry: Entry) =>
@@ -98,6 +102,7 @@ export function Category({ services, id, category }: { services: Services; id: s
   return (
     <>
       <BackTo character={character} />
+      <PageTitle parts={[categoryName(category), character.name]} />
       <h1>{categoryName(category)}</h1>
       <UndoBar at={categoryAddress(character.id, category)} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
@@ -116,23 +121,25 @@ export function Category({ services, id, category }: { services: Services; id: s
           onUnequip={unequip}
         />
       )}
-      {adding ? (
-        <EntryForm
-          services={services}
-          character={character}
-          category={category}
-          onDone={(message) =>
-            void action.run(async () => {
-              setAdding(false);
-              await screen.refresh();
-              return message;
-            })
-          }
-          onCancel={() => setAdding(false)}
-        />
+      {panels.open === "add" ? (
+        <InPlace onCancel={panels.cancel}>
+          <EntryForm
+            services={services}
+            character={character}
+            category={category}
+            onDone={(message) =>
+              void action.run(async () => {
+                panels.close();
+                await screen.refresh();
+                return message;
+              })
+            }
+            onCancel={panels.cancel}
+          />
+        </InPlace>
       ) : (
         <p>
-          <button type="button" onClick={() => setAdding(true)}>
+          <button type="button" {...panels.opener("add")}>
             Add an entry
           </button>
         </p>
@@ -263,26 +270,24 @@ function EntryList({
             {equipped && <span className="tag">{isActive(entry) ? "Active" : "Equipped"}</span>}
             {/* An ally, or an item that isn't arcane, is made active in its own form, not equipped, so it has no targets. */}
             {equipTargets(entry).length > 0 && (
-              <button
-                type="button"
+              <StayingButton
                 className="secondary"
                 aria-label={`${equipped ? "Unequip" : "Equip"} ${name}`}
-                disabled={busy}
+                busy={busy}
                 onClick={() => (equipped ? onUnequip(entry) : onEquip(entry))}
               >
                 {equipped ? "Unequip" : "Equip"}
-              </button>
+              </StayingButton>
             )}
             {usable(category) && (
-              <button
-                type="button"
+              <StayingButton
                 className="secondary"
                 aria-label={`Mark one ${name} used`}
-                disabled={busy}
+                busy={busy}
                 onClick={() => onUsed(entry)}
               >
                 Used
-              </button>
+              </StayingButton>
             )}
           </li>
         );
@@ -779,7 +784,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
   // isn't there is "missing"; an entry that isn't (deleted, or all of it used, traded or given
   // away) is shown as gone from the character's inventory.
   const screen = useScreenData(() => store.entryWithSlot(id, entryId));
-  const [panel, setPanel] = useState<"edit" | "delete" | null>(null);
+  const panels = usePanels<"edit" | "delete">();
   const action = useAction();
 
   if (screen.missing) return <CharacterNotFound />;
@@ -788,6 +793,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
   if (!entry || entry.category === "skills") {
     return (
       <>
+        <PageTitle parts={["Entry not found", character.name]} />
         <BackTo character={character} />
         <h1>Entry not found</h1>
         <p>
@@ -807,13 +813,14 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
         return;
       }
       await screen.refresh();
-      setPanel(null);
+      panels.close();
       return message;
     });
 
   return (
     <>
       <BackTo character={character} />
+      <PageTitle parts={[entry.name, character.name]} />
       <h1 className="name">{entry.name}</h1>
       <p className="hint">
         <a href={href(list)}>{categoryName(entry.category)}</a>
@@ -828,19 +835,21 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
         ))}
       </dl>
       <div className="actions">
-        <button type="button" className="secondary" onClick={() => setPanel(panel === "edit" ? null : "edit")}>
+        <button type="button" className="secondary" {...panels.opener("edit")}>
           Edit
         </button>
       </div>
-      {panel === "edit" && (
-        <EntryForm
-          services={services}
-          character={character}
-          category={entry.category}
-          entry={entry}
-          onDone={(message) => done(entry.quantity, message)}
-          onCancel={() => setPanel(null)}
-        />
+      {panels.open === "edit" && (
+        <InPlace onCancel={panels.cancel}>
+          <EntryForm
+            services={services}
+            character={character}
+            category={entry.category}
+            entry={entry}
+            onDone={(message) => done(entry.quantity, message)}
+            onCancel={panels.cancel}
+          />
+        </InPlace>
       )}
       <Equipping
         services={services}
@@ -879,8 +888,8 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
       <section className="card danger" aria-labelledby="delete-entry-title">
         <h2 id="delete-entry-title">Delete</h2>
         <p>For an entry added by mistake. It leaves no trace: its history goes with it.</p>
-        {panel === "delete" ? (
-          <>
+        {panels.open === "delete" ? (
+          <InPlace onCancel={panels.cancel} busy={action.busy}>
             <p>
               Delete <span className="name">{entry.name}</span> for good?
             </p>
@@ -899,13 +908,13 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
               >
                 Delete for good
               </button>
-              <button type="button" className="secondary" disabled={action.busy} onClick={() => setPanel(null)}>
+              <button type="button" className="secondary" disabled={action.busy} onClick={panels.cancel}>
                 Cancel
               </button>
             </div>
-          </>
+          </InPlace>
         ) : (
-          <button type="button" className="danger" onClick={() => setPanel("delete")}>
+          <button type="button" className="danger" {...panels.opener("delete")}>
             Delete entry
           </button>
         )}

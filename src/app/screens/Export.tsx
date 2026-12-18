@@ -16,6 +16,7 @@ import type { ImportPreview, PrintOptions } from "../../data/types";
 import { fileName } from "../../data/sheet";
 import { importSchema, importSkillNames, importTemplate } from "../../rules/import";
 import type { Character, ReferenceData } from "../../rules/types";
+import { PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
@@ -79,6 +80,7 @@ export function Export({ services, id }: { services: Services; id?: string | und
   if (id !== undefined && !screen.data.some((c) => c.id === id)) return <CharacterNotFound />;
   return (
     <>
+      <PageTitle parts={["Print and export", screen.data.find((c) => c.id === id)?.name]} />
       <h1>Print and export</h1>
       <PrintableSheet services={services} characters={screen.data} chosen={id} />
       <JsonExport services={services} />
