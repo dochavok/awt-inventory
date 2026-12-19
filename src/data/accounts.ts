@@ -225,7 +225,11 @@ export function createAccounts(context: AccountsContext): Accounts {
       }
       return user;
     },
-    resetPassword: (email) => auth.sendPasswordReset(email),
+    // AC-1: an email with no account gets the same answer as one with an account.
+    resetPassword: (email) =>
+      auth.sendPasswordReset(email).catch((error: unknown) => {
+        if (errorCode(error) !== "auth/user-not-found") throw error;
+      }),
     signOut: () => auth.signOut(),
 
     async deleteAccount(typedDisplayName) {
