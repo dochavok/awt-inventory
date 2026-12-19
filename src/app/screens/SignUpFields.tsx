@@ -11,6 +11,7 @@ export function DisplayNameField({ value, onChange }: { value: string; onChange:
     <Hinted
       label="Display name"
       hint="Other players see only this, if you list something for trade. No real name needed."
+      limit={{ max: LIMITS.displayName, value }}
     >
       {(hint) => (
         <input

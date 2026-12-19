@@ -159,7 +159,11 @@ export function GrantForm({
   return (
     <form className="grant-form" aria-label={label} onSubmit={submit}>
       {withReason && (
-        <Hinted label="Reason" hint='Such as "DM ruling, Faire 2026".'>
+        <Hinted
+          label="Reason"
+          hint='Such as "DM ruling, Faire 2026".'
+          limit={{ max: LIMITS.shortText, value: f.reason }}
+        >
           {(hint) => (
             <input
               name="reason"
@@ -185,17 +189,19 @@ export function GrantForm({
       {AMOUNT_KINDS.includes(f.kind) && amount(LIMITS.grantAmount)}
       {(f.kind === "slots" || f.kind === "arcane-slots") && amount(LIMITS.slotGrant)}
       {f.kind === "die" && (
-        <label>
-          Die
-          <input
-            name="die"
-            required
-            maxLength={10}
-            placeholder="1d6"
-            value={f.die}
-            onChange={(e) => set("die")(e.target.value)}
-          />
-        </label>
+        <Hinted label="Die" limit={{ max: 10, value: f.die }}>
+          {(describedBy) => (
+            <input
+              name="die"
+              required
+              maxLength={10}
+              placeholder="1d6"
+              value={f.die}
+              aria-describedby={describedBy}
+              onChange={(e) => set("die")(e.target.value)}
+            />
+          )}
+        </Hinted>
       )}
       {f.kind === "slots" && (
         <label>
@@ -238,7 +244,7 @@ export function GrantForm({
         </label>
       )}
       {f.kind === "extra-damage" && (
-        <Hinted label="Type" hint='Optional, such as "fire".'>
+        <Hinted label="Type" hint='Optional, such as "fire".' limit={{ max: LIMITS.shortText, value: f.damageType }}>
           {(hint) => (
             <input
               maxLength={LIMITS.shortText}
@@ -267,7 +273,11 @@ export function GrantForm({
               ))}
             </select>
           </div>
-          <Hinted label="Text" hint={'What it\'s against or adds, such as "fall damage" or "+1".'}>
+          <Hinted
+            label="Text"
+            hint={'What it\'s against or adds, such as "fall damage" or "+1".'}
+            limit={{ max: LIMITS.shortText, value: f.text }}
+          >
             {(hint) => (
               <input
                 required
@@ -288,6 +298,7 @@ export function GrantForm({
             ? 'Such as "1/day". Effects are listed, never added in, with or without one.'
             : 'Such as "vs Evil". A grant with a condition is listed, but not added in.'
         }
+        limit={{ max: LIMITS.shortText, value: f.condition }}
       >
         {(hint) => (
           <input

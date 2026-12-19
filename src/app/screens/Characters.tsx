@@ -6,7 +6,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { ClassCorrectionNotice } from "../../data/types";
-import { categoryName, LIMITS } from "../../data/validate";
+import { categoryName } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
 import { replacementNotices } from "../../rules/skills";
 import { computeTotals } from "../../rules/totals";
@@ -26,7 +26,7 @@ import { effectLines, grantText, totalsView } from "../grant-text";
 import { go, href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
-import { CharacterNotFound, LevelInput, Loading, useScreenData } from "./common";
+import { CharacterNotFound, LevelInput, Loading, NameField, NotesField, useScreenData } from "./common";
 import { Alerts } from "./Equipment";
 import { GrantForm } from "./grants";
 
@@ -113,10 +113,7 @@ export function NewCharacter({ services }: { services: Services }) {
       <PageTitle parts={["New character"]} />
       <h1>New character</h1>
       <form className="card" onSubmit={submit}>
-        <label>
-          Name
-          <input name="name" required maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
+        <NameField value={name} onChange={setName} />
         <label>
           Class
           <select name="className" value={className} onChange={(e) => setClassName(e.target.value as ClassName)}>
@@ -126,10 +123,7 @@ export function NewCharacter({ services }: { services: Services }) {
           </select>
         </label>
         <LevelInput value={level} onChange={setLevel} max={levelCap(ref)} />
-        <label>
-          Notes
-          <textarea name="notes" maxLength={LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </label>
+        <NotesField value={notes} onChange={setNotes} />
         <Feedback error={add.error} notice={null} />
         <button type="submit" disabled={add.busy}>
           Add character
@@ -470,15 +464,9 @@ function EditCharacter({
 
   return (
     <form className="card" aria-label={`Edit ${character.name}`} onSubmit={submit}>
-      <label>
-        Name
-        <input name="name" required maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
+      <NameField value={name} onChange={setName} />
       <LevelInput value={level} onChange={setLevel} max={levelCap(ref)} />
-      <label>
-        Notes
-        <textarea name="notes" maxLength={LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+      <NotesField value={notes} onChange={setNotes} />
       <p className="hint">A change of level is recorded in the character&apos;s history.</p>
       <Feedback error={save.error} notice={null} />
       <div className="actions">

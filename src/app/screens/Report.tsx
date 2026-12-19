@@ -58,26 +58,30 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
             ))}
           </select>
         </label>
-        <label>
-          Subject
-          <input
-            name="subject"
-            required
-            maxLength={LIMITS.reportSubject}
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-          />
-        </label>
-        <label>
-          Message
-          <textarea
-            name="message"
-            required
-            maxLength={LIMITS.reportMessage}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </label>
+        <Hinted label="Subject" limit={{ max: LIMITS.reportSubject, value: subject }}>
+          {(describedBy) => (
+            <input
+              name="subject"
+              required
+              maxLength={LIMITS.reportSubject}
+              value={subject}
+              aria-describedby={describedBy}
+              onChange={(e) => setSubject(e.target.value)}
+            />
+          )}
+        </Hinted>
+        <Hinted label="Message" limit={{ max: LIMITS.reportMessage, value: message }}>
+          {(describedBy) => (
+            <textarea
+              name="message"
+              required
+              maxLength={LIMITS.reportMessage}
+              value={message}
+              aria-describedby={describedBy}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          )}
+        </Hinted>
         <Hinted label="Character" hint="Optional: the character the report is about.">
           {(hint) => (
             <select

@@ -8,7 +8,7 @@ import type { Character, Title, TitleScope } from "../../rules/types";
 import { InPlace, PageTitle, usePanels } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
-import { Hinted } from "./common";
+import { Hinted, NameField } from "./common";
 import { GrantsEditor } from "./grants";
 
 const PLAYER = "player";
@@ -47,11 +47,12 @@ function TitleFields({
     onChange({ ...value, [field]: e.target.value });
   return (
     <>
-      <label>
-        Name
-        <input name="name" required maxLength={LIMITS.name} value={value.name} onChange={set("name")} />
-      </label>
-      <Hinted label="Description" hint="Optional, but worth adding: it's shown with the title.">
+      <NameField value={value.name} onChange={(name) => onChange({ ...value, name })} />
+      <Hinted
+        label="Description"
+        hint="Optional, but worth adding: it's shown with the title."
+        limit={{ max: LIMITS.description, value: value.description }}
+      >
         {(hint) => (
           <textarea
             name="description"

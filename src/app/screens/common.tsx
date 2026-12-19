@@ -3,6 +3,7 @@
 // an equipped entry's "Needs …" marks.
 
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
+import { LIMITS } from "../../data/validate";
 import { NotFoundError } from "../../errors";
 import type { Character, PermissionMark } from "../../rules/types";
 import { PageTitle } from "../focus";
@@ -120,31 +121,83 @@ export function DayField({
 }
 
 /**
- * A labelled field with a hint (NF-9). The hint sits below the label, not in
- * it, and describes the field: `children` makes the field, given the hint's id
- * for its `aria-describedby`. A screen reader then reads the label alone as
- * the field's name, and the hint after it.
+ * A labelled field with a hint (NF-9), or a text field with a limit (NF-6), or both. The hint
+ * sits below the label, not in it, and describes the field: `children` makes the field, given
+ * the ids for its `aria-describedby`. A screen reader then reads the label alone as the field's
+ * name, and the hint after it.
+ *
+ * With `limit`, the field (whose `maxLength` is `limit.max`) also shows how many characters it
+ * holds once it's within a tenth of its limit, such as "95 of 100 characters", so text cut at
+ * the limit, such as a long paste, isn't cut without a word (NF-6). The count describes the
+ * field too.
  */
 export function Hinted({
   label,
   hint,
+  limit,
   children,
 }: {
   label: ReactNode;
-  hint: ReactNode;
-  children: (hintId: string) => ReactNode;
+  hint?: ReactNode;
+  limit?: { max: number; value: string };
+  children: (describedBy: string | undefined) => ReactNode;
 }) {
   const hintId = useId();
+  const countId = useId();
+  const counted = limit !== undefined && limit.value.length >= limit.max - limit.max / 10;
+  const describedBy = [hint !== undefined && hintId, counted && countId].filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
       <label>
         {label}
-        {children(hintId)}
+        {children(describedBy)}
       </label>
-      <span className="hint" id={hintId}>
-        {hint}
-      </span>
+      {hint !== undefined && (
+        <span className="hint" id={hintId}>
+          {hint}
+        </span>
+      )}
+      {counted && (
+        <span className="hint" id={countId}>
+          {limit.value.length.toLocaleString("en-US")} of {limit.max.toLocaleString("en-US")} characters
+        </span>
+      )}
     </div>
+  );
+}
+
+/** A character's, entry's or title's name, required (CH-1, IN-1, TI-1), with its count near the limit (NF-6). */
+export function NameField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  return (
+    <Hinted label="Name" limit={{ max: LIMITS.name, value }}>
+      {(describedBy) => (
+        <input
+          name="name"
+          required
+          maxLength={LIMITS.name}
+          value={value}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Hinted>
+  );
+}
+
+/** A record's notes, with the count near the limit (NF-6). */
+export function NotesField({ value, onChange }: { value: string; onChange: (notes: string) => void }) {
+  return (
+    <Hinted label="Notes" limit={{ max: LIMITS.notes, value }}>
+      {(describedBy) => (
+        <textarea
+          name="notes"
+          maxLength={LIMITS.notes}
+          value={value}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Hinted>
   );
 }
 

@@ -348,6 +348,44 @@ button[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
+/*
+ * A file field (NF-9): the app draws the button, and the field's text is a hint below it, so
+ * both wrap at any text size. The browser's own field lies over the drawn button, unseen, so
+ * it's still what's tapped and focused; its own button and text take no room.
+ */
+.file-pick {
+  position: relative;
+  display: block;
+}
+
+.file-pick > span {
+  display: block;
+  min-height: var(--tap);
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 0.5rem;
+  text-align: center;
+}
+
+.file-pick > input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  padding: 0;
+  font-size: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-pick:has(input:focus-visible) > span {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.file-pick:has(input:disabled) > span {
+  opacity: 0.5;
+}
+
 a {
   color: inherit;
   font-weight: 600;

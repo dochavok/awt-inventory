@@ -5,7 +5,6 @@
 // isn't listed (SK-5); and the record check (SK-6).
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LIMITS } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
 import { missingSkillLevels } from "../../rules/skills";
 import {
@@ -22,7 +21,7 @@ import { href } from "../router";
 import type { Services } from "../services";
 import { UndoBar, undoFor } from "../undo";
 import { Feedback, useAction } from "../useAction";
-import { BackTo, CharacterNotFound, LevelInput, Loading, useScreenData } from "./common";
+import { BackTo, CharacterNotFound, LevelInput, Loading, NotesField, useScreenData } from "./common";
 
 /** How long the search waits after the last key before looking the skills up. */
 const SEARCH_PAUSE_MS = 300;
@@ -328,15 +327,7 @@ function Picker({
         onChange={(level) => edit({ level })}
         max={levelCap(services.ref)}
       />
-      <label>
-        Notes
-        <textarea
-          name="notes"
-          maxLength={LIMITS.notes}
-          value={d.notes}
-          onChange={(e) => edit({ notes: e.target.value })}
-        />
-      </label>
+      <NotesField value={d.notes} onChange={(notes) => edit({ notes })} />
       <Feedback error={addingTo === o.skillId ? add.error : null} notice={null} />
       <button type="submit" disabled={add.busy}>
         Add skill
