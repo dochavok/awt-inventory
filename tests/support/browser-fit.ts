@@ -44,7 +44,7 @@ export function cutOff(page: Page): Promise<string[]> {
       if (node instanceof Element ? insideScrollingBox(node) : scrollsOnItsOwn(element) || insideScrollingBox(element))
         continue;
       const classes = [...element.classList].map((name) => `.${name}`).join("");
-      const text = (node.textContent ?? "").trim().slice(0, 30);
+      const text = (node.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
       found.push(
         `${node instanceof Element ? "" : "text in "}${element.localName}${classes} "${text}" right=${Math.round(right)}`,
       );
