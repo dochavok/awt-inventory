@@ -473,7 +473,7 @@ Invalid data can't be deployed.
 
 These describe *how well* the app must work, not what it does. **M2+** means the requirement applies from M2 onward.
 
-**NF-1 · Must · M2+: Phone first.** Every screen works on a phone held upright (from 360 pixels wide), in Safari on iPhone and Chrome on Android, as well as on a computer. The common actions at the faire (marking used, equipping, ticking a task) take at most two taps from the character's page.
+**NF-1 · Must · M2+: Phone first.** Every screen works on a phone held upright (from 360 pixels wide), in Safari on iPhone and Chrome on Android, as well as on a computer. Nothing on a screen is cut off or makes the whole page scroll sideways; content that can't wrap, such as a table or a code block, scrolls sideways within its own box. The common actions at the faire (marking used, equipping, ticking a task) take at most two taps from the character's page.
 
 **NF-2 · Must · M2: Home screen.** The app can be added to the phone's home screen and opens full screen with its own icon. On iPhone it explains how (*Share → Add to Home Screen*) and why: Safari can clear a website's stored data after about 7 days without a visit, unless the site is on the home screen.
 

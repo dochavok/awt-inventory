@@ -17,6 +17,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { addCharacter, signUp } from "../support/browser-account";
 import { arcaneSlots, chartRow, firstLevelWithBonusDice, skillLevels, slotKindNames } from "../support/browser-data";
+import { cutOff } from "../support/browser-fit";
 import { browserRule } from "../support/browser-rule";
 
 /** A screen of a character's, opened from the character's page in one tap. */
@@ -483,9 +484,6 @@ browserRule(
   },
 );
 
-/** How many pixels the page is wider than the screen; 0 or less means no sideways scrolling. */
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-
 browserRule(
   { req: ["NF-1", "DOC-1"], m: "M4" },
   "the equipment page and an entry's grants fit a phone, and the equipment page links to its help page",
@@ -503,18 +501,18 @@ browserRule(
     });
     await tap(page.getByRole("button", { name: "Equip", exact: true }), "Equip");
     await expect(page.getByRole("main"), "the cloak's page once equipped").toContainText("Equipped in Back");
-    expect(await overflow(page), "pixels the entry's page is wider than the screen").toBeLessThanOrEqual(0);
+    expect(await cutOff(page), "what's cut off on the entry's page").toEqual([]);
 
     await openFromCharacter(page, brin, /^Equipment/, "Equipment");
     await expect(slotRow(page, "Back"), "Brin's Back slot").toContainText("Cloak");
-    expect(await overflow(page), "pixels the equipment page is wider than the screen").toBeLessThanOrEqual(0);
+    expect(await cutOff(page), "what's cut off on the equipment page").toEqual([]);
     await page.goto(`/#/characters/${brin}`);
     await tap(totalsOf(page).getByRole("button", { name: "Where CM comes from" }), "Where CM comes from");
     await expect(
       totalsOf(page).getByRole("list", { name: "Situational for CM" }),
       "CM's situational grants",
     ).toBeVisible();
-    expect(await overflow(page), "pixels the character's page is wider than the screen").toBeLessThanOrEqual(0);
+    expect(await cutOff(page), "what's cut off on the character's page").toEqual([]);
 
     await openFromCharacter(page, brin, /^Equipment/, "Equipment");
     await page.getByRole("link", { name: /help/i }).click();
