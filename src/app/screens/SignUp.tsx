@@ -7,7 +7,7 @@ import { PASSWORD_MIN } from "../../data/validate";
 import { PageTitle } from "../focus";
 import { go, href } from "../router";
 import { Feedback, useAction } from "../useAction";
-import { Hinted } from "./common";
+import { EmailField, Hinted } from "./common";
 import { AcceptTerms, DisplayNameField } from "./SignUpFields";
 
 export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy: boolean) => void }) {
@@ -39,27 +39,17 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
       <h1>Create an account</h1>
       <form className="card" onSubmit={create}>
         <DisplayNameField value={displayName} onChange={setDisplayName} />
-        <label>
-          Email
-          <input
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
+        <EmailField value={email} onChange={setEmail} />
         {/* AC-1: the minimum is said here and checked before sending (accounts.signUpWithEmail). */}
         <Hinted label="Password" hint={`At least ${PASSWORD_MIN} characters.`}>
-          {(hint) => (
+          {(field) => (
             <input
               type="password"
               name="password"
               autoComplete="new-password"
               required
               value={password}
-              aria-describedby={hint}
+              {...field}
               onChange={(e) => setPassword(e.target.value)}
             />
           )}

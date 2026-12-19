@@ -23,7 +23,7 @@ import {
 import { EFFECT_NAMES, grantText, KIND_NAMES } from "../grant-text";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
-import { Hinted } from "./common";
+import { TextField } from "./common";
 
 type Kind = keyof typeof KIND_NAMES;
 
@@ -159,18 +159,14 @@ export function GrantForm({
   return (
     <form className="grant-form" aria-label={label} onSubmit={submit}>
       {withReason && (
-        <Hinted label="Reason" hint='Such as "DM ruling, Faire 2026".'>
-          {(hint) => (
-            <input
-              name="reason"
-              required
-              maxLength={LIMITS.shortText}
-              value={f.reason}
-              aria-describedby={hint}
-              onChange={(e) => set("reason")(e.target.value)}
-            />
-          )}
-        </Hinted>
+        <TextField
+          label="Reason"
+          name="reason"
+          hint='Such as "DM ruling, Faire 2026".'
+          value={f.reason}
+          onChange={set("reason")}
+          required
+        />
       )}
       <div className="field">
         <label htmlFor={kindId}>Kind</label>
@@ -185,17 +181,7 @@ export function GrantForm({
       {AMOUNT_KINDS.includes(f.kind) && amount(LIMITS.grantAmount)}
       {(f.kind === "slots" || f.kind === "arcane-slots") && amount(LIMITS.slotGrant)}
       {f.kind === "die" && (
-        <label>
-          Die
-          <input
-            name="die"
-            required
-            maxLength={10}
-            placeholder="1d6"
-            value={f.die}
-            onChange={(e) => set("die")(e.target.value)}
-          />
-        </label>
+        <TextField label="Die" name="die" placeholder="1d6" value={f.die} onChange={set("die")} max={10} required />
       )}
       {f.kind === "slots" && (
         <label>
@@ -238,17 +224,13 @@ export function GrantForm({
         </label>
       )}
       {f.kind === "extra-damage" && (
-        <Hinted label="Type" hint='Optional, such as "fire".'>
-          {(hint) => (
-            <input
-              maxLength={LIMITS.shortText}
-              name="damageType"
-              value={f.damageType}
-              aria-describedby={hint}
-              onChange={(e) => set("damageType")(e.target.value)}
-            />
-          )}
-        </Hinted>
+        <TextField
+          label="Type"
+          name="damageType"
+          hint='Optional, such as "fire".'
+          value={f.damageType}
+          onChange={set("damageType")}
+        />
       )}
       {f.kind === "effect" && (
         <>
@@ -267,38 +249,27 @@ export function GrantForm({
               ))}
             </select>
           </div>
-          <Hinted label="Text" hint={'What it\'s against or adds, such as "fall damage" or "+1".'}>
-            {(hint) => (
-              <input
-                required
-                maxLength={LIMITS.shortText}
-                name="text"
-                value={f.text}
-                aria-describedby={hint}
-                onChange={(e) => set("text")(e.target.value)}
-              />
-            )}
-          </Hinted>
+          <TextField
+            label="Text"
+            name="text"
+            hint={'What it\'s against or adds, such as "fall damage" or "+1".'}
+            value={f.text}
+            onChange={set("text")}
+            required
+          />
         </>
       )}
-      <Hinted
+      <TextField
         label="Condition"
+        name="condition"
         hint={
           f.kind === "effect"
             ? 'Such as "1/day". Effects are listed, never added in, with or without one.'
             : 'Such as "vs Evil". A grant with a condition is listed, but not added in.'
         }
-      >
-        {(hint) => (
-          <input
-            maxLength={LIMITS.shortText}
-            name="condition"
-            value={f.condition}
-            aria-describedby={hint}
-            onChange={(e) => set("condition")(e.target.value)}
-          />
-        )}
-      </Hinted>
+        value={f.condition}
+        onChange={set("condition")}
+      />
       <Feedback error={add.error} notice={add.notice} />
       <button type="submit" disabled={add.busy}>
         {button}

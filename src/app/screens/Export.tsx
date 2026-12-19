@@ -20,7 +20,7 @@ import { PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
-import { CharacterNotFound, Loading, useScreenData } from "./common";
+import { CharacterNotFound, Hinted, Loading, useScreenData } from "./common";
 
 /** A file made on the phone, ready to save. */
 interface Made {
@@ -240,7 +240,7 @@ function useImportHelpers(ref: ReferenceData): Helper[] {
 function ImportFile({ services }: { services: Services }) {
   const { store, ref } = services;
   const helpers = useImportHelpers(ref);
-  const [chosen, setChosen] = useState<{ text: string; preview: ImportPreview } | null>(null);
+  const [chosen, setChosen] = useState<{ name: string; text: string; preview: ImportPreview } | null>(null);
   const [offline, setOffline] = useState(false);
   // One action for choosing and importing, so a new choice clears what the last one said.
   const action = useAction();
@@ -260,7 +260,7 @@ function ImportFile({ services }: { services: Services }) {
       }
       checkImportSize(picked.size);
       const text = await picked.text();
-      setChosen({ text, preview: await store.previewImport(text) });
+      setChosen({ name: picked.name, text, preview: await store.previewImport(text) });
     });
   };
 
@@ -281,7 +281,7 @@ function ImportFile({ services }: { services: Services }) {
         if (error instanceof ValidationError && error.field === "file") {
           // The preview as it is now; if it can't be read again, it's taken away, as it no longer holds.
           const again = await store.previewImport(chosen.text).catch(() => undefined);
-          setChosen(again ? { text: chosen.text, preview: again } : null);
+          setChosen(again ? { ...chosen, preview: again } : null);
         }
         throw error;
       }
@@ -310,10 +310,22 @@ function ImportFile({ services }: { services: Services }) {
           </a>
         ))}
       </p>
-      <label>
-        File to import
-        <input type="file" name="file" accept="application/json,.json" disabled={action.busy} onChange={choose} />
-      </label>
+      {/* NF-9: the app's own button and text, which wrap at any text size, over the browser's field. */}
+      <Hinted label="File to import" hint={chosen?.name ?? "No file chosen"}>
+        {(field) => (
+          <span className="file-pick">
+            <input
+              type="file"
+              name="file"
+              accept="application/json,.json"
+              disabled={action.busy}
+              {...field}
+              onChange={choose}
+            />
+            <span aria-hidden="true">Choose a file</span>
+          </span>
+        )}
+      </Hinted>
       {offline && (
         <p className="error" role="alert">
           Importing needs signal: try again once you&apos;re connected.

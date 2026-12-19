@@ -96,13 +96,13 @@ function SearchBox({ services, character }: { services: Services; character: Cha
           label="Search"
           hint={`Names, descriptions and notes${everyone ? " of all your characters, retired ones too" : ""}.`}
         >
-          {(hint) => (
+          {(field) => (
             <input
               type="search"
               // The screen is opened to search, so the box is ready to type in.
               autoFocus
               value={query}
-              aria-describedby={hint}
+              {...field}
               onChange={(e) => setQuery(e.target.value)}
             />
           )}

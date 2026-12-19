@@ -114,15 +114,15 @@ Tests shows each file with the number of its tests that name the requirement.
 | RD-6 | Must | M2 | data/import.test.ts (1), refdata/refdata.test.ts (1) |
 | RD-7 | Must | M2 | data/skills.test.ts (1), refdata/refdata.test.ts (1) |
 | RD-8 | Must | M2 | refdata/refdata.test.ts (2) |
-| NF-1 | Must | M2+ | browser/equipping.spec.ts (2), browser/inventory.spec.ts (2), browser/phone.spec.ts (1), browser/screens.spec.ts (3), browser/search-export.spec.ts (1) |
+| NF-1 | Must | M2+ | browser/equipping.spec.ts (2), browser/inventory.spec.ts (2), browser/phone.spec.ts (1), browser/screens.spec.ts (4), browser/search-export.spec.ts (1) |
 | NF-2 | Must | M2 | browser/phone.spec.ts (2) |
 | NF-3 | Must | M3 | access/firestore-store.test.ts (2), access/offline.test.ts (29), access/privacy.test.ts (7), browser/screens.spec.ts (5), browser/search-export.spec.ts (4), data/grants.test.ts (2), data/inventory.test.ts (2), rules/equipping.test.ts (1), server/reports.test.ts (1) |
 | NF-4 | Must | M2+ | browser/screens.spec.ts (4), refdata/build.test.ts (2), rules/speed.test.ts (1) |
 | NF-5 | Must | M2+ | data/grants.test.ts (10), ops/operations.test.ts (1) |
-| NF-6 | Must | M2+ | access/firestore-store.test.ts (5), access/privacy.test.ts (9), data/characters.test.ts (1), data/grants.test.ts (1), data/import.test.ts (1), data/inventory.test.ts (1), data/limits.test.ts (8), data/skills.test.ts (1), refdata/refdata.test.ts (1) |
+| NF-6 | Must | M2+ | access/firestore-store.test.ts (5), access/privacy.test.ts (9), browser/screens.spec.ts (1), data/characters.test.ts (1), data/grants.test.ts (1), data/import.test.ts (1), data/inventory.test.ts (1), data/limits.test.ts (8), data/skills.test.ts (1), refdata/refdata.test.ts (1) |
 | NF-7 | Must | M2+ | access/privacy.test.ts (1), ops/operations.test.ts (1) |
 | NF-8 | Must | M2+ | data/history.test.ts (2), platform/platform.test.ts (3) |
-| NF-9 | Should | M2+ | browser/equipping.spec.ts (1), browser/screens.spec.ts (11), data/grants.test.ts (1) |
+| NF-9 | Should | M2+ | browser/equipping.spec.ts (1), browser/screens.spec.ts (13), data/grants.test.ts (1) |
 | NF-10 | Must | M3 | ops/operations.test.ts (4) |
 | NF-11 | Must | M3 | ops/operations.test.ts (9) |
 | NF-12 | Must | M3 | app/messages.test.ts (3), data/accounts.test.ts (3), data/import.test.ts (2), platform/platform.test.ts (11) |

@@ -1,8 +1,11 @@
-// Parts shared by a character's screens: loading what a screen shows, the page
-// for a character that isn't there, the link back to the character, dates, and
-// an equipped entry's "Needs …" marks.
+// Parts shared by the screens: loading what a screen shows, the page for a
+// character that isn't there, the link back to the character, dates, an equipped
+// entry's "Needs …" marks, and form fields with a hint or a count near their limit
+// (Hinted, TextField, NameField, EmailField, NotesField; NF-6, NF-9), used on the
+// sign-in and sign-up screens too.
 
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
+import { LIMITS } from "../../data/validate";
 import { NotFoundError } from "../../errors";
 import type { Character, PermissionMark } from "../../rules/types";
 import { PageTitle } from "../focus";
@@ -105,13 +108,13 @@ export function DayField({
 }) {
   return (
     <Hinted label={label} hint="Leave empty for today.">
-      {(hint) => (
+      {(field) => (
         <input
           type="date"
           name="date"
           max={today()}
           value={value}
-          aria-describedby={hint}
+          {...field}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
@@ -119,32 +122,139 @@ export function DayField({
   );
 }
 
+/** What `Hinted` gives its field, to spread onto it. */
+export interface FieldProps {
+  "aria-describedby": string | undefined;
+  maxLength: number | undefined;
+}
+
 /**
- * A labelled field with a hint (NF-9). The hint sits below the label, not in
- * it, and describes the field: `children` makes the field, given the hint's id
- * for its `aria-describedby`. A screen reader then reads the label alone as
- * the field's name, and the hint after it.
+ * A labelled field with a hint (NF-9), or a text field with a limit (NF-6), or both. The hint
+ * sits below the label, not in it, and describes the field: `children` makes the field, given
+ * the props to spread onto it (its `aria-describedby`, and with a limit its `maxLength`). A
+ * screen reader then reads the label alone as the field's name, and the hint after it.
+ *
+ * With `limit`, the field also shows how many characters it holds once it's within a tenth of
+ * its limit, such as "95 of 100 characters", so text cut at the limit, such as a long paste,
+ * isn't cut without a word (NF-6). The count describes the field too.
  */
 export function Hinted({
   label,
   hint,
+  limit,
   children,
 }: {
   label: ReactNode;
-  hint: ReactNode;
-  children: (hintId: string) => ReactNode;
+  hint?: ReactNode;
+  limit?: { max: number; value: string };
+  children: (field: FieldProps) => ReactNode;
 }) {
   const hintId = useId();
+  const countId = useId();
+  const counted = limit !== undefined && limit.value.length >= limit.max * 0.9;
+  const describedBy = [hint != null && hintId, counted && countId].filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
       <label>
         {label}
-        {children(hintId)}
+        {children({ "aria-describedby": describedBy, maxLength: limit?.max })}
       </label>
-      <span className="hint" id={hintId}>
-        {hint}
-      </span>
+      {hint != null && (
+        <span className="hint" id={hintId}>
+          {hint}
+        </span>
+      )}
+      {counted && (
+        <span className="hint" id={countId}>
+          {limit.value.length.toLocaleString("en-US")} of {limit.max.toLocaleString("en-US")} characters
+        </span>
+      )}
     </div>
+  );
+}
+
+/**
+ * A one-line text field with a limit, and its count near the limit (NF-6). `name` is the stored
+ * field's, so a refusal naming it marks this field (NF-9).
+ */
+export function TextField({
+  label,
+  name,
+  value,
+  onChange,
+  max = LIMITS.shortText,
+  hint,
+  suggestions,
+  required = false,
+  placeholder,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  max?: number;
+  hint?: ReactNode;
+  suggestions?: string[] | undefined;
+  required?: boolean;
+  placeholder?: string;
+}) {
+  const listId = useId();
+  return (
+    <Hinted label={label} hint={hint} limit={{ max, value }}>
+      {(field) => (
+        <>
+          <input
+            name={name}
+            required={required}
+            placeholder={placeholder}
+            value={value}
+            list={suggestions ? listId : undefined}
+            {...field}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          {suggestions && (
+            <datalist id={listId}>
+              {suggestions.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          )}
+        </>
+      )}
+    </Hinted>
+  );
+}
+
+/** A character's, entry's or title's name, required (CH-1, IN-1, TI-1). */
+export function NameField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  return <TextField label="Name" name="name" value={value} onChange={onChange} max={LIMITS.name} required />;
+}
+
+/** The email to sign in or up with, with its count near the limit (NF-6). */
+export function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <Hinted label="Email" limit={{ max: LIMITS.email, value }}>
+      {(field) => (
+        <input
+          type="email"
+          name="email"
+          autoComplete="email"
+          required
+          value={value}
+          {...field}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Hinted>
+  );
+}
+
+/** A record's notes, with the count near the limit (NF-6). */
+export function NotesField({ value, onChange }: { value: string; onChange: (notes: string) => void }) {
+  return (
+    <Hinted label="Notes" limit={{ max: LIMITS.notes, value }}>
+      {(field) => <textarea name="notes" value={value} {...field} onChange={(e) => onChange(e.target.value)} />}
+    </Hinted>
   );
 }
 
@@ -167,7 +277,7 @@ export function LevelInput({
 }) {
   return (
     <Hinted label={label} hint={`From 1 to ${max}.`}>
-      {(hint) => (
+      {(field) => (
         <input
           type="number"
           name={name}
@@ -177,7 +287,7 @@ export function LevelInput({
           max={max}
           step={1}
           value={value}
-          aria-describedby={hint}
+          {...field}
           onChange={(e) => onChange(e.target.value)}
         />
       )}

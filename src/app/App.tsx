@@ -181,7 +181,7 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   return (
     <>
       {/* DOC-1: no help link while a kept sign-in is being restored, since it would point to the signed-out help. */}
-      <Header signedIn={inApp} help={ready ? helpFor(route, inApp) : undefined} />
+      <Header signedIn={inApp} help={ready ? helpFor(route, inApp) : undefined} held={holding !== null} />
       {newVersion && <NewVersionBar newVersion={newVersion} />}
       {inApp && <ConnectionBar store={services.store} />}
       {inApp && <RefusedNotices subscribe={services.onWriteRefused} />}

@@ -9,7 +9,7 @@ import type { Character } from "../../rules/types";
 import { PageTitle } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
-import { Hinted } from "./common";
+import { Hinted, TextField } from "./common";
 
 export function ReportForm({ services, kind: chosen }: { services: Services; kind?: ReportKind | undefined }) {
   const { store } = services;
@@ -58,34 +58,22 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
             ))}
           </select>
         </label>
-        <label>
-          Subject
-          <input
-            name="subject"
-            required
-            maxLength={LIMITS.reportSubject}
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-          />
-        </label>
-        <label>
-          Message
-          <textarea
-            name="message"
-            required
-            maxLength={LIMITS.reportMessage}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </label>
+        <TextField
+          label="Subject"
+          name="subject"
+          value={subject}
+          onChange={setSubject}
+          max={LIMITS.reportSubject}
+          required
+        />
+        <Hinted label="Message" limit={{ max: LIMITS.reportMessage, value: message }}>
+          {(field) => (
+            <textarea name="message" required value={message} {...field} onChange={(e) => setMessage(e.target.value)} />
+          )}
+        </Hinted>
         <Hinted label="Character" hint="Optional: the character the report is about.">
-          {(hint) => (
-            <select
-              name="characterId"
-              value={characterId}
-              aria-describedby={hint}
-              onChange={(e) => setCharacterId(e.target.value)}
-            >
+          {(field) => (
+            <select name="characterId" value={characterId} {...field} onChange={(e) => setCharacterId(e.target.value)}>
               <option value="">None</option>
               {characters.map((c) => (
                 <option key={c.id} value={c.id}>

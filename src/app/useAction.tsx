@@ -14,7 +14,10 @@ import { messageFor } from "./messages";
  *
  * Done on the page, not in each field's props, so every form gets it from `useAction` alone. It
  * relies on the form's `Feedback` showing the message inside the form, and on React not writing a
- * field's `aria-describedby` again while it's marked (a hint's id from `useId` never changes).
+ * field's `aria-describedby` again while it's marked. A hint's id from `useId` never changes, and
+ * a count near the limit (NF-6) comes and goes only as the field's text changes: the field's own
+ * input listener below unmarks it first, so React then writes its new description over the
+ * restored one.
  */
 function markRefused(form: HTMLFormElement, field: string, error: string): (() => void) | null {
   const control = form.elements.namedItem(field);

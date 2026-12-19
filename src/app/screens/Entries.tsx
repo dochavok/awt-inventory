@@ -4,7 +4,7 @@
 // and an entry's page, where it's edited (IN-8), used with a date or note,
 // traded or given away (IN-14), or deleted with Undo (IN-15).
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { InPlace, PageTitle, StayingButton, usePanels } from "../focus";
 import { matchesFilter } from "../../data/search";
 import type { EntryListItem, EntryPatch, GainOptions, NewEntry } from "../../data/types";
@@ -14,7 +14,18 @@ import { go, href } from "../router";
 import type { Services } from "../services";
 import { UndoBar, undoFor } from "../undo";
 import { Feedback, useAction } from "../useAction";
-import { BackTo, CharacterNotFound, DayField, Hinted, Loading, Marks, pickedDate, useScreenData } from "./common";
+import {
+  BackTo,
+  CharacterNotFound,
+  DayField,
+  Hinted,
+  Loading,
+  Marks,
+  NotesField,
+  TextField,
+  pickedDate,
+  useScreenData,
+} from "./common";
 import { equipTargets, slotTargetName } from "../../rules/equipping";
 import { hasActiveSetting, isActive } from "../../rules/grants";
 import { equippedNotice, named, savedNotice } from "../grant-text";
@@ -464,47 +475,6 @@ const SUGGESTED: Record<ItemCategory, SuggestionField[]> = {
 };
 
 /** `name` is the stored field's, so a refusal naming it marks this field (NF-9). */
-function TextField({
-  label,
-  name,
-  value,
-  onChange,
-  max = LIMITS.shortText,
-  suggestions,
-  required = false,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  onChange: (value: string) => void;
-  max?: number;
-  suggestions?: string[] | undefined;
-  required?: boolean;
-}) {
-  const listId = useId();
-  return (
-    <label>
-      {label}
-      <input
-        name={name}
-        required={required}
-        maxLength={max}
-        value={value}
-        list={suggestions ? listId : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {suggestions && (
-        <datalist id={listId}>
-          {suggestions.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      )}
-    </label>
-  );
-}
-
-/** `name` is the stored field's, so a refusal naming it marks this field (NF-9). */
 function CountField({
   label,
   name,
@@ -684,38 +654,32 @@ function EntryForm({
         <RarityField value={f.rarity} onChange={set("rarity")} ref={ref} />
       )}
       <TextField label="Item family" {...bind("itemFamily")} suggestions={suggestions.itemFamily ?? []} />
-      <Hinted label="Description" hint="The card's text.">
-        {(hint) => (
+      <Hinted label="Description" hint="The card's text." limit={{ max: LIMITS.description, value: f.description }}>
+        {(field) => (
           <textarea
             name="description"
-            maxLength={LIMITS.description}
             value={f.description}
-            aria-describedby={hint}
+            {...field}
             onChange={(e) => set("description")(e.target.value)}
           />
         )}
       </Hinted>
-      <label>
-        Notes
-        <textarea
-          name="notes"
-          maxLength={LIMITS.notes}
-          value={f.notes}
-          onChange={(e) => set("notes")(e.target.value)}
-        />
-      </label>
+      <NotesField value={f.notes} onChange={set("notes")} />
       <fieldset>
         <legend>{entry ? "If you're raising the quantity" : "How it was gained (optional)"}</legend>
         <TextField label="Where it came from" {...bind("source")} suggestions={suggestions.acquisitionSource ?? []} />
-        <Hinted label="Link" hint="Such as the post in Discord's rewards channel.">
-          {(hint) => (
+        <Hinted
+          label="Link"
+          hint="Such as the post in Discord's rewards channel."
+          limit={{ max: LIMITS.link, value: f.link }}
+        >
+          {(field) => (
             <input
               type="url"
               name="link"
               inputMode="url"
-              maxLength={LIMITS.link}
               value={f.link}
-              aria-describedby={hint}
+              {...field}
               onChange={(e) => set("link")(e.target.value)}
             />
           )}
@@ -1005,10 +969,7 @@ function UseForm({
     <form className="card" aria-label="Mark used" onSubmit={submit}>
       <h2>Used, with a date or note</h2>
       <DayField label="Date" value={day} onChange={setDay} />
-      <label>
-        Note
-        <input name="note" maxLength={LIMITS.notes} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <TextField label="Note" name="note" value={note} onChange={setNote} max={LIMITS.notes} />
       <Feedback error={use.error} notice={null} />
       <button type="submit" disabled={use.busy}>
         Mark used
@@ -1067,11 +1028,8 @@ function TradeForm({
         max={entry.quantity}
         required
       />
-      <label>
-        Who to
-        {/* Stored as the trade's note. */}
-        <input name="note" maxLength={LIMITS.notes} value={who} onChange={(e) => setWho(e.target.value)} />
-      </label>
+      {/* Stored as the trade's note. */}
+      <TextField label="Who to" name="note" value={who} onChange={setWho} max={LIMITS.notes} />
       <DayField label="Date" value={day} onChange={setDay} />
       <Feedback error={trade.error} notice={null} />
       <button type="submit" disabled={trade.busy}>

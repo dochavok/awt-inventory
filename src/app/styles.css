@@ -88,7 +88,8 @@ body {
 
 /* NF-9: a link tapped on its own, not inside a sentence, is at least 44 by 44 pixels. */
 .app-nav a,
-.link-alone a {
+.link-alone a,
+a.app-name {
   display: inline-block;
   min-width: var(--tap);
   min-height: var(--tap);
@@ -99,6 +100,11 @@ body {
   text-align: center;
 }
 
+/* The app's name, a link home that still reads as the name. */
+a.app-name {
+  font-weight: 700;
+  text-decoration: none;
+}
 /* NF-3: offline, or changes still being sent. */
 .connection {
   padding: 0.5rem 1rem;
@@ -171,7 +177,8 @@ ul.link-list a {
   text-decoration: none;
 }
 
-a.button {
+a.button,
+.file-pick > span {
   display: inline-block;
   min-height: var(--tap);
   padding: 0.6rem 1rem;
@@ -183,7 +190,8 @@ a.button {
   font-weight: 600;
 }
 
-a.button.secondary {
+a.button.secondary,
+.file-pick > span {
   background: transparent;
   color: var(--text);
   border-color: var(--control-edge);
@@ -342,8 +350,45 @@ button.danger {
   color: var(--on-danger);
 }
 
+/*
+ * A file field (NF-9): the app draws the button, and the field's text is a hint below it, so
+ * both wrap at any text size. The browser's own field lies over the drawn button, unseen, so
+ * it's still what's tapped and focused; its own button and text take no room.
+ */
+.file-pick {
+  position: relative;
+  display: block;
+}
+
+/* Drawn as a secondary button (with a.button above), the width of the field. */
+.file-pick > span {
+  display: block;
+  text-align: center;
+}
+
+.file-pick > input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  padding: 0;
+  font-size: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-pick > input:disabled {
+  cursor: not-allowed;
+}
+
+/* The input comes first, so these work without :has(), which older browsers don't know. */
+.file-pick > input:focus-visible + span {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 button:disabled,
-button[aria-disabled="true"] {
+button[aria-disabled="true"],
+.file-pick > input:disabled + span {
   opacity: 0.5;
   cursor: not-allowed;
 }
