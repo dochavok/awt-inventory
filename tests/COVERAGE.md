@@ -46,8 +46,8 @@ Tests shows each file with the number of its tests that name the requirement.
 | IN-15 | Must | M2 | access/firestore-store.test.ts (3), access/privacy.test.ts (1), app/undo.test.ts (4), browser/inventory.spec.ts (5), browser/screens.spec.ts (1), data/grants.test.ts (3), data/inventory.test.ts (7), data/limits.test.ts (1), data/skills.test.ts (5) |
 | IN-16 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (2), data/inventory.test.ts (3) |
 | IN-17 | Must | M5 | browser/equipping.spec.ts (2), data/grants.test.ts (2), data/import.test.ts (1), data/inventory.test.ts (11), data/search-export.test.ts (1), rules/totals.test.ts (1) |
-| SK-1 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (1), browser/screens.spec.ts (1), data/skills.test.ts (1), rules/skills.test.ts (10) |
-| SK-1a | Must | M2 | browser/inventory.spec.ts (2), data/skills.test.ts (1), refdata/refdata.test.ts (1), rules/skills.test.ts (8) |
+| SK-1 | Must | M2 | access/firestore-store.test.ts (1), app/skill-picker.test.ts (1), browser/inventory.spec.ts (1), browser/screens.spec.ts (1), data/skills.test.ts (1), rules/skills.test.ts (10) |
+| SK-1a | Must | M2 | app/skill-picker.test.ts (1), browser/inventory.spec.ts (2), data/skills.test.ts (1), refdata/refdata.test.ts (1), rules/skills.test.ts (8) |
 | SK-2 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (3), browser/search-export.spec.ts (1), data/search-export.test.ts (2), data/skills.test.ts (4), refdata/refdata.test.ts (1) |
 | SK-3 | Must | M2 | browser/inventory.spec.ts (1), data/import.test.ts (1), data/skills.test.ts (2), docs/docs.test.ts (1), rules/skills.test.ts (14) |
 | SK-4 | Must | M2 | browser/inventory.spec.ts (1), data/skills.test.ts (2) |
@@ -55,7 +55,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | SK-6 | Should | M4 | browser/equipping.spec.ts (1), rules/skills.test.ts (2) |
 | SK-7 | Should | M4 | data/inventory.test.ts (1), data/skills.test.ts (1), rules/equipping.test.ts (7) |
 | SK-8 | Must | M2 | data/import.test.ts (1), data/skills.test.ts (1) |
-| SK-9 | Should | M5 | access/firestore-store.test.ts (1), data/import.test.ts (1), data/skills.test.ts (14), refdata/refdata.test.ts (1) |
+| SK-9 | Should | M5 | access/firestore-store.test.ts (1), app/skill-picker.test.ts (1), data/import.test.ts (1), data/skills.test.ts (14), refdata/refdata.test.ts (1) |
 | HI-1 | Must | M2 | access/firestore-store.test.ts (1), browser/inventory.spec.ts (1), data/history.test.ts (1), data/import.test.ts (2), data/inventory.test.ts (1), data/skills.test.ts (1) |
 | HI-2 | Must | M2 | data/characters.test.ts (2), data/inventory.test.ts (1) |
 | HI-3 | Must | M2 | app/dates.test.ts (1), browser/inventory.spec.ts (1), data/characters.test.ts (1), data/history.test.ts (3), data/import.test.ts (2), data/inventory.test.ts (1), data/skills.test.ts (1) |
@@ -125,7 +125,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | NF-9 | Should | M2+ | browser/equipping.spec.ts (1), browser/screens.spec.ts (13), data/grants.test.ts (1) |
 | NF-10 | Must | M3 | ops/operations.test.ts (4) |
 | NF-11 | Must | M3 | ops/operations.test.ts (9) |
-| NF-12 | Must | M3 | app/messages.test.ts (3), data/accounts.test.ts (3), data/import.test.ts (2), platform/platform.test.ts (11) |
+| NF-12 | Must | M3 | app/messages.test.ts (3), app/skill-picker.test.ts (1), data/accounts.test.ts (3), data/import.test.ts (2), platform/platform.test.ts (11) |
 | NF-13 | Must | M5 | access/accounts.test.ts (1), access/privacy.test.ts (2), data/accounts.test.ts (2), ops/operations.test.ts (2) |
 | NF-14 | Must | M4 | app/version-checks.test.ts (6), browser/phone.spec.ts (6) |
 | NF-15 | Must | M4 | browser/security-policy.spec.ts (1), ops/operations.test.ts (1) |

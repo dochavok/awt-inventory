@@ -16,9 +16,11 @@ import {
   type SkillOption,
   type SkillPicker,
 } from "../../rules/types";
+import { reportError } from "../error-service";
 import { bringIntoView, focusOn, InPlace, onEscape, PageTitle, usePanels } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
+import { latestOnly, pickerKey } from "../skill-picker";
 import { UndoBar, undoFor } from "../undo";
 import { Feedback, useAction } from "../useAction";
 import { BackTo, CharacterNotFound, LevelInput, Loading, NotesField, useScreenData } from "./common";
@@ -132,7 +134,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
       <Picker
         services={services}
         character={character}
-        version={skills.length}
+        version={pickerKey(character, skills)}
         onAdded={() => void action.run(screen.refresh)}
       />
     </>
@@ -172,8 +174,8 @@ function Picker({
 }: {
   services: Services;
   character: Character;
-  /** Changes when the character's skills do, so what's available is read again. */
-  version: number;
+  /** Changes with the character's level, class or skills held, so what's available is read again (pickerKey). */
+  version: string;
   onAdded: () => void;
 }) {
   const { store, ref } = services;
@@ -204,15 +206,19 @@ function Picker({
 
   useEffect(() => {
     // Each look-up reads the character's entries (NF-5), so typing waits for a pause first.
-    // Only the latest search is shown, however the replies arrive.
+    // Only the latest search is shown, however the replies arrive, and only its failure.
     let current = true;
     const timer = setTimeout(
       () =>
         void load
           .run(async () => {
             const started = ++reads.current;
-            const found = await store.skillPicker(character.id, { allTrees, ...(query.trim() ? { query } : {}) });
-            if (current) {
+            const found = await latestOnly(
+              () => store.skillPicker(character.id, { allTrees, ...(query.trim() ? { query } : {}) }),
+              () => current,
+              reportError,
+            );
+            if (found) {
               setPicker(found);
               setRead(started);
               // A form stays open while its skill is listed; one the new lists leave out closes.
