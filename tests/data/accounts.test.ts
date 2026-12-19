@@ -92,7 +92,7 @@ rule(
     await expect(
       accounts.resetPassword(`${"w".repeat(309)}@example.test`),
       "a reset for a 322-character address",
-    ).rejects.toMatchObject({ field: "email" });
+    ).rejects.toMatchObject({ field: "email", message: "The email address can be at most 320 characters." });
     expect(auth.sentEmails.length, "emails sent for the refused resets").toBe(before);
     await accounts.resetPassword("wren@example.test");
     expect(auth.sentEmails.at(-1), "the reset for a valid address").toEqual({
@@ -106,6 +106,12 @@ rule(
       field: "email",
       message: "That doesn't look like an email address.",
     });
+
+    // A reset that fails for another reason, such as no signal, says so.
+    auth.sendPasswordReset = () => Promise.reject(new FakeAuthError("auth/network-request-failed"));
+    const failed = accounts.resetPassword("wren@example.test");
+    await expect(failed, "a reset with no signal").rejects.toMatchObject({ code: "auth/network-request-failed" });
+    await expect(failed, "a reset with no signal").rejects.not.toBeInstanceOf(ValidationError);
   },
 );
 

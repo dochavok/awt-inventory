@@ -23,7 +23,7 @@ Every refusal and warning the app shows, and what to do about it.
 - **"There's no account for that Google account yet":** choose **Create an account** and sign up with Google there.
 - **"Google sign-in was closed before it finished"** or **"The browser blocked the Google sign-in window":** try again; if the window is blocked, allow pop-ups for the app in the browser's settings.
 - **"Too many tries":** sign-in pauses after many wrong passwords. Wait a few minutes, then try again, or choose **Forgot your password?**.
-- **"No signal":** signing in, creating an account and *Forgot your password?* need signal. Try again once you're connected.
+- **"No signal":** signing in, creating an account and **Forgot your password?** need signal. Try again once you're connected.
 - **"Choose a longer password: at least 12 characters":** a password needs at least 12 characters. Spaces count, so a few words together make a good one.
 - **"Passwords now need at least 12 characters":** first check you typed the whole password. If you did, it was set before the 12-character minimum. Choose **Forgot your password?** and follow the email to set a longer one. Signing in with Google isn't affected.
 - **"Couldn't reach Google":** the app couldn't load Google sign-in, so your phone may have no route to Google just now. Close the app fully and open it again to retry. If your account has an email address and password, signing in with those still works.

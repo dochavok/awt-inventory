@@ -146,7 +146,10 @@ export const NOT_AN_EMAIL = "That doesn't look like an email address.";
 const EMAIL_ADDRESS =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-/** AC-1: an email typed outside a form the browser checks, refused on the email field unless it's an address. */
+/**
+ * AC-1: an email typed outside a form the browser checks, refused on the email field when it's
+ * blank or too long (as `email` refuses it) or isn't an address.
+ */
 export function emailAddress(value: string): string {
   const typed = email(value);
   if (!EMAIL_ADDRESS.test(typed)) throw new ValidationError("email", NOT_AN_EMAIL);

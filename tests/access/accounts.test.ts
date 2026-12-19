@@ -146,7 +146,8 @@ rule(
   "a reset for an email with no account resolves and sends nothing; a reset that can't reach the service still fails",
   async () => {
     const { accounts } = phone();
-    // Addresses of this test's own: the emulator keeps earlier tests' emails.
+    // Addresses of this test's own: clearing the emulator's accounts before each test leaves
+    // the emails sent in earlier tests.
     const tag = Date.now().toString(36);
     const known = { ...wren, email: `wren-${tag}@example.test` };
     const nobody = `nobody-${tag}@example.test`;
