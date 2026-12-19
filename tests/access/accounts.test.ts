@@ -141,6 +141,28 @@ rule(
   },
 );
 
+rule(
+  { req: ["AC-1"], m: "M2" },
+  "a reset for an email with no account resolves and sends nothing; a reset that can't reach the service still fails",
+  async () => {
+    const { accounts } = phone();
+    await expect(accounts.resetPassword("nobody@example.test"), "a reset for an email with no account").resolves.toBe(
+      undefined,
+    );
+    expect(await sentEmails(), "emails sent").toEqual([]);
+
+    // A phone whose sign-in service doesn't answer (nothing listens on port 9).
+    const app = initializeApp({ projectId: PROJECT_ID, apiKey: "fake-api-key" }, `no-signal-${Date.now()}`);
+    apps.push(app);
+    const offline = getAuth(app);
+    connectAuthEmulator(offline, "http://127.0.0.1:9", { disableWarnings: true });
+    await expect(
+      createFirebaseAuth(offline).sendPasswordReset("nobody@example.test"),
+      "a reset with no signal",
+    ).rejects.toMatchObject({ code: "auth/network-request-failed" });
+  },
+);
+
 rule({ req: ["AC-1"], m: "M2" }, "a Google account can sign up, and is known as Google", async () => {
   const { store, accounts } = phone();
   const profile = await accounts.signUpWithGoogle({ displayName: "Wren G", acceptedTerms: true });

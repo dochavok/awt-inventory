@@ -8,7 +8,7 @@ Tests shows each file with the number of its tests that name the requirement.
 
 | ID | Priority | Milestone | Tests |
 |---|---|---|---|
-| AC-1 | Must | M2 | access/accounts.test.ts (4), access/privacy.test.ts (3), app/messages.test.ts (1), browser/characters.spec.ts (4), browser/screens.spec.ts (4), data/accounts.test.ts (18) |
+| AC-1 | Must | M2 | access/accounts.test.ts (5), access/privacy.test.ts (3), app/messages.test.ts (1), browser/characters.spec.ts (4), browser/screens.spec.ts (4), data/accounts.test.ts (19) |
 | AC-2 | Must | M2 | access/accounts.test.ts (2), browser/characters.spec.ts (1), data/accounts.test.ts (7) |
 | AC-3 | Must | M2 | access/accounts.test.ts (1), browser/characters.spec.ts (1), data/accounts.test.ts (1) |
 | AC-4 | Must | M2 | browser/characters.spec.ts (1), browser/phone.spec.ts (1), data/accounts.test.ts (2), docs/help-pages.test.ts (1) |

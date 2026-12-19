@@ -75,6 +75,29 @@ rule(
   },
 );
 
+rule(
+  { req: ["AC-1"], m: "M2" },
+  "a reset for an email that isn't a valid address is refused on the email field, and sends nothing",
+  async () => {
+    const { auth, accounts } = await accountsWorld();
+    await accounts.signUpWithEmail(signUp);
+    await accounts.signOut();
+    const before = auth.sentEmails.length;
+    for (const typed of ["wren@", "wren", "wren@example .test", "@example.test"]) {
+      await expect(accounts.resetPassword(typed), `a reset for "${typed}"`).rejects.toMatchObject({
+        field: "email",
+        message: "That doesn't look like an email address.",
+      });
+    }
+    expect(auth.sentEmails.length, "emails sent for the refused resets").toBe(before);
+    await accounts.resetPassword("wren@example.test");
+    expect(auth.sentEmails.at(-1), "the reset for a valid address").toEqual({
+      to: "wren@example.test",
+      kind: "password-reset",
+    });
+  },
+);
+
 rule({ req: ["AC-2"], m: "M2" }, "a display name is needed at sign-up and can be changed any time", async () => {
   const { auth, store, accounts } = await accountsWorld();
   const blank = accounts.signUpWithEmail({ ...signUp, displayName: "  " });

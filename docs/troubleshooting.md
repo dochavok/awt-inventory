@@ -1,6 +1,6 @@
 # Troubleshooting
 
-reviewed: 2026-12-05
+reviewed: 2026-12-19
 
 Every refusal and warning the app shows, and what to do about it.
 
@@ -17,6 +17,7 @@ Every refusal and warning the app shows, and what to do about it.
 - **"Your account couldn't be finished: the server refused it":** your sign-in is verified, but the server wouldn't make your account. That's a fault in the app, and it's reported to the maintainer when the app can. Try again later. After signing up with an email, **Sign out** leaves in the meantime; after signing up with Google, the app signs you out.
 - **"Finish creating your account":** your email is verified, but this phone didn't keep the display name you chose at sign-up (you signed up on another phone, or reset your password). Choose a display name, accept the terms, and choose **Finish**.
 - **"That email and password don't match an account":** check both, or choose **Forgot your password?**.
+- **"If there's an account for …, a reset email is on its way", but no email arrives:** check the address in the message is the one you signed up with, and look in your spam folder. If you signed up with Google, there's no password to reset: choose **Sign in with Google**.
 - **"There's already an account with that email":** you've signed up before. Sign in instead, or choose **Forgot your password?**.
 - **"There's no account for that Google account yet":** choose **Create an account** and sign up with Google there.
 - **"Google sign-in was closed before it finished"** or **"The browser blocked the Google sign-in window":** try again; if the window is blocked, allow pop-ups for the app in the browser's settings.
