@@ -71,6 +71,7 @@ export class NotFoundError extends AppError {
 /**
  * A field's value isn't allowed: `field` names it. `part`, when given, names the field within it
  * that's at fault, such as a grant's `die` within `grants`, so its form can mark that one (NF-9).
+ * A check that knows only the field leaves `part` for its caller to add on the way out.
  */
 export class ValidationError extends AppError {
   override readonly name = "ValidationError";
@@ -78,7 +79,7 @@ export class ValidationError extends AppError {
   constructor(
     readonly field: string,
     message: string,
-    readonly part?: string,
+    public part?: string,
   ) {
     super(message);
   }

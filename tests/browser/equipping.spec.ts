@@ -1043,6 +1043,34 @@ browserRule(
   },
 );
 
+browserRule(
+  { req: ["GR-1", "GR-4", "NF-9"], m: "M4" },
+  "the grant form starts with an amount of 1, goes back to it with no condition once a grant is added, and marks a refused field",
+  async ({ page }) => {
+    await signUp(page);
+    const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    await openFromCharacter(page, brin, /^Armor/, "Armor");
+    await addArmor(page, "Moth Cape", "Back");
+    await openEntry(page, "Moth Cape");
+    const form = page.getByRole("form", { name: "Add a grant" });
+    await expect(form.getByLabel("Amount"), "a new grant's amount").toHaveValue("1");
+
+    await addGrant(form, { kind: "Extra damage", amount: 2, condition: "vs Evil" });
+    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the cape's grants").toHaveText([
+      /Extra damage \+2 hearts \(vs Evil\)/,
+    ]);
+    await expect(form.getByLabel("Amount"), "the amount after adding").toHaveValue("1");
+    await expect(form.getByLabel("Condition"), "the condition after adding").toHaveValue("");
+
+    // NF-9: text of only spaces gets past the browser, so the app refuses it and marks Text.
+    await addEffect(form, { effect: "Immunity", text: "  " });
+    const text = form.getByLabel("Text");
+    await expect(text, "the refused text").toBeFocused();
+    await expect(text, "the refused text").toHaveAttribute("aria-invalid", "true");
+    await expect(text, "the refused text, as typed").toHaveValue("  ");
+  },
+);
+
 /** Checks the damage on the character's page showing (GR-13): its total, its lines and the situational ones. */
 async function expectDamage(
   page: Page,

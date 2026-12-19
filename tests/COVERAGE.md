@@ -61,10 +61,10 @@ Tests shows each file with the number of its tests that name the requirement.
 | HI-3 | Must | M2 | app/dates.test.ts (1), browser/inventory.spec.ts (1), data/characters.test.ts (1), data/history.test.ts (3), data/import.test.ts (2), data/inventory.test.ts (1), data/skills.test.ts (1) |
 | HI-4 | Must | M2 | access/accounts.test.ts (2), access/privacy.test.ts (4), data/characters.test.ts (1), data/history.test.ts (2), data/inventory.test.ts (1) |
 | HI-5 | Should | M3 | browser/inventory.spec.ts (1), data/history.test.ts (1), data/privacy.test.ts (1) |
-| GR-1 | Must | M4 | app/totals-view.test.ts (2), browser/equipping.spec.ts (1), browser/inventory.spec.ts (1), data/grants.test.ts (9), data/import.test.ts (1), properties/totals.test.ts (1), refdata/refdata.test.ts (4), rules/equipping.test.ts (6), rules/totals.test.ts (22) |
+| GR-1 | Must | M4 | app/totals-view.test.ts (2), browser/equipping.spec.ts (2), data/grants.test.ts (9), data/import.test.ts (1), properties/totals.test.ts (1), refdata/refdata.test.ts (4), rules/equipping.test.ts (6), rules/totals.test.ts (22) |
 | GR-2 | Must | M4 | access/firestore-store.test.ts (1), access/privacy.test.ts (3), browser/equipping.spec.ts (7), data/grants.test.ts (16), data/import.test.ts (4), data/search-export.test.ts (2), rules/equipping.test.ts (1), rules/totals.test.ts (4) |
 | GR-3 | Must | M4 | browser/equipping.spec.ts (4), browser/inventory.spec.ts (2), data/grants.test.ts (4), data/inventory.test.ts (1), rules/equipping.test.ts (1), rules/totals.test.ts (20) |
-| GR-4 | Must | M4 | app/totals-view.test.ts (2), browser/equipping.spec.ts (4), browser/inventory.spec.ts (1), data/search-export.test.ts (3), properties/damage.test.ts (2), properties/totals.test.ts (2), rules/equipping.test.ts (1), rules/totals.test.ts (12) |
+| GR-4 | Must | M4 | app/totals-view.test.ts (2), browser/equipping.spec.ts (5), data/search-export.test.ts (3), properties/damage.test.ts (2), properties/totals.test.ts (2), rules/equipping.test.ts (1), rules/totals.test.ts (12) |
 | GR-5 | Must | M4 | access/firestore-store.test.ts (1), browser/equipping.spec.ts (5), data/grants.test.ts (14), data/privacy.test.ts (1), properties/damage.test.ts (1), properties/totals.test.ts (1), rules/equipping.test.ts (1), rules/totals.test.ts (4) |
 | GR-6 | Should | M4 | browser/equipping.spec.ts (1), data/grants.test.ts (1), data/search-export.test.ts (1), rules/totals.test.ts (2) |
 | GR-7 | Must | M4 | browser/equipping.spec.ts (1), data/search-export.test.ts (1), rules/totals.test.ts (8) |
@@ -122,7 +122,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | NF-6 | Must | M2+ | access/firestore-store.test.ts (5), access/privacy.test.ts (9), data/characters.test.ts (1), data/grants.test.ts (1), data/import.test.ts (1), data/inventory.test.ts (1), data/limits.test.ts (8), data/skills.test.ts (1), refdata/refdata.test.ts (1) |
 | NF-7 | Must | M2+ | access/privacy.test.ts (1), ops/operations.test.ts (1) |
 | NF-8 | Must | M2+ | data/history.test.ts (2), platform/platform.test.ts (3) |
-| NF-9 | Should | M2+ | browser/screens.spec.ts (11), data/grants.test.ts (1) |
+| NF-9 | Should | M2+ | browser/equipping.spec.ts (1), browser/screens.spec.ts (11), data/grants.test.ts (1) |
 | NF-10 | Must | M3 | ops/operations.test.ts (4) |
 | NF-11 | Must | M3 | ops/operations.test.ts (9) |
 | NF-12 | Must | M3 | app/messages.test.ts (3), data/accounts.test.ts (3), data/import.test.ts (2), platform/platform.test.ts (11) |

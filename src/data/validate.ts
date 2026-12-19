@@ -354,7 +354,7 @@ function partOf<T>(part: string, check: () => T): T {
     return check();
   } catch (e) {
     // The same error, keeping where it was thrown.
-    if (e instanceof ValidationError && e.part === undefined) Object.assign(e, { part });
+    if (e instanceof ValidationError && e.part === undefined) e.part = part;
     throw e;
   }
 }
