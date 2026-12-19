@@ -123,7 +123,9 @@ export function Account({ services }: { services: Services }) {
               This removes every character, entry, title and history record, and your sign-in. It can&apos;t be undone.
             </p>
             <label>
-              Type your display name, <span className="name">{profile.displayName}</span>, to confirm
+              <span>
+                Type your display name, <span className="name">{profile.displayName}</span>, to confirm
+              </span>
               <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
             </label>
             <Feedback error={remove.error} notice={null} />
