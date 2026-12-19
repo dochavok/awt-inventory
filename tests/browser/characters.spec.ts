@@ -226,11 +226,9 @@ browserRule(
   { req: ["TF-13", "AC-1"], m: "M3" },
   "Forgot your password? answers the same way for an email with no account as for one with an account",
   async ({ page }) => {
+    const signInScreen = page.getByRole("heading", { level: 1, name: "Sign in" });
+    /** Forgot your password? for this email, from the sign-in screen. */
     const forgot = async (email: string) => {
-      await page.goto("/#/sign-in");
-      await expect(page.getByRole("heading", { level: 1, name: "Sign in" }), "the sign-in screen").toBeVisible({
-        timeout: 15_000,
-      });
       await page.getByLabel("Email").fill(email);
       await page.getByRole("button", { name: "Forgot your password?" }).click();
       await expect(page.getByRole("status").filter({ hasText: email }), `the answer for ${email}`).toHaveText(
@@ -240,16 +238,15 @@ browserRule(
     };
 
     // A made-up email that has no account.
+    await page.goto("/#/sign-in");
+    await expect(signInScreen, "the sign-in screen").toBeVisible({ timeout: 15_000 });
     await forgot(madeUpPlayer().email);
 
-    // One that has.
+    // One that has: signing out leaves the player on the sign-in screen.
     const player = await signUp(page);
     await page.getByRole("link", { name: "Account" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Sign in" }),
-      "the sign-in screen once signed out",
-    ).toBeVisible();
+    await expect(signInScreen, "the sign-in screen once signed out").toBeVisible();
     await forgot(player.email);
   },
 );
