@@ -19,7 +19,10 @@ import { Feedback, useAction } from "./useAction";
 export function Header({ signedIn, help }: { signedIn: boolean; help: string | undefined }) {
   return (
     <header className="app-header">
-      <span className="app-name">AWT Inventory</span>
+      {/* Home: the start screen, which opens the characters, or sign-in when signed out. */}
+      <a className="app-name" href={href("")}>
+        AWT Inventory
+      </a>
       <nav aria-label="Main" className="app-nav">
         {signedIn && (
           <>

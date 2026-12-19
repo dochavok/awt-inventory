@@ -88,7 +88,8 @@ body {
 
 /* NF-9: a link tapped on its own, not inside a sentence, is at least 44 by 44 pixels. */
 .app-nav a,
-.link-alone a {
+.link-alone a,
+a.app-name {
   display: inline-block;
   min-width: var(--tap);
   min-height: var(--tap);
@@ -97,6 +98,12 @@ body {
 
 .app-nav a {
   text-align: center;
+}
+
+/* The app's name, a link home that still reads as the name. */
+a.app-name {
+  font-weight: 700;
+  text-decoration: none;
 }
 /* NF-3: offline, or changes still being sent. */
 .connection {
