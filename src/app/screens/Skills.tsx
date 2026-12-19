@@ -174,7 +174,7 @@ function Picker({
 }: {
   services: Services;
   character: Character;
-  /** Changes when the character's skills do, so what's available is read again (pickerKey). */
+  /** Changes with the character's level, class or skills held, so what's available is read again (pickerKey). */
   version: string;
   onAdded: () => void;
 }) {

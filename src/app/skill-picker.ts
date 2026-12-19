@@ -1,5 +1,5 @@
 // The skill picker's look-ups (SK-1, SK-1a): when they're read again, and which one's outcome
-// the screen shows.
+// the screen shows; a failure it doesn't show is still reported (NF-12).
 
 import type { SkillView } from "../data/types";
 import type { Character } from "../rules/types";
