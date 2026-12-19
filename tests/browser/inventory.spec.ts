@@ -722,6 +722,38 @@ browserRule(
 );
 
 browserRule(
+  { req: ["GR-1", "GR-4"], m: "M4" },
+  "the grant form starts with an amount of 1, and once a grant is added its amount, type, text and condition start afresh",
+  async ({ page }) => {
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await openFromCharacter(page, wren, /^Weapons/, "Weapons");
+    await addEntry(page, { name: "Hand Axe" });
+    await rowFor(page, "Hand Axe").getByRole("link", { name: "Hand Axe" }).click();
+    await expect(page.getByRole("heading", { level: 1 }), "Hand Axe's page").toHaveText("Hand Axe");
+    const form = page.getByRole("form", { name: "Add a grant" });
+    await expect(form.getByLabel("Amount"), "a new grant's amount").toHaveValue("1");
+
+    await form.getByLabel("Kind").selectOption({ label: "Extra damage" });
+    await form.getByLabel("Amount").fill("2");
+    await form.getByLabel("Type").fill("fire");
+    await form.getByLabel("Condition").fill("vs Evil");
+    await form.getByRole("button", { name: "Add grant" }).click();
+    const grants = page.getByRole("list", { name: "Grants" });
+    await expect(grants, "Hand Axe's grants").toContainText("Extra damage +2 hearts fire");
+    await expect(form.getByLabel("Amount"), "the amount once the grant is added").toHaveValue("1");
+    await expect(form.getByLabel("Type"), "the type once the grant is added").toHaveValue("");
+    await expect(form.getByLabel("Condition"), "the condition once the grant is added").toHaveValue("");
+
+    await form.getByLabel("Kind").selectOption({ label: "Effect" });
+    await form.getByLabel("Text").fill("fall damage");
+    await form.getByRole("button", { name: "Add grant" }).click();
+    await expect(grants, "Hand Axe's grants with the effect").toContainText("fall damage");
+    await expect(form.getByLabel("Text"), "the effect's text once the grant is added").toHaveValue("");
+  },
+);
+
+browserRule(
   { req: ["GR-13", "GR-3", "IN-3"], m: "M4" },
   "a weapon's extra damage counts only while it's equipped: unequipping the Hand Axe takes its line away",
   async ({ page }) => {

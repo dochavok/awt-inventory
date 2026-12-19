@@ -150,6 +150,7 @@ export function GrantForm({
         max={max}
         step={1}
         name="amount"
+        value={f.amount}
         onChange={(e) => set("amount")(e.target.value)}
       />
     </label>
@@ -242,6 +243,7 @@ export function GrantForm({
             <input
               maxLength={LIMITS.shortText}
               name="damageType"
+              value={f.damageType}
               aria-describedby={hint}
               onChange={(e) => set("damageType")(e.target.value)}
             />
@@ -271,6 +273,7 @@ export function GrantForm({
                 required
                 maxLength={LIMITS.shortText}
                 name="text"
+                value={f.text}
                 aria-describedby={hint}
                 onChange={(e) => set("text")(e.target.value)}
               />
@@ -290,6 +293,7 @@ export function GrantForm({
           <input
             maxLength={LIMITS.shortText}
             name="condition"
+            value={f.condition}
             aria-describedby={hint}
             onChange={(e) => set("condition")(e.target.value)}
           />

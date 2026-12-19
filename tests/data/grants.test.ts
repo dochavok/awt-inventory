@@ -7,6 +7,7 @@
 // the ones they replace, and removing a grant or a title reads each record it needs once.
 
 import { expect, vi } from "vitest";
+import { LIMITS } from "../../src/data/validate";
 import { NotFoundError, ValidationError } from "../../src/errors";
 import { sourceName } from "../../src/rules/totals";
 import type { LossReason } from "../../src/rules/types";
@@ -223,6 +224,8 @@ rule(
       ["permission", { kind: "permission", permission: "flying" }],
       ["effect", { kind: "effect", effect: "flight", text: "wings" }],
       ["text", { kind: "effect", effect: "immunity", text: "  " }],
+      ["damageType", { kind: "extra-damage", amount: 1, damageType: "x".repeat(LIMITS.shortText + 1) }],
+      ["condition", { kind: "cm", amount: 1, condition: "x".repeat(LIMITS.shortText + 1) }],
     ] as const) {
       const attempt = bram.addGrant(sword, grant as never);
       await expect(attempt, `the refusal of a bad ${part}`).rejects.toMatchObject({ field: "grants", part });
