@@ -321,6 +321,9 @@ interface Fields {
   gained: string;
 }
 
+/** The fields typed as text, each named as the stored field. The day gained is stored as `date` (DayField). */
+type TextKey = Exclude<{ [K in keyof Fields]: Fields[K] extends string ? K : never }[keyof Fields], "gained">;
+
 function fieldsOf(category: ItemCategory, entry: ItemEntry | undefined, ref: ReferenceData): Fields {
   const e = (entry ?? {}) as Record<string, unknown>;
   const text = (key: string) => (typeof e[key] === "string" ? (e[key] as string) : "");
@@ -460,8 +463,10 @@ const SUGGESTED: Record<ItemCategory, SuggestionField[]> = {
   components: ["itemFamily", "componentTier", "acquisitionSource"],
 };
 
+/** `name` is the stored field's, so a refusal naming it marks this field (NF-9). */
 function TextField({
   label,
+  name,
   value,
   onChange,
   max = LIMITS.shortText,
@@ -469,6 +474,7 @@ function TextField({
   required = false,
 }: {
   label: string;
+  name: string;
   value: string;
   onChange: (value: string) => void;
   max?: number;
@@ -480,6 +486,7 @@ function TextField({
     <label>
       {label}
       <input
+        name={name}
         required={required}
         maxLength={max}
         value={value}
@@ -497,8 +504,10 @@ function TextField({
   );
 }
 
+/** `name` is the stored field's, so a refusal naming it marks this field (NF-9). */
 function CountField({
   label,
+  name,
   value,
   onChange,
   min,
@@ -506,6 +515,7 @@ function CountField({
   required = false,
 }: {
   label: string;
+  name: string;
   value: string;
   onChange: (value: string) => void;
   min: number;
@@ -517,6 +527,7 @@ function CountField({
       {label}
       <input
         type="number"
+        name={name}
         inputMode="numeric"
         min={min}
         max={max}
@@ -533,7 +544,7 @@ function RarityField({ value, onChange, ref }: { value: string; onChange: (v: st
   return (
     <label>
       Rarity
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select name="rarity" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">None</option>
         {chooseable(ref.rarities)
           .concat(ref.rarities.filter((r) => r.retired && r.id === value))
@@ -571,6 +582,8 @@ function EntryForm({
     <K extends keyof Fields>(key: K) =>
     (value: Fields[K]) =>
       setF((old) => ({ ...old, [key]: value }));
+  /** A text or number field's props: named as the stored field, so a refusal naming it marks it (NF-9). */
+  const bind = (key: TextKey) => ({ name: key, value: f[key], onChange: set(key) });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -599,43 +612,31 @@ function EntryForm({
   return (
     <form className="card" aria-label={entry ? `Edit ${entry.name}` : "New entry"} onSubmit={submit}>
       {!entry && <h2>New entry</h2>}
-      <TextField label="Name" value={f.name} onChange={set("name")} max={LIMITS.name} required />
-      <CountField
-        label="Quantity"
-        value={f.quantity}
-        onChange={set("quantity")}
-        min={1}
-        max={LIMITS.quantity}
-        required
-      />
+      <TextField label="Name" {...bind("name")} max={LIMITS.name} required />
+      <CountField label="Quantity" {...bind("quantity")} min={1} max={LIMITS.quantity} required />
       {category === "weapons" && (
         <>
           <label>
             Hands
-            <select value={f.hands} onChange={(e) => set("hands")(e.target.value)}>
+            <select name="hands" value={f.hands} onChange={(e) => set("hands")(e.target.value)}>
               <option value="1">One-handed</option>
               <option value="2">Two-handed</option>
             </select>
           </label>
           <label>
             Range
-            <select value={f.range} onChange={(e) => set("range")(e.target.value)}>
+            <select name="range" value={f.range} onChange={(e) => set("range")(e.target.value)}>
               <option value="melee">Melee</option>
               <option value="ranged">Ranged</option>
             </select>
           </label>
-          <TextField
-            label="Weapon group"
-            value={f.weaponGroup}
-            onChange={set("weaponGroup")}
-            suggestions={suggestions.weaponGroup ?? []}
-          />
+          <TextField label="Weapon group" {...bind("weaponGroup")} suggestions={suggestions.weaponGroup ?? []} />
         </>
       )}
       {category === "armor" && (
         <label>
           Slot
-          <select value={f.slotKind} onChange={(e) => set("slotKind")(e.target.value)}>
+          <select name="slotKind" value={f.slotKind} onChange={(e) => set("slotKind")(e.target.value)}>
             {ref.slotKinds
               .filter((s) => !s.retired || s.id === f.slotKind)
               .map((s) => (
@@ -649,13 +650,18 @@ function EntryForm({
       {category === "items" && (
         <>
           <label className="check">
-            <input type="checkbox" checked={f.arcane} onChange={(e) => set("arcane")(e.target.checked)} />
+            <input type="checkbox" name="arcane" checked={f.arcane} onChange={(e) => set("arcane")(e.target.checked)} />
             Arcane
           </label>
           {/* IN-17: an arcane item counts while it's equipped, so only a plain one is active or not. */}
           {!f.arcane && (
             <label className="check">
-              <input type="checkbox" checked={f.active} onChange={(e) => set("active")(e.target.checked)} />
+              <input
+                type="checkbox"
+                name="active"
+                checked={f.active}
+                onChange={(e) => set("active")(e.target.checked)}
+              />
               Active
             </label>
           )}
@@ -663,34 +669,25 @@ function EntryForm({
       )}
       {category === "allies" && (
         <>
-          <TextField
-            label="Type"
-            value={f.allyType}
-            onChange={set("allyType")}
-            suggestions={suggestions.allyType ?? []}
-          />
-          <CountField label="Hearts" value={f.hearts} onChange={set("hearts")} min={0} max={LIMITS.hearts} />
+          <TextField label="Type" {...bind("allyType")} suggestions={suggestions.allyType ?? []} />
+          <CountField label="Hearts" {...bind("hearts")} min={0} max={LIMITS.hearts} />
           <label className="check">
-            <input type="checkbox" checked={f.active} onChange={(e) => set("active")(e.target.checked)} />
+            <input type="checkbox" name="active" checked={f.active} onChange={(e) => set("active")(e.target.checked)} />
             Active
           </label>
         </>
       )}
       {category === "components" && (
-        <TextField label="Tier" value={f.tier} onChange={set("tier")} suggestions={suggestions.componentTier ?? []} />
+        <TextField label="Tier" {...bind("tier")} suggestions={suggestions.componentTier ?? []} />
       )}
       {(category === "weapons" || category === "armor" || category === "items") && (
         <RarityField value={f.rarity} onChange={set("rarity")} ref={ref} />
       )}
-      <TextField
-        label="Item family"
-        value={f.itemFamily}
-        onChange={set("itemFamily")}
-        suggestions={suggestions.itemFamily ?? []}
-      />
+      <TextField label="Item family" {...bind("itemFamily")} suggestions={suggestions.itemFamily ?? []} />
       <Hinted label="Description" hint="The card's text.">
         {(hint) => (
           <textarea
+            name="description"
             maxLength={LIMITS.description}
             value={f.description}
             aria-describedby={hint}
@@ -700,20 +697,21 @@ function EntryForm({
       </Hinted>
       <label>
         Notes
-        <textarea maxLength={LIMITS.notes} value={f.notes} onChange={(e) => set("notes")(e.target.value)} />
+        <textarea
+          name="notes"
+          maxLength={LIMITS.notes}
+          value={f.notes}
+          onChange={(e) => set("notes")(e.target.value)}
+        />
       </label>
       <fieldset>
         <legend>{entry ? "If you're raising the quantity" : "How it was gained (optional)"}</legend>
-        <TextField
-          label="Where it came from"
-          value={f.source}
-          onChange={set("source")}
-          suggestions={suggestions.acquisitionSource ?? []}
-        />
+        <TextField label="Where it came from" {...bind("source")} suggestions={suggestions.acquisitionSource ?? []} />
         <Hinted label="Link" hint="Such as the post in Discord's rewards channel.">
           {(hint) => (
             <input
               type="url"
+              name="link"
               inputMode="url"
               maxLength={LIMITS.link}
               value={f.link}
@@ -822,7 +820,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
       <BackTo character={character} />
       <PageTitle parts={[entry.name, character.name]} />
       <h1 className="name">{entry.name}</h1>
-      <p className="hint">
+      <p className="hint link-alone">
         <a href={href(list)}>{categoryName(entry.category)}</a>
       </p>
       <Feedback error={action.error} notice={action.notice} />
@@ -1009,7 +1007,7 @@ function UseForm({
       <DayField label="Date" value={day} onChange={setDay} />
       <label>
         Note
-        <input maxLength={LIMITS.notes} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" maxLength={LIMITS.notes} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <Feedback error={use.error} notice={null} />
       <button type="submit" disabled={use.busy}>
@@ -1055,15 +1053,24 @@ function TradeForm({
       <h2>Traded or given away</h2>
       <label>
         What happened
-        <select value={kind} onChange={(e) => setKind(e.target.value as "traded" | "given-away")}>
+        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as "traded" | "given-away")}>
           <option value="traded">Traded</option>
           <option value="given-away">Given away</option>
         </select>
       </label>
-      <CountField label="Quantity" value={quantity} onChange={setQuantity} min={1} max={entry.quantity} required />
+      <CountField
+        label="Quantity"
+        name="quantity"
+        value={quantity}
+        onChange={setQuantity}
+        min={1}
+        max={entry.quantity}
+        required
+      />
       <label>
         Who to
-        <input maxLength={LIMITS.notes} value={who} onChange={(e) => setWho(e.target.value)} />
+        {/* Stored as the trade's note. */}
+        <input name="note" maxLength={LIMITS.notes} value={who} onChange={(e) => setWho(e.target.value)} />
       </label>
       <DayField label="Date" value={day} onChange={setDay} />
       <Feedback error={trade.error} notice={null} />

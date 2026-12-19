@@ -348,11 +348,22 @@ export function atMost(count: number, max: number, field: string, owner: string,
   if (count > max) throw new ValidationError(field, `${owner} can have at most ${max} ${things}.`);
 }
 
+/** Runs `check`, naming `part` of a grant in its refusal, so the grant form can mark that field (NF-9). */
+function partOf<T>(part: string, check: () => T): T {
+  try {
+    return check();
+  } catch (e) {
+    // The same error, keeping where it was thrown.
+    if (e instanceof ValidationError && e.part === undefined) e.part = part;
+    throw e;
+  }
+}
+
 /**
  * One grant, checked: a kind from GR-1 (or an effect, GR-6), a whole amount of
  * 1 or more, a die like 1d6, a slot kind or rarity from the reference data that
  * isn't retired, an optional damage type (GR-13), and an optional condition
- * (GR-4). Every refusal names `grants`.
+ * (GR-4). Every refusal names `grants`, and the grant's own field where there is one.
  */
 export function grant(input: unknown, ref: ReferenceData): NewGrant {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
@@ -361,7 +372,7 @@ export function grant(input: unknown, ref: ReferenceData): NewGrant {
   const g = input as Record<string, unknown>;
   const kind = g.kind as NewGrant["kind"];
   if (typeof kind !== "string" || !Object.hasOwn(GRANT_FIELDS, kind)) {
-    throw new ValidationError("grants", `${String(g.kind)} isn't a kind of grant.`);
+    throw new ValidationError("grants", `${String(g.kind)} isn't a kind of grant.`, "kind");
   }
   const allowed = new Set(["kind", "condition", "id", ...GRANT_FIELDS[kind]]);
   for (const [field, value] of Object.entries(g)) {
@@ -371,7 +382,8 @@ export function grant(input: unknown, ref: ReferenceData): NewGrant {
       throw new ValidationError("grants", `A ${kind} grant doesn't have a ${field}.`);
     }
   }
-  const amount = (max: number = LIMITS.grantAmount) => wholeNumber("grants", g.amount, 1, max, "grant's amount");
+  const amount = (max: number = LIMITS.grantAmount) =>
+    partOf("amount", () => wholeNumber("grants", g.amount, 1, max, "grant's amount"));
   let out: NewGrant;
   switch (kind) {
     case "cm":
@@ -382,37 +394,45 @@ export function grant(input: unknown, ref: ReferenceData): NewGrant {
       break;
     case "die":
       if (typeof g.die !== "string" || !DIE.test(g.die.trim())) {
-        throw new ValidationError("grants", `${String(g.die)} isn't a die like 1d6.`);
+        throw new ValidationError("grants", `${String(g.die)} isn't a die like 1d6.`, "die");
       }
       out = { kind, die: g.die.trim() };
       break;
     case "slots":
       out = {
         kind,
-        slotKind: referenceId("grants", g.slotKind, ref.slotKinds, "paper-doll slot", undefined),
+        slotKind: partOf("slotKind", () =>
+          referenceId("grants", g.slotKind, ref.slotKinds, "paper-doll slot", undefined),
+        ),
         amount: amount(LIMITS.slotGrant),
       };
       break;
     case "allowance":
-      out = { kind, rarity: referenceId("grants", g.rarity, ref.rarities, "rarity", undefined), amount: amount() };
+      out = {
+        kind,
+        rarity: partOf("rarity", () => referenceId("grants", g.rarity, ref.rarities, "rarity", undefined)),
+        amount: amount(),
+      };
       break;
     case "permission":
-      out = { kind, permission: choice("grants", g.permission, PERMISSIONS, "permission") };
+      out = { kind, permission: partOf("permission", () => choice("grants", g.permission, PERMISSIONS, "permission")) };
       break;
     case "extra-damage": {
-      const damageType = shortText("grants", g.damageType, "damage type");
+      const damageType = partOf("damageType", () => shortText("grants", g.damageType, "damage type"));
       out = { kind, amount: amount(), ...(damageType ? { damageType } : {}) };
       break;
     }
     case "effect":
       out = {
         kind,
-        effect: choice("grants", g.effect, EFFECTS, "effect"),
-        text: requiredText("grants", g.text, LIMITS.shortText, "effect's text"),
+        effect: partOf("effect", () => choice("grants", g.effect, EFFECTS, "effect")),
+        text: partOf("text", () => requiredText("grants", g.text, LIMITS.shortText, "effect's text")),
       };
       break;
   }
-  const condition = optionalText("grants", g.condition, LIMITS.shortText, "condition")?.trim();
+  const condition = partOf("condition", () =>
+    optionalText("grants", g.condition, LIMITS.shortText, "condition"),
+  )?.trim();
   if (condition) out.condition = condition;
   return out;
 }

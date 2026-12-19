@@ -312,7 +312,7 @@ function ImportFile({ services }: { services: Services }) {
       </p>
       <label>
         File to import
-        <input type="file" accept="application/json,.json" disabled={action.busy} onChange={choose} />
+        <input type="file" name="file" accept="application/json,.json" disabled={action.busy} onChange={choose} />
       </label>
       {offline && (
         <p className="error" role="alert">

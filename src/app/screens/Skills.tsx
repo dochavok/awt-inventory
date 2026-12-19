@@ -308,7 +308,12 @@ function Picker({
       <h3 className="name">{o.name}</h3>
       <label>
         How gained
-        <select ref={firstField} value={d.howGained} onChange={(e) => edit({ howGained: e.target.value as HowGained })}>
+        <select
+          ref={firstField}
+          name="howGained"
+          value={d.howGained}
+          onChange={(e) => edit({ howGained: e.target.value as HowGained })}
+        >
           {Object.entries(HOW_GAINED_NAMES).map(([value, name]) => (
             <option key={value} value={value}>
               {name}
@@ -318,13 +323,19 @@ function Picker({
       </label>
       <LevelInput
         label="Level gained"
+        name="levelGained"
         value={d.level}
         onChange={(level) => edit({ level })}
         max={levelCap(services.ref)}
       />
       <label>
         Notes
-        <textarea maxLength={LIMITS.notes} value={d.notes} onChange={(e) => edit({ notes: e.target.value })} />
+        <textarea
+          name="notes"
+          maxLength={LIMITS.notes}
+          value={d.notes}
+          onChange={(e) => edit({ notes: e.target.value })}
+        />
       </label>
       <Feedback error={addingTo === o.skillId ? add.error : null} notice={null} />
       <button type="submit" disabled={add.busy}>
@@ -402,7 +413,7 @@ function Picker({
       {/* Shown once the list has loaded, so it doesn't move from under a finger as the list appears
           above it; or once the list has failed to load, when a report is most needed. */}
       {lookedUp && (
-        <p>
+        <p className="link-alone">
           <a href={href("report/missing-skill")}>Not listed? Tell the maintainer</a>
         </p>
       )}

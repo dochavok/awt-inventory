@@ -7,6 +7,7 @@
 // the ones they replace, and removing a grant or a title reads each record it needs once.
 
 import { expect, vi } from "vitest";
+import { LIMITS } from "../../src/data/validate";
 import { NotFoundError, ValidationError } from "../../src/errors";
 import { sourceName } from "../../src/rules/totals";
 import type { LossReason } from "../../src/rules/types";
@@ -205,6 +206,30 @@ rule(
     }
     const fine = await bram.addGrant(sword, { kind: "die", die: "1d8", condition: "vs undead" });
     expect([fine.kind, fine.condition], "a situational 1d8 die").toEqual(["die", "vs undead"]);
+  },
+);
+
+rule(
+  { req: ["NF-9", "GR-1"], m: "M4" },
+  "a grant refused because of one of its fields names that field, so the form can mark it",
+  async () => {
+    const { bram, id } = await bramWithAldric();
+    const sword = { entryId: id("aldric-sword") };
+    for (const [part, grant] of [
+      ["kind", { kind: "xp", amount: 3 }],
+      ["amount", { kind: "cm", amount: 1.5 }],
+      ["die", { kind: "die", die: "lots" }],
+      ["slotKind", { kind: "slots", slotKind: "wings", amount: 1 }],
+      ["rarity", { kind: "allowance", rarity: "shiny", amount: 1 }],
+      ["permission", { kind: "permission", permission: "flying" }],
+      ["effect", { kind: "effect", effect: "flight", text: "wings" }],
+      ["text", { kind: "effect", effect: "immunity", text: "  " }],
+      ["damageType", { kind: "extra-damage", amount: 1, damageType: "x".repeat(LIMITS.shortText + 1) }],
+      ["condition", { kind: "cm", amount: 1, condition: "x".repeat(LIMITS.shortText + 1) }],
+    ] as const) {
+      const attempt = bram.addGrant(sword, grant as never);
+      await expect(attempt, `the refusal of a bad ${part}`).rejects.toMatchObject({ field: "grants", part });
+    }
   },
 );
 

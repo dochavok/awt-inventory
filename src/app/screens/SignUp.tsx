@@ -41,13 +41,21 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
         <DisplayNameField value={displayName} onChange={setDisplayName} />
         <label>
           Email
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </label>
         {/* AC-1: the minimum is said here and checked before sending (accounts.signUpWithEmail). */}
         <Hinted label="Password" hint={`At least ${PASSWORD_MIN} characters.`}>
           {(hint) => (
             <input
               type="password"
+              name="password"
               autoComplete="new-password"
               required
               value={password}

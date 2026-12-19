@@ -112,7 +112,7 @@ export function Help({ page }: { page?: string | undefined }) {
         {found.reviewed && <>Reviewed {found.reviewed}</>}
       </p>
       <DocBody html={found.html} />
-      <p>
+      <p className="link-alone">
         <a href={href("help")}>Every page of the guide</a>
       </p>
     </article>

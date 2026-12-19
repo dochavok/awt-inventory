@@ -11,7 +11,7 @@ export function Privacy({ signedIn }: { signedIn: boolean }) {
       <PageTitle parts={["Privacy"]} />
       <h1>Privacy</h1>
       <DocBody html={helpPage("privacy")?.html ?? ""} />
-      <p>
+      <p className="link-alone">
         <a href={href(signedIn ? "account" : "sign-up")}>{signedIn ? "Back to your account" : "Back to sign-up"}</a>
       </p>
     </>

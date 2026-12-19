@@ -20,6 +20,8 @@
   --danger: #a4161a;
   --on-danger: #ffffff;
   --ok: #2f6f3e;
+  /* NF-9: the least a button, link or field tapped on its own measures, each way (44 pixels). */
+  --tap: 2.75rem;
   color-scheme: light dark;
   accent-color: var(--brand-edge);
   font-family:
@@ -84,9 +86,17 @@ body {
   gap: 0.25rem 1rem;
 }
 
-.app-nav a {
+/* NF-9: a link tapped on its own, not inside a sentence, is at least 44 by 44 pixels. */
+.app-nav a,
+.link-alone a {
   display: inline-block;
-  padding: 0.35rem 0;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0.625rem 0;
+}
+
+.app-nav a {
+  text-align: center;
 }
 
 /* NF-3: offline, or changes still being sent. */
@@ -155,13 +165,15 @@ ul.link-list li + li {
 ul.link-list a {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  min-height: var(--tap);
   padding: 0.6rem 0.25rem;
   text-decoration: none;
 }
 
 a.button {
   display: inline-block;
-  min-height: 2.75rem;
+  min-height: var(--tap);
   padding: 0.6rem 1rem;
   border-radius: 0.5rem;
   background: var(--brand);
@@ -195,7 +207,7 @@ select,
 textarea {
   font: inherit;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: var(--tap);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--control-edge);
   border-radius: 0.5rem;
@@ -300,7 +312,8 @@ label.check input {
 button {
   font: inherit;
   font-weight: 600;
-  min-height: 2.75rem;
+  min-width: var(--tap);
+  min-height: var(--tap);
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
   border: 1px solid var(--brand-edge);
@@ -320,7 +333,6 @@ button.link-button {
   border: none;
   color: var(--text);
   text-decoration: underline;
-  min-height: auto;
   padding: 0.25rem;
 }
 
@@ -378,6 +390,7 @@ a {
 .inventory-links ul.link-list a {
   flex-direction: row;
   justify-content: space-between;
+  align-items: center;
   gap: 1rem;
 }
 
@@ -412,7 +425,8 @@ ul.entry-list li + li {
 ul.entry-list a {
   flex: 1 1 10rem;
   min-width: 0;
-  padding: 0.35rem 0;
+  min-height: var(--tap);
+  padding: 0.625rem 0;
 }
 
 .quantity {

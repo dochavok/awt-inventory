@@ -41,12 +41,20 @@ export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
       <form className="card" onSubmit={signIn}>
         <label>
           Email
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </label>
         <label>
           Password
           <input
             type="password"
+            name="password"
             autoComplete="current-password"
             required
             value={password}
