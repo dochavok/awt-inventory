@@ -146,13 +146,18 @@ rule(
   "a reset for an email with no account resolves and sends nothing; a reset that can't reach the service still fails",
   async () => {
     const { accounts } = phone();
-    await expect(accounts.resetPassword("nobody@example.test"), "a reset for an email with no account").resolves.toBe(
-      undefined,
+    // Addresses of this test's own: the emulator keeps earlier tests' emails.
+    const tag = Date.now().toString(36);
+    const known = { ...wren, email: `wren-${tag}@example.test` };
+    const nobody = `nobody-${tag}@example.test`;
+    await accounts.signUpWithEmail(known);
+    await accounts.signOut();
+    await expect(accounts.resetPassword(nobody), "a reset for an email with no account").resolves.toBe(undefined);
+    await accounts.resetPassword(known.email);
+    const resets = (await sentEmails()).filter(
+      ([to, kind]) => [known.email, nobody].includes(to) && kind === "PASSWORD_RESET",
     );
-    expect(
-      (await sentEmails()).filter(([to]) => to === "nobody@example.test"),
-      "emails sent to the email with no account",
-    ).toEqual([]);
+    expect(resets, "reset emails sent: only to the email with an account").toEqual([[known.email, "PASSWORD_RESET"]]);
 
     // A phone whose sign-in service doesn't answer (nothing listens on port 9).
     const app = initializeApp({ projectId: PROJECT_ID, apiKey: "fake-api-key" }, `no-signal-${Date.now()}`);

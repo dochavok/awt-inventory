@@ -148,8 +148,9 @@ const EMAIL_ADDRESS =
 
 /** AC-1: an email typed outside a form the browser checks, refused on the email field unless it's an address. */
 export function emailAddress(value: string): string {
-  if (!EMAIL_ADDRESS.test(value)) throw new ValidationError("email", NOT_AN_EMAIL);
-  return value;
+  const typed = email(value);
+  if (!EMAIL_ADDRESS.test(typed)) throw new ValidationError("email", NOT_AN_EMAIL);
+  return typed;
 }
 
 export function email(value: unknown): string {
