@@ -15,14 +15,22 @@ import { useTakeLostFocus } from "./focus";
 import { href } from "./router";
 import { Feedback, useAction } from "./useAction";
 
-/** `help` is the help page for the screen shown; none while the app doesn't yet know which screen that is. */
-export function Header({ signedIn, help }: { signedIn: boolean; help: string | undefined }) {
+/**
+ * `help` is the help page for the screen shown; none while the app doesn't yet know which screen that is.
+ * `held` is true while a sign-in or sign-up is being finished on its own screen.
+ */
+export function Header({ signedIn, help, held }: { signedIn: boolean; help: string | undefined; held: boolean }) {
   return (
     <header className="app-header">
-      {/* Home: the start screen, which opens the characters, or sign-in when signed out. */}
-      <a className="app-name" href={href("")}>
-        AWT Inventory
-      </a>
+      {/* Home: the start screen, which opens the characters, or sign-in when signed out. Not while a
+          sign-in or sign-up is finishing: leaving would drop the screen that shows how it went. */}
+      {held ? (
+        <span className="app-name">AWT Inventory</span>
+      ) : (
+        <a className="app-name" href={href("")}>
+          AWT Inventory
+        </a>
+      )}
       <nav aria-label="Main" className="app-nav">
         {signedIn && (
           <>

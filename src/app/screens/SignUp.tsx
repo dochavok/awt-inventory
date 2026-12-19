@@ -8,7 +8,7 @@ import { PageTitle } from "../focus";
 import { go, href } from "../router";
 import { Feedback, useAction } from "../useAction";
 import { Hinted } from "./common";
-import { AcceptTerms, DisplayNameField } from "./SignUpFields";
+import { AcceptTerms, DisplayNameField, EmailField } from "./SignUpFields";
 
 export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy: boolean) => void }) {
   const [displayName, setDisplayName] = useState("");
@@ -39,17 +39,7 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
       <h1>Create an account</h1>
       <form className="card" onSubmit={create}>
         <DisplayNameField value={displayName} onChange={setDisplayName} />
-        <label>
-          Email
-          <input
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
+        <EmailField value={email} onChange={setEmail} />
         {/* AC-1: the minimum is said here and checked before sending (accounts.signUpWithEmail). */}
         <Hinted label="Password" hint={`At least ${PASSWORD_MIN} characters.`}>
           {(field) => (

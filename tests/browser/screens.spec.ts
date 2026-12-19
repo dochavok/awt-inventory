@@ -1261,11 +1261,14 @@ browserRule(
   },
 );
 
-/** File fields the browser draws whose own text runs past their box, each as its label and widths. */
+/**
+ * File fields whose own text runs past their box, each as its label and widths. A field laid
+ * unseen over a button the app draws counts too: its own text mustn't run past it either.
+ */
 function fileFieldsCutShort(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll<HTMLInputElement>("input[type=file]")]
-      // A field drawn at all (one the app hides behind its own button is a pixel or none).
+      // A field with a box at all (one hidden as a pixel, or not at all, has no text to cut).
       .filter((field) => field.clientWidth > 2 && field.clientHeight > 2)
       .filter((field) => field.scrollWidth > field.clientWidth + 1)
       .map((field) => `${field.labels?.[0]?.textContent?.trim()}: text ${field.scrollWidth} in ${field.clientWidth}`),

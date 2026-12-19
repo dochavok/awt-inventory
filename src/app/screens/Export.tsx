@@ -314,7 +314,6 @@ function ImportFile({ services }: { services: Services }) {
       <Hinted label="File to import" hint={chosen?.name ?? "No file chosen"}>
         {(field) => (
           <span className="file-pick">
-            <span aria-hidden="true">Choose a file</span>
             <input
               type="file"
               name="file"
@@ -323,6 +322,7 @@ function ImportFile({ services }: { services: Services }) {
               {...field}
               onChange={choose}
             />
+            <span aria-hidden="true">Choose a file</span>
           </span>
         )}
       </Hinted>

@@ -376,14 +376,19 @@ button.danger {
   cursor: pointer;
 }
 
-.file-pick:has(input:focus-visible) > span {
+.file-pick > input:disabled {
+  cursor: not-allowed;
+}
+
+/* The input comes first, so these work without :has(), which older browsers don't know. */
+.file-pick > input:focus-visible + span {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
 button:disabled,
 button[aria-disabled="true"],
-.file-pick:has(input:disabled) > span {
+.file-pick > input:disabled + span {
   opacity: 0.5;
   cursor: not-allowed;
 }
