@@ -209,6 +209,28 @@ rule(
 );
 
 rule(
+  { req: ["NF-9", "GR-1"], m: "M4" },
+  "a grant refused because of one of its fields names that field, so the form can mark it",
+  async () => {
+    const { bram, id } = await bramWithAldric();
+    const sword = { entryId: id("aldric-sword") };
+    for (const [part, grant] of [
+      ["kind", { kind: "xp", amount: 3 }],
+      ["amount", { kind: "cm", amount: 1.5 }],
+      ["die", { kind: "die", die: "lots" }],
+      ["slotKind", { kind: "slots", slotKind: "wings", amount: 1 }],
+      ["rarity", { kind: "allowance", rarity: "shiny", amount: 1 }],
+      ["permission", { kind: "permission", permission: "flying" }],
+      ["effect", { kind: "effect", effect: "flight", text: "wings" }],
+      ["text", { kind: "effect", effect: "immunity", text: "  " }],
+    ] as const) {
+      const attempt = bram.addGrant(sword, grant as never);
+      await expect(attempt, `the refusal of a bad ${part}`).rejects.toMatchObject({ field: "grants", part });
+    }
+  },
+);
+
+rule(
   { req: ["GR-6", "GR-1", "GR-2"], m: "M4" },
   "an entry or a manual grant can grant a resistance, an immunity or a CR bonus in text; a made-up effect or no text is refused",
   async () => {

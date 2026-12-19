@@ -149,7 +149,7 @@ export function GrantForm({
         min={1}
         max={max}
         step={1}
-        value={f.amount}
+        name="amount"
         onChange={(e) => set("amount")(e.target.value)}
       />
     </label>
@@ -173,7 +173,7 @@ export function GrantForm({
       )}
       <div className="field">
         <label htmlFor={kindId}>Kind</label>
-        <select id={kindId} value={f.kind} onChange={(e) => set("kind")(e.target.value as Kind)}>
+        <select id={kindId} name="kind" value={f.kind} onChange={(e) => set("kind")(e.target.value as Kind)}>
           {Object.entries(KIND_NAMES).map(([value, name]) => (
             <option key={value} value={value}>
               {name}
@@ -186,13 +186,20 @@ export function GrantForm({
       {f.kind === "die" && (
         <label>
           Die
-          <input required maxLength={10} placeholder="1d6" value={f.die} onChange={(e) => set("die")(e.target.value)} />
+          <input
+            name="die"
+            required
+            maxLength={10}
+            placeholder="1d6"
+            value={f.die}
+            onChange={(e) => set("die")(e.target.value)}
+          />
         </label>
       )}
       {f.kind === "slots" && (
         <label>
           Slot kind
-          <select value={f.slotKind} onChange={(e) => set("slotKind")(e.target.value)}>
+          <select name="slotKind" value={f.slotKind} onChange={(e) => set("slotKind")(e.target.value)}>
             {chooseable(ref.slotKinds).map((k) => (
               <option key={k.id} value={k.id}>
                 {k.name}
@@ -204,7 +211,7 @@ export function GrantForm({
       {f.kind === "allowance" && (
         <label>
           Rarity
-          <select value={f.rarity} onChange={(e) => set("rarity")(e.target.value)}>
+          <select name="rarity" value={f.rarity} onChange={(e) => set("rarity")(e.target.value)}>
             {chooseable(ref.rarities).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -216,7 +223,11 @@ export function GrantForm({
       {f.kind === "permission" && (
         <label>
           Permission
-          <select value={f.permission} onChange={(e) => set("permission")(e.target.value as Permission)}>
+          <select
+            name="permission"
+            value={f.permission}
+            onChange={(e) => set("permission")(e.target.value as Permission)}
+          >
             {PERMISSIONS.map((p) => (
               <option key={p} value={p}>
                 {PERMISSION_NAMES[p]}
@@ -230,7 +241,7 @@ export function GrantForm({
           {(hint) => (
             <input
               maxLength={LIMITS.shortText}
-              value={f.damageType}
+              name="damageType"
               aria-describedby={hint}
               onChange={(e) => set("damageType")(e.target.value)}
             />
@@ -241,7 +252,12 @@ export function GrantForm({
         <>
           <div className="field">
             <label htmlFor={effectId}>Effect</label>
-            <select id={effectId} value={f.effect} onChange={(e) => set("effect")(e.target.value as Effect)}>
+            <select
+              id={effectId}
+              name="effect"
+              value={f.effect}
+              onChange={(e) => set("effect")(e.target.value as Effect)}
+            >
               {EFFECTS.map((x) => (
                 <option key={x} value={x}>
                   {EFFECT_NAMES[x]}
@@ -254,7 +270,7 @@ export function GrantForm({
               <input
                 required
                 maxLength={LIMITS.shortText}
-                value={f.text}
+                name="text"
                 aria-describedby={hint}
                 onChange={(e) => set("text")(e.target.value)}
               />
@@ -273,7 +289,7 @@ export function GrantForm({
         {(hint) => (
           <input
             maxLength={LIMITS.shortText}
-            value={f.condition}
+            name="condition"
             aria-describedby={hint}
             onChange={(e) => set("condition")(e.target.value)}
           />

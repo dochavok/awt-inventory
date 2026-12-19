@@ -50,7 +50,7 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
       <form className="card" aria-label="Report" onSubmit={submit}>
         <label>
           Kind
-          <select value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>
+          <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>
             {REPORT_KINDS.map((value) => (
               <option key={value} value={value}>
                 {REPORT_KIND_NAMES[value]}
@@ -80,7 +80,12 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
         </label>
         <Hinted label="Character" hint="Optional: the character the report is about.">
           {(hint) => (
-            <select value={characterId} aria-describedby={hint} onChange={(e) => setCharacterId(e.target.value)}>
+            <select
+              name="characterId"
+              value={characterId}
+              aria-describedby={hint}
+              onChange={(e) => setCharacterId(e.target.value)}
+            >
               <option value="">None</option>
               {characters.map((c) => (
                 <option key={c.id} value={c.id}>

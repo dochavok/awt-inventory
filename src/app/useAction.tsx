@@ -1,6 +1,6 @@
 // Runs a form's action, tracking whether it's busy and what went wrong.
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ValidationError } from "../errors";
 import { reportError } from "./error-service";
 import { focusLost, focusOn, useTakeLostFocus } from "./focus";
@@ -8,14 +8,15 @@ import { messageFor } from "./messages";
 
 /**
  * NF-9: a refusal about one field the form has (its `name` is the field the refusal names):
- * the field is marked not valid and described by the refusal's message until it's changed,
- * and takes focus. Returns what unmarks it, or null when the form has no such field.
+ * the field is marked not valid and described by the refusal's message (`error`) until it's
+ * changed, and takes focus unless the player has moved on to something outside the form.
+ * Returns what unmarks it, or null when the form has no such field.
  *
  * Done on the page, not in each field's props, so every form gets it from `useAction` alone. It
  * relies on the form's `Feedback` showing the message inside the form, and on React not writing a
  * field's `aria-describedby` again while it's marked (a hint's id from `useId` never changes).
  */
-function markRefused(form: HTMLFormElement, field: string): (() => void) | null {
+function markRefused(form: HTMLFormElement, field: string, error: string): (() => void) | null {
   const control = form.elements.namedItem(field);
   if (!(
     control instanceof HTMLInputElement ||
@@ -25,7 +26,10 @@ function markRefused(form: HTMLFormElement, field: string): (() => void) | null 
     return null;
   }
   const hint = control.getAttribute("aria-describedby");
-  const message = form.querySelector<HTMLElement>("p.error[role='alert']");
+  // This action's own message, not another one shown in the same form.
+  const message = [...form.querySelectorAll<HTMLElement>("[data-feedback='error']")].find(
+    (shown) => shown.textContent === error,
+  );
   control.setAttribute("aria-invalid", "true");
   if (message?.id) control.setAttribute("aria-describedby", [message.id, hint].filter(Boolean).join(" "));
   const unmark = () => {
@@ -35,7 +39,7 @@ function markRefused(form: HTMLFormElement, field: string): (() => void) | null 
     else control.setAttribute("aria-describedby", hint);
   };
   control.addEventListener("input", unmark);
-  focusOn(control);
+  if (focusLost() || form.contains(document.activeElement)) focusOn(control);
   return unmark;
 }
 
@@ -63,11 +67,13 @@ export function useAction(onBusy?: (busy: boolean) => void) {
     refusedField.current = null;
     const form = from instanceof Element ? from.closest("form") : null;
     if (error && field && form) {
-      unmarkRefused.current = markRefused(form, field);
+      unmarkRefused.current = markRefused(form, field, error);
     } else if (!error && from instanceof HTMLElement && from !== document.body && from.isConnected && focusLost()) {
       from.focus({ preventScroll: true });
     }
   }, [busy]);
+  // A form that goes while a field is marked leaves nothing behind.
+  useEffect(() => () => unmarkRefused.current?.(), []);
 
   async function run(action: () => Promise<string | void>): Promise<void> {
     startedFrom.current = document.activeElement;
@@ -83,7 +89,7 @@ export function useAction(onBusy?: (busy: boolean) => void) {
     } catch (e) {
       // NF-12: refusals the user is shown aren't reported; anything else is.
       reportError(e);
-      if (e instanceof ValidationError) refusedField.current = e.field;
+      if (e instanceof ValidationError) refusedField.current = e.part ?? e.field;
       setError(messageFor(e));
     } finally {
       setBusy(false);
@@ -107,7 +113,7 @@ export function Feedback({ error, notice }: { error: string | null; notice: stri
   return (
     <>
       {error && (
-        <p ref={errorShown} id={errorId} className="error" role="alert">
+        <p ref={errorShown} id={errorId} className="error" role="alert" data-feedback="error">
           {error}
         </p>
       )}

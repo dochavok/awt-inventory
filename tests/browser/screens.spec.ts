@@ -1229,7 +1229,9 @@ browserRule(
     await page.getByLabel("Display name").fill("Short Password");
     await page.getByLabel("Email").fill(`short-${Date.now()}@example.test`);
     await page.getByLabel("Password").fill("short");
-    await page.getByRole("checkbox", { name: /accept the terms/i }).check();
+    const accept = page.getByRole("checkbox", { name: /accept the terms/i });
+    await expect(accept, "the box to accept the terms").toBeVisible();
+    await accept.check();
     await tapShown(page.getByRole("button", { name: "Create account" }), "Create account");
     await expectFieldRefused(page.getByLabel("Password"), /Choose a longer password/, "Password");
 

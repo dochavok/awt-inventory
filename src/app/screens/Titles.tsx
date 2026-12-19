@@ -64,7 +64,7 @@ function TitleFields({
       </Hinted>
       <label>
         Date earned
-        <input type="date" value={value.earned} onChange={set("earned")} />
+        <input type="date" name="earned" value={value.earned} onChange={set("earned")} />
       </label>
       <label>
         Applies to
