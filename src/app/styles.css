@@ -109,12 +109,10 @@ body {
   padding: 0.25rem 0.75rem;
 }
 
-/* Names and notes are the player's own: long words wrap rather than widen the page (NF-1),
-   also in a label that names them ("Type the character's name, …, to confirm"). */
+/* Names and notes are the player's own: long words wrap rather than widen the page (NF-1). */
 .name,
 .notes,
 .doc,
-label,
 li,
 p {
   overflow-wrap: anywhere;
@@ -228,7 +226,6 @@ textarea {
 
 /* Code keeps its layout and scrolls sideways in its own box (NF-1). */
 .doc pre {
-  max-width: 100%;
   overflow-x: auto;
 }
 

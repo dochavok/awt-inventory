@@ -591,7 +591,7 @@ function DeleteCharacter({ services, character }: { services: Services; characte
         {character.name}&apos;s. It can&apos;t be undone. To stop playing a character but keep it, retire it instead.
       </p>
       <label>
-        Type the character&apos;s name, {character.name}, to confirm
+        Type the character&apos;s name, <span className="name">{character.name}</span>, to confirm
         <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
       </label>
       <Feedback error={remove.error} notice={null} />

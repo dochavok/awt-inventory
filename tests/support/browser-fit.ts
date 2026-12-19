@@ -17,37 +17,31 @@ export function cutOff(page: Page): Promise<string[]> {
     const screen = document.documentElement.clientWidth;
     // Where the page is scrolled to sideways, should anything have scrolled it.
     const scrolled = window.scrollX + document.body.scrollLeft;
-    const scrollsOnItsOwn = (element: Element) => ["auto", "scroll"].includes(getComputedStyle(element).overflowX);
-    const insideScrollingBox = (element: Element) => {
-      for (let box = element.parentElement; box && box !== document.body; box = box.parentElement) {
-        if (scrollsOnItsOwn(box)) return true;
+    /** Whether `box` or a box around it, below the body, scrolls sideways on its own. */
+    const insideScrollingBox = (box: Element | null) => {
+      for (; box && box !== document.body; box = box.parentElement) {
+        if (["auto", "scroll"].includes(getComputedStyle(box).overflowX)) return true;
       }
       return false;
     };
     const found: string[] = [];
+    // An element's own box; text's box is a range around it (a range around an
+    // element would take in everything inside it, even what scrolls within it).
+    const range = document.createRange();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const isText = !(node instanceof Element);
       const element = node instanceof Element ? node : node.parentElement;
       if (!element || getComputedStyle(element).visibility !== "visible") continue;
-      let box: DOMRect;
-      if (node instanceof Element) box = node.getBoundingClientRect();
-      else {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        box = range.getBoundingClientRect();
-      }
+      if (isText) range.selectNodeContents(node);
+      const box = isText ? range.getBoundingClientRect() : element.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       const right = box.right + scrolled;
       // Half a pixel for sub-pixel layout.
-      if (right <= screen + 0.5) continue;
-      // Text is measured as its own box: a text node is "inside" its element.
-      if (node instanceof Element ? insideScrollingBox(node) : scrollsOnItsOwn(element) || insideScrollingBox(element))
-        continue;
+      if (right <= screen + 0.5 || insideScrollingBox(node.parentElement)) continue;
       const classes = [...element.classList].map((name) => `.${name}`).join("");
       const text = (node.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
-      found.push(
-        `${node instanceof Element ? "" : "text in "}${element.localName}${classes} "${text}" right=${Math.round(right)}`,
-      );
+      found.push(`${isText ? "text in " : ""}${element.localName}${classes} "${text}" right=${Math.round(right)}`);
     }
     return found;
   });
