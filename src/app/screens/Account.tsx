@@ -5,12 +5,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Profile } from "../../data/types";
 import { NotFoundError } from "../../errors";
-import { LIMITS } from "../../data/validate";
 import { PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
-import { Hinted } from "./common";
+import { DisplayNameField } from "./SignUpFields";
 
 export function Account({ services }: { services: Services }) {
   const { auth, accounts, store } = services;
@@ -64,18 +63,7 @@ export function Account({ services }: { services: Services }) {
       <Feedback error={load.error} notice={null} />
       {profile && (
         <form className="card" onSubmit={saveName}>
-          <Hinted label="Display name" limit={{ max: LIMITS.displayName, value: name }}>
-            {(describedBy) => (
-              <input
-                name="displayName"
-                required
-                maxLength={LIMITS.displayName}
-                value={name}
-                aria-describedby={describedBy}
-                onChange={(e) => setName(e.target.value)}
-              />
-            )}
-          </Hinted>
+          <DisplayNameField value={name} onChange={setName} hint={null} />
           <p className="hint">Signed in as {profile.email}</p>
           <Feedback error={rename.error} notice={rename.notice} />
           <button type="submit" disabled={rename.busy || name.trim() === profile.displayName}>

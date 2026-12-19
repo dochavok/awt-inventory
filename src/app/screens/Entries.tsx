@@ -4,7 +4,7 @@
 // and an entry's page, where it's edited (IN-8), used with a date or note,
 // traded or given away (IN-14), or deleted with Undo (IN-15).
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { InPlace, PageTitle, StayingButton, usePanels } from "../focus";
 import { matchesFilter } from "../../data/search";
 import type { EntryListItem, EntryPatch, GainOptions, NewEntry } from "../../data/types";
@@ -22,6 +22,7 @@ import {
   Loading,
   Marks,
   NotesField,
+  TextField,
   pickedDate,
   useScreenData,
 } from "./common";
@@ -473,54 +474,6 @@ const SUGGESTED: Record<ItemCategory, SuggestionField[]> = {
   components: ["itemFamily", "componentTier", "acquisitionSource"],
 };
 
-/**
- * `name` is the stored field's, so a refusal naming it marks this field (NF-9). Shows its count
- * near the limit (NF-6).
- */
-function TextField({
-  label,
-  name,
-  value,
-  onChange,
-  max = LIMITS.shortText,
-  suggestions,
-  required = false,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  onChange: (value: string) => void;
-  max?: number;
-  suggestions?: string[] | undefined;
-  required?: boolean;
-}) {
-  const listId = useId();
-  return (
-    <Hinted label={label} limit={{ max, value }}>
-      {(describedBy) => (
-        <>
-          <input
-            name={name}
-            required={required}
-            maxLength={max}
-            value={value}
-            list={suggestions ? listId : undefined}
-            aria-describedby={describedBy}
-            onChange={(e) => onChange(e.target.value)}
-          />
-          {suggestions && (
-            <datalist id={listId}>
-              {suggestions.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          )}
-        </>
-      )}
-    </Hinted>
-  );
-}
-
 /** `name` is the stored field's, so a refusal naming it marks this field (NF-9). */
 function CountField({
   label,
@@ -702,12 +655,11 @@ function EntryForm({
       )}
       <TextField label="Item family" {...bind("itemFamily")} suggestions={suggestions.itemFamily ?? []} />
       <Hinted label="Description" hint="The card's text." limit={{ max: LIMITS.description, value: f.description }}>
-        {(hint) => (
+        {(field) => (
           <textarea
             name="description"
-            maxLength={LIMITS.description}
             value={f.description}
-            aria-describedby={hint}
+            {...field}
             onChange={(e) => set("description")(e.target.value)}
           />
         )}
@@ -721,14 +673,13 @@ function EntryForm({
           hint="Such as the post in Discord's rewards channel."
           limit={{ max: LIMITS.link, value: f.link }}
         >
-          {(hint) => (
+          {(field) => (
             <input
               type="url"
               name="link"
               inputMode="url"
-              maxLength={LIMITS.link}
               value={f.link}
-              aria-describedby={hint}
+              {...field}
               onChange={(e) => set("link")(e.target.value)}
             />
           )}

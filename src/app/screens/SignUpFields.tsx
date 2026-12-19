@@ -6,21 +6,25 @@ import { LIMITS } from "../../data/validate";
 import { Hinted } from "./common";
 import { Terms } from "./Terms";
 
-export function DisplayNameField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+/** The display name (AC-2), with the sign-up hint unless `hint` says otherwise (null for none). */
+export function DisplayNameField({
+  value,
+  onChange,
+  hint = "Other players see only this, if you list something for trade. No real name needed.",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  hint?: string | null;
+}) {
   return (
-    <Hinted
-      label="Display name"
-      hint="Other players see only this, if you list something for trade. No real name needed."
-      limit={{ max: LIMITS.displayName, value }}
-    >
-      {(hint) => (
+    <Hinted label="Display name" hint={hint} limit={{ max: LIMITS.displayName, value }}>
+      {(field) => (
         <input
           name="displayName"
           autoComplete="nickname"
           required
-          maxLength={LIMITS.displayName}
           value={value}
-          aria-describedby={hint}
+          {...field}
           onChange={(e) => onChange(e.target.value)}
         />
       )}

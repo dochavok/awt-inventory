@@ -98,7 +98,6 @@ body {
 .app-nav a {
   text-align: center;
 }
-
 /* NF-3: offline, or changes still being sent. */
 .connection {
   padding: 0.5rem 1rem;
@@ -171,7 +170,8 @@ ul.link-list a {
   text-decoration: none;
 }
 
-a.button {
+a.button,
+.file-pick > span {
   display: inline-block;
   min-height: var(--tap);
   padding: 0.6rem 1rem;
@@ -183,7 +183,8 @@ a.button {
   font-weight: 600;
 }
 
-a.button.secondary {
+a.button.secondary,
+.file-pick > span {
   background: transparent;
   color: var(--text);
   border-color: var(--control-edge);
@@ -342,12 +343,6 @@ button.danger {
   color: var(--on-danger);
 }
 
-button:disabled,
-button[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /*
  * A file field (NF-9): the app draws the button, and the field's text is a hint below it, so
  * both wrap at any text size. The browser's own field lies over the drawn button, unseen, so
@@ -358,12 +353,9 @@ button[aria-disabled="true"] {
   display: block;
 }
 
+/* Drawn as a secondary button (with a.button above), the width of the field. */
 .file-pick > span {
   display: block;
-  min-height: var(--tap);
-  padding: 0.6rem 1rem;
-  border: 1px solid var(--control-edge);
-  border-radius: 0.5rem;
   text-align: center;
 }
 
@@ -382,8 +374,11 @@ button[aria-disabled="true"] {
   outline-offset: 2px;
 }
 
+button:disabled,
+button[aria-disabled="true"],
 .file-pick:has(input:disabled) > span {
   opacity: 0.5;
+  cursor: not-allowed;
 }
 
 a {

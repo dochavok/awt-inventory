@@ -52,14 +52,14 @@ export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
         </label>
         {/* AC-1: the minimum is said here and checked before sending (accounts.signUpWithEmail). */}
         <Hinted label="Password" hint={`At least ${PASSWORD_MIN} characters.`}>
-          {(hint) => (
+          {(field) => (
             <input
               type="password"
               name="password"
               autoComplete="new-password"
               required
               value={password}
-              aria-describedby={hint}
+              {...field}
               onChange={(e) => setPassword(e.target.value)}
             />
           )}

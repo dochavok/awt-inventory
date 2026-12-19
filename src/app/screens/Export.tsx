@@ -312,7 +312,7 @@ function ImportFile({ services }: { services: Services }) {
       </p>
       {/* NF-9: the app's own button and text, which wrap at any text size, over the browser's field. */}
       <Hinted label="File to import" hint={chosen?.name ?? "No file chosen"}>
-        {(describedBy) => (
+        {(field) => (
           <span className="file-pick">
             <span aria-hidden="true">Choose a file</span>
             <input
@@ -320,7 +320,7 @@ function ImportFile({ services }: { services: Services }) {
               name="file"
               accept="application/json,.json"
               disabled={action.busy}
-              aria-describedby={describedBy}
+              {...field}
               onChange={choose}
             />
           </span>

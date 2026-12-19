@@ -53,15 +53,7 @@ function TitleFields({
         hint="Optional, but worth adding: it's shown with the title."
         limit={{ max: LIMITS.description, value: value.description }}
       >
-        {(hint) => (
-          <textarea
-            name="description"
-            maxLength={LIMITS.description}
-            value={value.description}
-            aria-describedby={hint}
-            onChange={set("description")}
-          />
-        )}
+        {(field) => <textarea name="description" value={value.description} {...field} onChange={set("description")} />}
       </Hinted>
       <label>
         Date earned
