@@ -1,6 +1,6 @@
 # Troubleshooting
 
-reviewed: 2026-12-05
+reviewed: 2026-12-19
 
 Every refusal and warning the app shows, and what to do about it.
 
@@ -17,11 +17,13 @@ Every refusal and warning the app shows, and what to do about it.
 - **"Your account couldn't be finished: the server refused it":** your sign-in is verified, but the server wouldn't make your account. That's a fault in the app, and it's reported to the maintainer when the app can. Try again later. After signing up with an email, **Sign out** leaves in the meantime; after signing up with Google, the app signs you out.
 - **"Finish creating your account":** your email is verified, but this phone didn't keep the display name you chose at sign-up (you signed up on another phone, or reset your password). Choose a display name, accept the terms, and choose **Finish**.
 - **"That email and password don't match an account":** check both, or choose **Forgot your password?**.
+- **"If there's an account for …, a reset email is on its way", but no email arrives:** check the address in the message is the one you signed up with, and look in your spam folder. If you signed up with Google, there's no password to reset: choose **Sign in with Google**.
+- **"That doesn't look like an email address":** check the address for a typo, such as a missing part after the @.
 - **"There's already an account with that email":** you've signed up before. Sign in instead, or choose **Forgot your password?**.
 - **"There's no account for that Google account yet":** choose **Create an account** and sign up with Google there.
 - **"Google sign-in was closed before it finished"** or **"The browser blocked the Google sign-in window":** try again; if the window is blocked, allow pop-ups for the app in the browser's settings.
 - **"Too many tries":** sign-in pauses after many wrong passwords. Wait a few minutes, then try again, or choose **Forgot your password?**.
-- **"No signal":** signing in and creating an account need signal. Try again once you're connected.
+- **"No signal":** signing in, creating an account and **Forgot your password?** need signal. Try again once you're connected.
 - **"Choose a longer password: at least 12 characters":** a password needs at least 12 characters. Spaces count, so a few words together make a good one.
 - **"Passwords now need at least 12 characters":** first check you typed the whole password. If you did, it was set before the 12-character minimum. Choose **Forgot your password?** and follow the email to set a longer one. Signing in with Google isn't affected.
 - **"Couldn't reach Google":** the app couldn't load Google sign-in, so your phone may have no route to Google just now. Close the app fully and open it again to retry. If your account has an email address and password, signing in with those still works.

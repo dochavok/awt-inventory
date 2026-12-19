@@ -19,6 +19,7 @@ export interface AuthProvider {
   signInWithPassword(email: string, password: string): Promise<AuthUser>;
   signInWithGoogle(): Promise<AuthUser>;
   sendEmailVerification(): Promise<void>;
+  /** Resolves for an email with no account too, sending nothing (AC-1). */
   sendPasswordReset(email: string): Promise<void>;
   signOut(): Promise<void>;
   deleteUser(): Promise<void>;

@@ -224,6 +224,46 @@ browserRule(
 
 browserRule(
   { req: ["TF-13", "AC-1"], m: "M3" },
+  "Forgot your password? refuses an email that isn't an address, and answers the same way for an email with no account as for one with an account",
+  async ({ page }) => {
+    const signInScreen = page.getByRole("heading", { level: 1, name: "Sign in" });
+    /** Forgot your password? for this email, from the sign-in screen. */
+    const forgot = async (email: string) => {
+      await page.getByLabel("Email").fill(email);
+      await page.getByRole("button", { name: "Forgot your password?" }).click();
+      await expect(page.getByRole("status").filter({ hasText: email }), `the answer for ${email}`).toHaveText(
+        `If there's an account for ${email}, a reset email is on its way.`,
+      );
+      await expect(page.getByRole("alert"), `a refusal for ${email}`).toHaveCount(0);
+    };
+
+    // An email that isn't a valid address is refused on the Email field, with no answer about a reset.
+    await page.goto("/#/sign-in");
+    await expect(signInScreen, "the sign-in screen").toBeVisible({ timeout: 15_000 });
+    const email = page.getByLabel("Email");
+    await email.fill("nobody@");
+    await page.getByRole("button", { name: "Forgot your password?" }).click();
+    await expect(email, "focus on Email once refused").toBeFocused();
+    await expect(email, "Email, marked not valid").toHaveAttribute("aria-invalid", "true");
+    await expect(email, "Email, described by the refusal").toHaveAccessibleDescription(
+      /^That doesn't look like an email address\.$/,
+    );
+    await expect(page.getByRole("status").filter({ hasText: "reset email" }), "an answer about a reset").toHaveCount(0);
+
+    // A made-up email that has no account.
+    await forgot(madeUpPlayer().email);
+
+    // One that has: signing out leaves the player on the sign-in screen.
+    const player = await signUp(page);
+    await page.getByRole("link", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(signInScreen, "the sign-in screen once signed out").toBeVisible();
+    await forgot(player.email);
+  },
+);
+
+browserRule(
+  { req: ["TF-13", "AC-1"], m: "M3" },
   "the sign-up form says a password needs 12 characters, and refuses a shorter one",
   async ({ page }) => {
     const player = madeUpPlayer();

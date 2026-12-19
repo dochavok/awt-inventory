@@ -135,7 +135,12 @@ export function createFirebaseAuth(auth: Auth, options: FirebaseAuthOptions = {}
       return toAuthUser((await googleSignIn(auth)).user);
     },
     sendEmailVerification: () => sendEmailVerification(signedIn()),
-    sendPasswordReset: (email) => sendPasswordResetEmail(auth, email),
+    // AC-1: a reset for an email with no account resolves like any other, so the
+    // screen gives the same answer for both.
+    sendPasswordReset: (email) =>
+      sendPasswordResetEmail(auth, email).catch((error: unknown) => {
+        if (errorCode(error) !== "auth/user-not-found") throw error;
+      }),
     signOut: () => signOut(auth),
     deleteUser: () => deleteUser(signedIn()),
     // Both times come from Firebase: a freshly issued token's time is the server's "now",

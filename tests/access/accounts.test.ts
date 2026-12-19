@@ -141,6 +141,37 @@ rule(
   },
 );
 
+rule(
+  { req: ["AC-1"], m: "M2" },
+  "a reset for an email with no account resolves and sends nothing; a reset that can't reach the service still fails",
+  async () => {
+    const { accounts } = phone();
+    // Addresses of this test's own: clearing the emulator's accounts before each test leaves
+    // the emails sent in earlier tests.
+    const tag = Date.now().toString(36);
+    const known = { ...wren, email: `wren-${tag}@example.test` };
+    const nobody = `nobody-${tag}@example.test`;
+    await accounts.signUpWithEmail(known);
+    await accounts.signOut();
+    await expect(accounts.resetPassword(nobody), "a reset for an email with no account").resolves.toBe(undefined);
+    await accounts.resetPassword(known.email);
+    const resets = (await sentEmails()).filter(
+      ([to, kind]) => [known.email, nobody].includes(to) && kind === "PASSWORD_RESET",
+    );
+    expect(resets, "reset emails sent: only to the email with an account").toEqual([[known.email, "PASSWORD_RESET"]]);
+
+    // A phone whose sign-in service doesn't answer (nothing listens on port 9).
+    const app = initializeApp({ projectId: PROJECT_ID, apiKey: "fake-api-key" }, `no-signal-${Date.now()}`);
+    apps.push(app);
+    const offline = getAuth(app);
+    connectAuthEmulator(offline, "http://127.0.0.1:9", { disableWarnings: true });
+    await expect(
+      createFirebaseAuth(offline).sendPasswordReset("nobody@example.test"),
+      "a reset with no signal",
+    ).rejects.toMatchObject({ code: "auth/network-request-failed" });
+  },
+);
+
 rule({ req: ["AC-1"], m: "M2" }, "a Google account can sign up, and is known as Google", async () => {
   const { store, accounts } = phone();
   const profile = await accounts.signUpWithGoogle({ displayName: "Wren G", acceptedTerms: true });

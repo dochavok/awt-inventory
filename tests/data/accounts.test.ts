@@ -11,7 +11,7 @@ import {
   ProfileRefusedError,
   ValidationError,
 } from "../../src/errors";
-import { FakeAuth } from "../support/fake-auth";
+import { FakeAuth, FakeAuthError } from "../support/fake-auth";
 import { rule } from "../support/rule";
 import { seedCharacter, seedProfile, world } from "../support/world";
 
@@ -72,6 +72,46 @@ rule(
     expect(auth.sentEmails.at(-1), "the last email sent").toEqual({ to: "wren@example.test", kind: "password-reset" });
     const user = await accounts.signInWithEmail("wren@example.test", "a made-up password");
     expect(user.email, "signed in as").toBe("wren@example.test");
+  },
+);
+
+rule(
+  { req: ["AC-1"], m: "M2" },
+  "a reset for an email that isn't a valid address is refused on the email field, and sends nothing",
+  async () => {
+    const { auth, accounts } = await accountsWorld();
+    await accounts.signUpWithEmail(signUp);
+    await accounts.signOut();
+    const before = auth.sentEmails.length;
+    for (const typed of ["wren@", "wren", "wren@example .test", "@example.test"]) {
+      await expect(accounts.resetPassword(typed), `a reset for "${typed}"`).rejects.toMatchObject({
+        field: "email",
+        message: "That doesn't look like an email address.",
+      });
+    }
+    await expect(
+      accounts.resetPassword(`${"w".repeat(309)}@example.test`),
+      "a reset for a 322-character address",
+    ).rejects.toMatchObject({ field: "email", message: "The email address can be at most 320 characters." });
+    expect(auth.sentEmails.length, "emails sent for the refused resets").toBe(before);
+    await accounts.resetPassword("wren@example.test");
+    expect(auth.sentEmails.at(-1), "the reset for a valid address").toEqual({
+      to: "wren@example.test",
+      kind: "password-reset",
+    });
+
+    // An address the sign-in service itself refuses is refused on the email field too.
+    auth.sendPasswordReset = () => Promise.reject(new FakeAuthError("auth/invalid-email"));
+    await expect(accounts.resetPassword("wren..g@example.test"), "a reset the service refuses").rejects.toMatchObject({
+      field: "email",
+      message: "That doesn't look like an email address.",
+    });
+
+    // A reset that fails for another reason, such as no signal, says so.
+    auth.sendPasswordReset = () => Promise.reject(new FakeAuthError("auth/network-request-failed"));
+    const failed = accounts.resetPassword("wren@example.test");
+    await expect(failed, "a reset with no signal").rejects.toMatchObject({ code: "auth/network-request-failed" });
+    await expect(failed, "a reset with no signal").rejects.not.toBeInstanceOf(ValidationError);
   },
 );
 

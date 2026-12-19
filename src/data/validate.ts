@@ -139,6 +139,23 @@ export function newPassword(value: string): string {
   return value;
 }
 
+/** AC-1: what the app says when an email isn't a valid address. */
+export const NOT_AN_EMAIL = "That doesn't look like an email address.";
+
+/** A valid email address as the HTML standard defines it: what the browser's email field accepts. */
+const EMAIL_ADDRESS =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+
+/**
+ * AC-1: an email typed outside a form the browser checks, refused on the email field when it's
+ * blank or too long (as `email` refuses it) or isn't an address.
+ */
+export function emailAddress(value: string): string {
+  const typed = email(value);
+  if (!EMAIL_ADDRESS.test(typed)) throw new ValidationError("email", NOT_AN_EMAIL);
+  return typed;
+}
+
 export function email(value: unknown): string {
   return requiredText("email", value, LIMITS.email, "email address");
 }

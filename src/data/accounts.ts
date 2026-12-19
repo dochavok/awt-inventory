@@ -225,7 +225,13 @@ export function createAccounts(context: AccountsContext): Accounts {
       }
       return user;
     },
-    resetPassword: (email) => auth.sendPasswordReset(email),
+    // AC-1: the reset button sends no form, so the browser doesn't check the address first; an
+    // address the service refuses is refused on the email field too.
+    resetPassword: async (email) =>
+      auth.sendPasswordReset(check.emailAddress(email)).catch((error: unknown) => {
+        if (errorCode(error) !== "auth/invalid-email") throw error;
+        throw new ValidationError("email", check.NOT_AN_EMAIL);
+      }),
     signOut: () => auth.signOut(),
 
     async deleteAccount(typedDisplayName) {
