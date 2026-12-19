@@ -5,7 +5,8 @@
 // slow signal and that the app opens, and email sign-in works, while Google's
 // sign-in service doesn't answer (NF-4), that every select is named by its label alone for
 // the screen reader, that colours meet WCAG AA contrast in light and dark mode, and each
-// screen's page title and where focus goes as screens and panels change (NF-9).
+// screen's page title, where focus goes as screens and panels change and when a field is
+// refused, and that what can be tapped is big enough to tap (NF-9).
 // Each test signs up its own made-up player.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -1089,5 +1090,155 @@ browserRule(
     await expect(page.getByRole("button", { name: "Remove for good" }), "focus on Remove for good").toBeFocused();
     await tapShown(page.getByRole("button", { name: "Remove for good" }), "Remove for good");
     await expectFocusIn(page.getByRole("status", { name: "Undo" }), `the notice offering Undo for ${name}`);
+  },
+);
+
+/**
+ * NF-9: the buttons, links and fields on the screen smaller than 44 by 44 pixels
+ * to tap, each as `button "Where CM comes from" 120×32`. A link inside a
+ * sentence (text beside it in the same element) is exempt; a checkbox or radio
+ * button counts by its label, which taps it too.
+ */
+async function tooSmallToTap(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const small: string[] = [];
+    const controls = document.body.querySelectorAll(
+      "a[href], button, input:not([type='hidden']), select, textarea, summary",
+    );
+    for (const control of controls) {
+      if (getComputedStyle(control).visibility !== "visible") continue;
+      const parent = control.parentElement;
+      const inSentence =
+        control.localName === "a" &&
+        parent !== null &&
+        [...parent.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
+      if (inSentence) continue;
+      const ticked = control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
+      const target = (ticked && control.closest("label")) || control;
+      const box = target.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      // Half a pixel for sub-pixel layout.
+      if (box.width >= 43.5 && box.height >= 43.5) continue;
+      const name = (control.getAttribute("aria-label") ?? control.textContent ?? "").replace(/\s+/g, " ").trim();
+      small.push(`${control.localName} "${name.slice(0, 40)}" ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    return small;
+  });
+}
+
+browserRule(
+  { req: ["NF-9"], m: "M4" },
+  "every button, link and field that isn't part of a sentence is at least 44 by 44 pixels to tap, signed in and out",
+  async ({ page }) => {
+    const found: string[] = [];
+    // `ready`: what the screen loads after its heading, measured too.
+    const check = async (what: string, address: string, heading: RegExp, ready?: Locator) => {
+      await page.goto(address);
+      await expect(page.getByRole("heading", { level: 1, name: heading }), `the heading on ${what}`).toBeVisible({
+        timeout: 15_000,
+      });
+      if (ready) await expect(ready, `what ${what} loads`).toBeVisible();
+      found.push(...(await tooSmallToTap(page)).map((small) => `${what}: ${small}`));
+    };
+    await check("the sign-in screen", "/#/sign-in", /^Sign in$/);
+    await check("the sign-up screen", "/#/sign-up", /create an account/i);
+    await check("a help page, signed out", "/#/help/getting-started", /getting started/i);
+
+    await signUp(page);
+    const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
+    await page.goto(`/#/characters/${brin}/armor`);
+    await expect(page.getByRole("heading", { level: 1, name: "Armor" }), "Brin's armor").toBeVisible();
+    await addToList(page, "Spare Cloak", (form) =>
+      form
+        .getByLabel("Slot")
+        .selectOption({ label: "Back" })
+        .then(() => undefined),
+    );
+    await tapShown(listRow(page, "Spare Cloak").getByRole("link", { name: "Spare Cloak" }), "the link to Spare Cloak");
+    await expect(page.getByRole("heading", { level: 1 }), "Spare Cloak's page").toHaveText("Spare Cloak");
+    const entryAddress = new URL(page.url()).hash;
+
+    const main = page.getByRole("main");
+    const screens: [string, string, RegExp, Locator?][] = [
+      ["the characters screen", "/#/characters", /your characters/i, main.getByRole("link", { name: /^Brin/ })],
+      ["the new character form", "/#/characters/new", /new character/i],
+      ["Brin's page", `/#/characters/${brin}`, /^Brin$/, page.getByRole("navigation", { name: "Inventory" })],
+      ["Brin's armor", `/#/characters/${brin}/armor`, /^Armor$/, listRow(page, "Spare Cloak")],
+      ["Spare Cloak's page", `/${entryAddress}`, /^Spare Cloak$/, page.getByRole("form", { name: "Add a grant" })],
+      [
+        "Brin's skills",
+        `/#/characters/${brin}/skills`,
+        /^Skills$/,
+        main.getByRole("link", { name: /not listed\? tell the maintainer/i }),
+      ],
+      ["Brin's equipment", `/#/characters/${brin}/equipment`, /^Equipment$/],
+      ["Brin's history", `/#/characters/${brin}/history`, /^History$/],
+      ["Brin's search", `/#/characters/${brin}/search`, /^Search$/],
+      ["the titles screen", "/#/titles", /^Titles$/],
+      ["the account page", "/#/account", /your account/i],
+      ["the privacy note", "/#/privacy", /privacy/i],
+      ["the report form", "/#/report", /send a report/i],
+      ["the print and export screen", `/#/export/${brin}`, /print and export/i],
+      ["a help page, signed in", "/#/help/characters-and-titles", /characters and titles/i],
+    ];
+    for (const [what, address, heading, ready] of screens) await check(what, address, heading, ready);
+    expect(found, "what's smaller than 44 by 44 pixels to tap").toEqual([]);
+  },
+);
+
+/** NF-9: a field the app refused is marked not valid, described by the refusal, and has focus. */
+async function expectFieldRefused(field: Locator, message: RegExp, what: string): Promise<void> {
+  await expect(field, `focus on ${what} once refused`).toBeFocused();
+  await expect(field, `${what}, marked not valid`).toHaveAttribute("aria-invalid", "true");
+  await expect(field, `${what}, described by the refusal`).toHaveAccessibleDescription(message);
+}
+
+browserRule(
+  { req: ["NF-9", "AC-1", "CH-1", "IN-11"], m: "M4" },
+  "a form refused because of one field marks that field not valid, ties the message to it and moves focus to it",
+  async ({ page }) => {
+    // Forgot your password? with no email.
+    await page.goto("/#/sign-in");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in" }), "the sign-in screen").toBeVisible({
+      timeout: 15_000,
+    });
+    await tapShown(page.getByRole("button", { name: "Forgot your password?" }), "Forgot your password?");
+    const email = page.getByLabel("Email");
+    await expectFieldRefused(email, /^Enter your email address first\.$/, "Email");
+    await email.fill(`nobody-${Date.now()}@example.test`);
+    await expect(email, "Email once changed, no longer marked not valid").not.toHaveAttribute("aria-invalid", "true");
+
+    // A password that's too short at sign-up.
+    await page.goto("/#/sign-up");
+    await expect(page.getByRole("heading", { name: /create an account/i }), "the sign-up screen").toBeVisible();
+    await page.getByLabel("Display name").fill("Short Password");
+    await page.getByLabel("Email").fill(`short-${Date.now()}@example.test`);
+    await page.getByLabel("Password").fill("short");
+    await page.getByRole("checkbox", { name: /accept the terms/i }).check();
+    await tapShown(page.getByRole("button", { name: "Create account" }), "Create account");
+    await expectFieldRefused(page.getByLabel("Password"), /Choose a longer password/, "Password");
+
+    // A character name already in use.
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await page.goto("/#/characters/new");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "New character" }),
+      "the new character form",
+    ).toBeVisible();
+    await page.getByLabel("Name").fill("Wren");
+    await page.getByLabel("Class").selectOption("Rogue");
+    await page.getByLabel("Level").fill("3");
+    await tapShown(page.getByRole("button", { name: "Add character" }), "Add character");
+    await expectFieldRefused(page.getByLabel("Name"), /You already have a character called Wren\./, "Name");
+
+    // A link that isn't a web address (the browser accepts it; the app doesn't).
+    await openInventory(page, wren, /^Items/);
+    await tapShown(page.getByRole("button", { name: "Add an entry" }), "Add an entry");
+    const form = page.getByRole("form", { name: "New entry" });
+    await form.getByLabel("Name", { exact: true }).fill("Silk Rope");
+    await form.getByLabel("Link").fill("ftp://example.test/silk-rope");
+    await tapShown(form.getByRole("button", { name: "Add entry" }), "Add entry");
+    await expectFieldRefused(form.getByLabel("Link"), /A link must be a web address/, "Link");
   },
 );
