@@ -1,6 +1,8 @@
-// Parts shared by a character's screens: loading what a screen shows, the page
-// for a character that isn't there, the link back to the character, dates, and
-// an equipped entry's "Needs …" marks.
+// Parts shared by the screens: loading what a screen shows, the page for a
+// character that isn't there, the link back to the character, dates, an equipped
+// entry's "Needs …" marks, and form fields with a hint or a count near their limit
+// (Hinted, TextField, NameField, EmailField, NotesField; NF-6, NF-9), used on the
+// sign-in and sign-up screens too.
 
 import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { LIMITS } from "../../data/validate";
