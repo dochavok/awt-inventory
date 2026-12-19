@@ -15,7 +15,8 @@ import type { Page } from "@playwright/test";
 /**
  * What runs past the screen's left or right edge outside a box that scrolls on
  * its own, each as its tag, classes, start of text and edges in pixels
- * (e.g. `code.language-json "{" left=16 right=852`). Empty when the screen fits.
+ * (e.g. `text in span.name "Aldricthewanderer…" left=16 right=866`). Empty when
+ * the screen fits.
  */
 export function cutOff(page: Page): Promise<string[]> {
   return page.evaluate(() => {
