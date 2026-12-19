@@ -11,12 +11,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { browserRule } from "../support/browser-rule";
 import { addCharacter, secondPhone, signIn, signUp } from "../support/browser-account";
+import { cutOff } from "../support/browser-fit";
 
 /** The connection bar (NF-3). */
 const connection = (page: Page) => page.getByRole("status", { name: "Connection" });
-
-/** How many pixels the page is wider than the screen; 0 or less means no sideways scrolling. */
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 /** Taps a link or button once it's there, so a missing one fails as an assertion, never a timeout (TF-5). */
 async function tap(target: Locator, what: string): Promise<void> {
@@ -594,7 +592,7 @@ browserRule(
       await expect(page.getByRole("heading", { level: 1 }), `the heading on ${what}`).toHaveText(heading);
       await fill?.();
       if (heading === "Search") await expect(results(page), `the long result on ${what}`).toHaveCount(1);
-      expect(await overflow(page), `pixels ${what} is wider than the screen`).toBeLessThanOrEqual(0);
+      expect(await cutOff(page), `what's cut off on ${what}`).toEqual([]);
       if (heading === "Weapons") continue;
       await page.getByRole("link", { name: /help/i }).click();
       await expect(page.getByRole("heading", { level: 1 }), `the help page ${what} links to`).toHaveText(

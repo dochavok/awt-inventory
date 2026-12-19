@@ -12,9 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { browserRule } from "../support/browser-rule";
 import { addCharacter, expectSignedIn, secondPhone, signIn, signUp } from "../support/browser-account";
-
-/** How many pixels the page is wider than the screen; 0 or less means no sideways scrolling. */
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+import { cutOff } from "../support/browser-fit";
 
 /** The connection bar (NF-3). */
 const connection = (page: Page) => page.getByRole("status", { name: "Connection" });
@@ -24,7 +22,7 @@ const LONG_NAME = "Aldric".padEnd(100, "thewanderer");
 
 browserRule(
   { req: ["NF-1"], m: "M3" },
-  "every signed-in screen fits a phone held upright, with no sideways scrolling",
+  "every signed-in screen fits a phone held upright, with nothing cut off and no sideways scrolling",
   async ({ page }) => {
     await signUp(page);
     expect(LONG_NAME.length, "the long name's length").toBe(100);
@@ -36,11 +34,12 @@ browserRule(
       ["the titles screen", "/#/titles", /^titles$/i],
       ["the account page", "/#/account", /your account/i],
       ["a help page", "/#/help/characters-and-titles", /characters and titles/i],
+      ["the importing help, with its code blocks", "/#/help/importing", /importing/i],
     ];
     for (const [what, address, heading] of screens) {
       await page.goto(address);
       await expect(page.getByRole("heading", { level: 1, name: heading }), `the heading on ${what}`).toBeVisible();
-      expect(await overflow(page), `pixels ${what} is wider than the screen`).toBeLessThanOrEqual(0);
+      expect(await cutOff(page), `what's cut off on ${what}`).toEqual([]);
     }
   },
 );

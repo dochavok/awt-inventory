@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { browserRule } from "../support/browser-rule";
 import { addCharacter, signUp } from "../support/browser-account";
+import { cutOff } from "../support/browser-fit";
 
 /** A screen of a character's inventory, opened from the character's page in one tap. */
 async function openFromCharacter(page: Page, characterId: string, link: RegExp, heading: string): Promise<void> {
@@ -445,9 +446,6 @@ browserRule(
   },
 );
 
-/** How many pixels the page is wider than the screen; 0 or less means no sideways scrolling. */
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-
 browserRule(
   { req: ["NF-1", "DOC-1"], m: "M3" },
   "the inventory, skills, history and report screens fit a phone, and each links to its own help page",
@@ -472,7 +470,7 @@ browserRule(
       await page.goto("/#/");
       await page.goto(address);
       await expect(page.getByRole("heading", { level: 1 }), `the heading on ${what}`).toHaveText(heading);
-      expect(await overflow(page), `pixels ${what} is wider than the screen`).toBeLessThanOrEqual(0);
+      expect(await cutOff(page), `what's cut off on ${what}`).toEqual([]);
       await page.getByRole("link", { name: /help/i }).click();
       await expect(page.getByRole("heading", { level: 1 }), `the help page ${what} links to`).toHaveText(help);
     }

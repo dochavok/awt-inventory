@@ -224,6 +224,11 @@ textarea {
   padding-left: 1.25rem;
 }
 
+/* Code keeps its layout and scrolls sideways in its own box (NF-1). */
+.doc pre {
+  overflow-x: auto;
+}
+
 .doc table {
   display: block;
   max-width: 100%;

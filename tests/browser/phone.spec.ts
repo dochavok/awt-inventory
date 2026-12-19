@@ -6,6 +6,7 @@
 
 import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import { cutOff } from "../support/browser-fit";
 import { browserRule } from "../support/browser-rule";
 
 browserRule(
@@ -14,8 +15,7 @@ browserRule(
   async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: /sign in/i }), "the sign-in heading").toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow, "pixels the sign-in page is wider than the screen").toBeLessThanOrEqual(0);
+    expect(await cutOff(page), "what's cut off on the sign-in page").toEqual([]);
   },
 );
 
