@@ -10,6 +10,10 @@ import { messageFor } from "./messages";
  * NF-9: a refusal about one field the form has (its `name` is the field the refusal names):
  * the field is marked not valid and described by the refusal's message until it's changed,
  * and takes focus. Returns what unmarks it, or null when the form has no such field.
+ *
+ * Done on the page, not in each field's props, so every form gets it from `useAction` alone. It
+ * relies on the form's `Feedback` showing the message inside the form, and on React not writing a
+ * field's `aria-describedby` again while it's marked (a hint's id from `useId` never changes).
  */
 function markRefused(form: HTMLFormElement, field: string): (() => void) | null {
   const control = form.elements.namedItem(field);
@@ -54,10 +58,12 @@ export function useAction(onBusy?: (busy: boolean) => void) {
   useLayoutEffect(() => {
     if (busy) return;
     const from = startedFrom.current;
+    const field = refusedField.current;
     startedFrom.current = null;
+    refusedField.current = null;
     const form = from instanceof Element ? from.closest("form") : null;
-    if (error && refusedField.current && form) {
-      unmarkRefused.current = markRefused(form, refusedField.current);
+    if (error && field && form) {
+      unmarkRefused.current = markRefused(form, field);
     } else if (!error && from instanceof HTMLElement && from !== document.body && from.isConnected && focusLost()) {
       from.focus({ preventScroll: true });
     }
@@ -67,7 +73,6 @@ export function useAction(onBusy?: (busy: boolean) => void) {
     startedFrom.current = document.activeElement;
     unmarkRefused.current?.();
     unmarkRefused.current = null;
-    refusedField.current = null;
     setBusy(true);
     onBusy?.(true);
     setError(null);

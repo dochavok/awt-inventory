@@ -1126,24 +1126,40 @@ async function tooSmallToTap(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * NF-9: opens each screen (what it's called, its address, its heading, and what it loads after
+ * its heading, measured too) and lists what's smaller than 44 by 44 pixels on it.
+ */
+async function tooSmallOnScreens(page: Page, screens: [string, string, RegExp, Locator?][]): Promise<string[]> {
+  const found: string[] = [];
+  for (const [what, address, heading, ready] of screens) {
+    await page.goto(address);
+    await expect(page.getByRole("heading", { level: 1, name: heading }), `the heading on ${what}`).toBeVisible({
+      timeout: 15_000,
+    });
+    if (ready) await expect(ready, `what ${what} loads`).toBeVisible();
+    found.push(...(await tooSmallToTap(page)).map((small) => `${what}: ${small}`));
+  }
+  return found;
+}
+
 browserRule(
   { req: ["NF-9"], m: "M4" },
-  "every button, link and field that isn't part of a sentence is at least 44 by 44 pixels to tap, signed in and out",
+  "every button, link and field that isn't part of a sentence is at least 44 by 44 pixels to tap, signed out",
   async ({ page }) => {
-    const found: string[] = [];
-    // `ready`: what the screen loads after its heading, measured too.
-    const check = async (what: string, address: string, heading: RegExp, ready?: Locator) => {
-      await page.goto(address);
-      await expect(page.getByRole("heading", { level: 1, name: heading }), `the heading on ${what}`).toBeVisible({
-        timeout: 15_000,
-      });
-      if (ready) await expect(ready, `what ${what} loads`).toBeVisible();
-      found.push(...(await tooSmallToTap(page)).map((small) => `${what}: ${small}`));
-    };
-    await check("the sign-in screen", "/#/sign-in", /^Sign in$/);
-    await check("the sign-up screen", "/#/sign-up", /create an account/i);
-    await check("a help page, signed out", "/#/help/getting-started", /getting started/i);
+    const found = await tooSmallOnScreens(page, [
+      ["the sign-in screen", "/#/sign-in", /^Sign in$/],
+      ["the sign-up screen", "/#/sign-up", /create an account/i],
+      ["a help page, signed out", "/#/help/getting-started", /getting started/i],
+    ]);
+    expect(found, "what's smaller than 44 by 44 pixels to tap").toEqual([]);
+  },
+);
 
+browserRule(
+  { req: ["NF-9"], m: "M4" },
+  "every button, link and field that isn't part of a sentence is at least 44 by 44 pixels to tap, signed in",
+  async ({ page }) => {
     await signUp(page);
     const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
     await page.goto(`/#/characters/${brin}/armor`);
@@ -1159,7 +1175,7 @@ browserRule(
     const entryAddress = new URL(page.url()).hash;
 
     const main = page.getByRole("main");
-    const screens: [string, string, RegExp, Locator?][] = [
+    const found = await tooSmallOnScreens(page, [
       ["the characters screen", "/#/characters", /your characters/i, main.getByRole("link", { name: /^Brin/ })],
       ["the new character form", "/#/characters/new", /new character/i],
       ["Brin's page", `/#/characters/${brin}`, /^Brin$/, page.getByRole("navigation", { name: "Inventory" })],
@@ -1180,8 +1196,7 @@ browserRule(
       ["the report form", "/#/report", /send a report/i],
       ["the print and export screen", `/#/export/${brin}`, /print and export/i],
       ["a help page, signed in", "/#/help/characters-and-titles", /characters and titles/i],
-    ];
-    for (const [what, address, heading, ready] of screens) await check(what, address, heading, ready);
+    ]);
     expect(found, "what's smaller than 44 by 44 pixels to tap").toEqual([]);
   },
 );
