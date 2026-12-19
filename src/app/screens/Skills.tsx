@@ -16,6 +16,7 @@ import {
   type SkillOption,
   type SkillPicker,
 } from "../../rules/types";
+import { reportError } from "../error-service";
 import { bringIntoView, focusOn, InPlace, onEscape, PageTitle, usePanels } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
@@ -133,7 +134,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
       <Picker
         services={services}
         character={character}
-        version={pickerKey(skills)}
+        version={pickerKey(character, skills)}
         onAdded={() => void action.run(screen.refresh)}
       />
     </>
@@ -215,6 +216,7 @@ function Picker({
             const found = await latestOnly(
               () => store.skillPicker(character.id, { allTrees, ...(query.trim() ? { query } : {}) }),
               () => current,
+              reportError,
             );
             if (found) {
               setPicker(found);
