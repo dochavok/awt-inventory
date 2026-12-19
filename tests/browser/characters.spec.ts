@@ -224,6 +224,38 @@ browserRule(
 
 browserRule(
   { req: ["TF-13", "AC-1"], m: "M3" },
+  "Forgot your password? answers the same way for an email with no account as for one with an account",
+  async ({ page }) => {
+    const forgot = async (email: string) => {
+      await page.goto("/#/sign-in");
+      await expect(page.getByRole("heading", { level: 1, name: "Sign in" }), "the sign-in screen").toBeVisible({
+        timeout: 15_000,
+      });
+      await page.getByLabel("Email").fill(email);
+      await page.getByRole("button", { name: "Forgot your password?" }).click();
+      await expect(page.getByRole("status").filter({ hasText: email }), `the answer for ${email}`).toHaveText(
+        `If there's an account for ${email}, a reset email is on its way.`,
+      );
+      await expect(page.getByRole("alert"), `a refusal for ${email}`).toHaveCount(0);
+    };
+
+    // A made-up email that has no account.
+    await forgot(madeUpPlayer().email);
+
+    // One that has.
+    const player = await signUp(page);
+    await page.getByRole("link", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Sign in" }),
+      "the sign-in screen once signed out",
+    ).toBeVisible();
+    await forgot(player.email);
+  },
+);
+
+browserRule(
+  { req: ["TF-13", "AC-1"], m: "M3" },
   "the sign-up form says a password needs 12 characters, and refuses a shorter one",
   async ({ page }) => {
     const player = madeUpPlayer();

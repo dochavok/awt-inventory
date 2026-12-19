@@ -8,7 +8,7 @@ Tests shows each file with the number of its tests that name the requirement.
 
 | ID | Priority | Milestone | Tests |
 |---|---|---|---|
-| AC-1 | Must | M2 | access/accounts.test.ts (4), access/privacy.test.ts (3), app/messages.test.ts (1), browser/characters.spec.ts (3), browser/screens.spec.ts (4), data/accounts.test.ts (18) |
+| AC-1 | Must | M2 | access/accounts.test.ts (4), access/privacy.test.ts (3), app/messages.test.ts (1), browser/characters.spec.ts (4), browser/screens.spec.ts (4), data/accounts.test.ts (18) |
 | AC-2 | Must | M2 | access/accounts.test.ts (2), browser/characters.spec.ts (1), data/accounts.test.ts (7) |
 | AC-3 | Must | M2 | access/accounts.test.ts (1), browser/characters.spec.ts (1), data/accounts.test.ts (1) |
 | AC-4 | Must | M2 | browser/characters.spec.ts (1), browser/phone.spec.ts (1), data/accounts.test.ts (2), docs/help-pages.test.ts (1) |
@@ -142,7 +142,7 @@ Tests shows each file with the number of its tests that name the requirement.
 | TF-10 | Must | M1 | properties/damage.test.ts (4), properties/equipping.test.ts (3), properties/totals.test.ts (5) |
 | TF-11 | Must | M1 | access/privacy.test.ts (47) |
 | TF-12 | Must | M2+ | checked in review (TF-4) |
-| TF-13 | Should | M3 | browser/characters.spec.ts (9), browser/inventory.spec.ts (7), browser/search-export.spec.ts (9), browser/security-policy.spec.ts (2) |
+| TF-13 | Should | M3 | browser/characters.spec.ts (10), browser/inventory.spec.ts (7), browser/search-export.spec.ts (9), browser/security-policy.spec.ts (2) |
 | TF-14 | Must | M3 | checked in review (TF-4) |
 | TR-1 | Could | later | none |
 | TR-2 | Could | later | none |
