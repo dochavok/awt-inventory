@@ -6,25 +6,6 @@ import { LIMITS } from "../../data/validate";
 import { Hinted } from "./common";
 import { Terms } from "./Terms";
 
-/** The email to sign in or up with, with its count near the limit (NF-6). */
-export function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return (
-    <Hinted label="Email" limit={{ max: LIMITS.email, value }}>
-      {(field) => (
-        <input
-          type="email"
-          name="email"
-          autoComplete="email"
-          required
-          value={value}
-          {...field}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
-    </Hinted>
-  );
-}
-
 /** The display name (AC-2), with the sign-up hint unless `hint` says otherwise (null for none). */
 export function DisplayNameField({
   value,

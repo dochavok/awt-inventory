@@ -228,6 +228,25 @@ export function NameField({ value, onChange }: { value: string; onChange: (name:
   return <TextField label="Name" name="name" value={value} onChange={onChange} max={LIMITS.name} required />;
 }
 
+/** The email to sign in or up with, with its count near the limit (NF-6). */
+export function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <Hinted label="Email" limit={{ max: LIMITS.email, value }}>
+      {(field) => (
+        <input
+          type="email"
+          name="email"
+          autoComplete="email"
+          required
+          value={value}
+          {...field}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Hinted>
+  );
+}
+
 /** A record's notes, with the count near the limit (NF-6). */
 export function NotesField({ value, onChange }: { value: string; onChange: (notes: string) => void }) {
   return (

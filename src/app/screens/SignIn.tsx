@@ -8,7 +8,7 @@ import { PageTitle } from "../focus";
 import { href } from "../router";
 import { Feedback, useAction } from "../useAction";
 import { HomeScreenHelp } from "./HomeScreenHelp";
-import { EmailField } from "./SignUpFields";
+import { EmailField } from "./common";
 
 export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy: boolean) => void }) {
   const [email, setEmail] = useState("");

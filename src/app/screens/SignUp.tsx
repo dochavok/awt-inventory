@@ -7,8 +7,8 @@ import { PASSWORD_MIN } from "../../data/validate";
 import { PageTitle } from "../focus";
 import { go, href } from "../router";
 import { Feedback, useAction } from "../useAction";
-import { Hinted } from "./common";
-import { AcceptTerms, DisplayNameField, EmailField } from "./SignUpFields";
+import { EmailField, Hinted } from "./common";
+import { AcceptTerms, DisplayNameField } from "./SignUpFields";
 
 export function SignUp({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy: boolean) => void }) {
   const [displayName, setDisplayName] = useState("");
