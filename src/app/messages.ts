@@ -1,12 +1,12 @@
 // What to tell the user when something is refused or fails: the app's own
 // refusals say what was wrong; Firebase's sign-in errors are put in plain words.
 
-import { PASSWORD_TOO_SHORT } from "../data/validate";
+import { NOT_AN_EMAIL, PASSWORD_TOO_SHORT } from "../data/validate";
 import { AppError, GOOGLE_NOT_ANSWERING, ProfileRefusedError, errorCode } from "../errors";
 
 const AUTH_MESSAGES: Record<string, string> = {
   "auth/invalid-credential": "That email and password don't match an account.",
-  "auth/invalid-email": "That doesn't look like an email address.",
+  "auth/invalid-email": NOT_AN_EMAIL,
   "auth/user-not-found": "That email and password don't match an account.",
   "auth/wrong-password": "That email and password don't match an account.",
   "auth/email-already-in-use": "There's already an account with that email. Sign in instead.",

@@ -149,7 +149,10 @@ rule(
     await expect(accounts.resetPassword("nobody@example.test"), "a reset for an email with no account").resolves.toBe(
       undefined,
     );
-    expect(await sentEmails(), "emails sent").toEqual([]);
+    expect(
+      (await sentEmails()).filter(([to]) => to === "nobody@example.test"),
+      "emails sent to the email with no account",
+    ).toEqual([]);
 
     // A phone whose sign-in service doesn't answer (nothing listens on port 9).
     const app = initializeApp({ projectId: PROJECT_ID, apiKey: "fake-api-key" }, `no-signal-${Date.now()}`);

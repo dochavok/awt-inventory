@@ -225,7 +225,8 @@ export function createAccounts(context: AccountsContext): Accounts {
       }
       return user;
     },
-    resetPassword: (email) => auth.sendPasswordReset(email),
+    // AC-1: the reset button sends no form, so the browser doesn't check the address first.
+    resetPassword: async (email) => auth.sendPasswordReset(check.emailAddress(email)),
     signOut: () => auth.signOut(),
 
     async deleteAccount(typedDisplayName) {
