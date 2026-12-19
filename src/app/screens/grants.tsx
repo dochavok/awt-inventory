@@ -161,6 +161,7 @@ export function GrantForm({
         <Hinted label="Reason" hint='Such as "DM ruling, Faire 2026".'>
           {(hint) => (
             <input
+              name="reason"
               required
               maxLength={LIMITS.shortText}
               value={f.reason}

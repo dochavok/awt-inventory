@@ -84,9 +84,14 @@ body {
   gap: 0.25rem 1rem;
 }
 
-.app-nav a {
+/* NF-9: a link tapped on its own, not inside a sentence, is at least 44 by 44 pixels. */
+.app-nav a,
+.link-alone a {
   display: inline-block;
-  padding: 0.35rem 0;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
+  text-align: center;
 }
 
 /* NF-3: offline, or changes still being sent. */
@@ -155,6 +160,8 @@ ul.link-list li + li {
 ul.link-list a {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  min-height: 2.75rem;
   padding: 0.6rem 0.25rem;
   text-decoration: none;
 }
@@ -320,7 +327,6 @@ button.link-button {
   border: none;
   color: var(--text);
   text-decoration: underline;
-  min-height: auto;
   padding: 0.25rem;
 }
 
@@ -378,6 +384,7 @@ a {
 .inventory-links ul.link-list a {
   flex-direction: row;
   justify-content: space-between;
+  align-items: center;
   gap: 1rem;
 }
 
@@ -412,7 +419,8 @@ ul.entry-list li + li {
 ul.entry-list a {
   flex: 1 1 10rem;
   min-width: 0;
-  padding: 0.35rem 0;
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
 }
 
 .quantity {
@@ -480,6 +488,7 @@ button.option {
   color: var(--text);
   text-align: left;
   text-decoration: underline;
+  min-width: 2.75rem;
   padding: 0.35rem 0;
   overflow-wrap: anywhere;
 }

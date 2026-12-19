@@ -14,6 +14,7 @@ export function DisplayNameField({ value, onChange }: { value: string; onChange:
     >
       {(hint) => (
         <input
+          name="displayName"
           autoComplete="nickname"
           required
           maxLength={LIMITS.displayName}
@@ -31,8 +32,8 @@ export function AcceptTerms({ accepted, onChange }: { accepted: boolean; onChang
     <>
       <Terms />
       <label className="check">
-        <input type="checkbox" checked={accepted} onChange={(e) => onChange(e.target.checked)} />I accept the terms of
-        use
+        <input type="checkbox" name="acceptedTerms" checked={accepted} onChange={(e) => onChange(e.target.checked)} />I
+        accept the terms of use
       </label>
     </>
   );

@@ -65,7 +65,13 @@ export function Account({ services }: { services: Services }) {
         <form className="card" onSubmit={saveName}>
           <label>
             Display name
-            <input required maxLength={LIMITS.displayName} value={name} onChange={(e) => setName(e.target.value)} />
+            <input
+              name="displayName"
+              required
+              maxLength={LIMITS.displayName}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
           <p className="hint">Signed in as {profile.email}</p>
           <Feedback error={rename.error} notice={rename.notice} />

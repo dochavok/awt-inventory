@@ -65,7 +65,7 @@ export function CharacterNotFound() {
 /** The link from one of a character's screens back to its page. */
 export function BackTo({ character }: { character: Character }) {
   return (
-    <p className="back">
+    <p className="back link-alone">
       <a href={href(`characters/${character.id}`)}>
         ← <span className="name">{character.name}</span>
       </a>
@@ -108,6 +108,7 @@ export function DayField({
       {(hint) => (
         <input
           type="date"
+          name="date"
           max={today()}
           value={value}
           aria-describedby={hint}
@@ -147,14 +148,19 @@ export function Hinted({
   );
 }
 
-/** A character's level, or the level a skill was gained at: from 1 to the level chart's highest (RD-5). */
+/**
+ * A character's level, or the level a skill was gained at: from 1 to the level chart's highest (RD-5).
+ * `name` is the stored field's, so a refusal naming it marks this field (NF-9).
+ */
 export function LevelInput({
   label = "Level",
+  name = "level",
   value,
   onChange,
   max,
 }: {
   label?: string;
+  name?: string;
   value: string;
   onChange: (v: string) => void;
   max: number;
@@ -164,6 +170,7 @@ export function LevelInput({
       {(hint) => (
         <input
           type="number"
+          name={name}
           inputMode="numeric"
           required
           min={1}

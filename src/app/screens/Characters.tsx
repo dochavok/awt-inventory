@@ -115,11 +115,11 @@ export function NewCharacter({ services }: { services: Services }) {
       <form className="card" onSubmit={submit}>
         <label>
           Name
-          <input required maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
+          <input name="name" required maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
           Class
-          <select value={className} onChange={(e) => setClassName(e.target.value as ClassName)}>
+          <select name="className" value={className} onChange={(e) => setClassName(e.target.value as ClassName)}>
             {CLASS_NAMES.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -128,7 +128,7 @@ export function NewCharacter({ services }: { services: Services }) {
         <LevelInput value={level} onChange={setLevel} max={levelCap(ref)} />
         <label>
           Notes
-          <textarea maxLength={LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea name="notes" maxLength={LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
         <Feedback error={add.error} notice={null} />
         <button type="submit" disabled={add.busy}>
@@ -181,7 +181,7 @@ function ReplacedSkills({ id, notices }: { id: string; notices: ReplacementNotic
           <li key={n.entryId}>{n.message}.</li>
         ))}
       </ul>
-      <p>
+      <p className="link-alone">
         <a href={href(`characters/${id}/skills`)}>Review them on the Skills screen</a>
       </p>
     </section>
@@ -472,12 +472,12 @@ function EditCharacter({
     <form className="card" aria-label={`Edit ${character.name}`} onSubmit={submit}>
       <label>
         Name
-        <input required maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
+        <input name="name" required maxLength={LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <LevelInput value={level} onChange={setLevel} max={levelCap(ref)} />
       <label>
         Notes
-        <textarea maxLength={LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea name="notes" maxLength={LIMITS.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <p className="hint">A change of level is recorded in the character&apos;s history.</p>
       <Feedback error={save.error} notice={null} />
@@ -541,7 +541,7 @@ function CorrectClass({
         </p>
         <label>
           Correct the class to
-          <select value={to} onChange={(e) => setTo(e.target.value as ClassName)}>
+          <select name="className" value={to} onChange={(e) => setTo(e.target.value as ClassName)}>
             {others.map((c) => (
               <option key={c}>{c}</option>
             ))}

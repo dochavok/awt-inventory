@@ -49,11 +49,12 @@ function TitleFields({
     <>
       <label>
         Name
-        <input required maxLength={LIMITS.name} value={value.name} onChange={set("name")} />
+        <input name="name" required maxLength={LIMITS.name} value={value.name} onChange={set("name")} />
       </label>
       <Hinted label="Description" hint="Optional, but worth adding: it's shown with the title.">
         {(hint) => (
           <textarea
+            name="description"
             maxLength={LIMITS.description}
             value={value.description}
             aria-describedby={hint}

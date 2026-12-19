@@ -61,6 +61,7 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
         <label>
           Subject
           <input
+            name="subject"
             required
             maxLength={LIMITS.reportSubject}
             value={subject}
@@ -70,6 +71,7 @@ export function ReportForm({ services, kind: chosen }: { services: Services; kin
         <label>
           Message
           <textarea
+            name="message"
             required
             maxLength={LIMITS.reportMessage}
             value={message}
