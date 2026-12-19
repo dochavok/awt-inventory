@@ -6,7 +6,8 @@
 // sign-in service doesn't answer (NF-4), that every select is named by its label alone for
 // the screen reader, that colours meet WCAG AA contrast in light and dark mode, and each
 // screen's page title, where focus goes as screens and panels change and when a field is
-// refused, and that what can be tapped is big enough to tap (NF-9).
+// refused, that what can be tapped is big enough to tap, and that nothing is cut off at
+// twice the text size (NF-9), and the character count near a text field's limit (NF-6).
 // Each test signs up its own made-up player.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -1257,5 +1258,75 @@ browserRule(
     await form.getByLabel("Link").fill("ftp://example.test/silk-rope");
     await tapShown(form.getByRole("button", { name: "Add entry" }), "Add entry");
     await expectFieldRefused(form.getByLabel("Link"), /A link must be a web address/, "Link");
+  },
+);
+
+/** File fields the browser draws whose own text runs past their box, each as its label and widths. */
+function fileFieldsCutShort(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLInputElement>("input[type=file]")]
+      // A field drawn at all (one the app hides behind its own button is a pixel or none).
+      .filter((field) => field.clientWidth > 2 && field.clientHeight > 2)
+      .filter((field) => field.scrollWidth > field.clientWidth + 1)
+      .map((field) => `${field.labels?.[0]?.textContent?.trim()}: text ${field.scrollWidth} in ${field.clientWidth}`),
+  );
+}
+
+browserRule(
+  { req: ["NF-9", "NF-1"], m: "M4" },
+  "at twice the usual text size, nothing on the print and export screen is cut off, the file field's own text included",
+  async ({ page }) => {
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await page.goto(`/#/export/${wren}`);
+    await expect(page.getByRole("heading", { level: 1, name: /print and export/i }), "the export screen").toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await expect(page.getByLabel("File to import"), "the file field").toBeAttached();
+    await expect(page.getByText("No file chosen", { exact: true }), "the file field's own text").toBeVisible();
+    expect(await cutOff(page), "what's cut off at twice the text size").toEqual([]);
+    expect(await fileFieldsCutShort(page), "file fields whose own text is cut short").toEqual([]);
+  },
+);
+
+browserRule(
+  { req: ["NF-6", "NF-9"], m: "M4" },
+  "a text field shows how many characters it holds from a tenth below its limit, so a long paste isn't cut without a word",
+  async ({ page }) => {
+    await signUp(page);
+    const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
+    await page.goto("/#/characters/new");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "New character" }),
+      "the new character form",
+    ).toBeVisible();
+
+    const name = page.getByLabel("Name");
+    await name.fill("N".repeat(89));
+    await expect(page.getByText(/of 100 characters/), "no count at 89 of Name's 100").toHaveCount(0);
+    await expect(name, "Name at 89, with no count").not.toHaveAccessibleDescription(/of 100 characters/);
+    await name.fill("N".repeat(90));
+    await expect(page.getByText("90 of 100 characters", { exact: true }), "Name's count at 90").toBeVisible();
+    await expect(name, "Name's count, read with it").toHaveAccessibleDescription(/90 of 100 characters/);
+
+    // A paste longer than the limit is cut at it, and the count says so.
+    await name.fill("P".repeat(300));
+    await expect(name, "Name, cut at its 100 characters").toHaveValue("P".repeat(100));
+    await expect(page.getByText("100 of 100 characters", { exact: true }), "Name's count when full").toBeVisible();
+    await expect(name, "Name's full count, read with it").toHaveAccessibleDescription(/100 of 100 characters/);
+
+    const notes = page.getByLabel("Notes");
+    await notes.fill("n".repeat(10_050));
+    await expect(notes, "Notes, cut at its 10,000 characters").toHaveValue("n".repeat(10_000));
+    await expect(notes, "Notes' count, read with it").toHaveAccessibleDescription(/10,000 of 10,000 characters/);
+    await expect(name, "Name's count, still its own").toHaveAccessibleDescription(/100 of 100 characters/);
+
+    // An entry's name, in the add-an-entry form.
+    await openInventory(page, wren, /^Items/);
+    await tapShown(page.getByRole("button", { name: "Add an entry" }), "Add an entry");
+    const entryName = page.getByRole("form", { name: "New entry" }).getByLabel("Name", { exact: true });
+    await entryName.fill("E".repeat(95));
+    await expect(entryName, "the entry name's count, read with it").toHaveAccessibleDescription(/95 of 100 characters/);
   },
 );
