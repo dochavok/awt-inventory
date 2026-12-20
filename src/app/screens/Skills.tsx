@@ -84,8 +84,10 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                       void remove.run(async () => {
                         const offerUndo = undoFor(here);
                         const accepted = await store.acceptReplacement(s.entryId);
-                        offerUndo(accepted.message, accepted);
+                        const offered = offerUndo(accepted.message, accepted);
                         await screen.refresh();
+                        // With no Undo to offer, the message shows alone.
+                        if (!offered) return accepted.message;
                       })
                     }
                   >
@@ -107,10 +109,13 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                       onClick={() =>
                         void remove.run(async () => {
                           const offerUndo = undoFor(here);
-                          offerUndo(`${s.name} removed.`, await store.deleteEntry(s.entryId));
+                          const message = `${s.name} removed.`;
+                          const offered = offerUndo(message, await store.deleteEntry(s.entryId));
                           // Closes this skill's question only, not one opened since.
                           removing.close(s.entryId);
                           await screen.refresh();
+                          // With no Undo to offer, the message shows alone.
+                          if (!offered) return message;
                         })
                       }
                     >

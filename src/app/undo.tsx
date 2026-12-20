@@ -2,12 +2,13 @@
 // is made to that character on this phone; so it is after accepting a skill's
 // replacement (SK-9) and after marking one used from a list (IN-12). An entry is
 // deleted on its own page and the offer shows on the list it was in, so the offer
-// is kept here, with that list's address, for the bar on that list. The bar checks whether Undo is still possible each time
-// it renders: a change on its list re-renders the list (a reload, or the action's
-// own notice), and one made elsewhere is seen when the list opens again. Signing
-// out, or another player signing in, ends every offer, as leaving the app does.
+// is kept here, with that list's address, for the bar on that list. The bar
+// checks whether Undo is still possible each time it renders: a change on its
+// list re-renders the list (a reload, or the action's own notice), and one made
+// elsewhere is seen when the list opens again. Signing out, or another player
+// signing in, ends every offer, as leaving the app does.
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
 import { focusLost, focusOn } from "./focus";
 import { Feedback, useAction } from "./useAction";
@@ -79,14 +80,12 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
   // Read again on every render, so another change ends the offer at the list's next render.
   const offer = useSyncExternalStore(subscribe, () => openUndo(at));
   const act = useAction();
-  // The offer this bar's Undo was last tapped for: its "Undone." (or refusal) shows until another
-  // offer arrives, and not again after, so it's never read as being about a later change.
-  const actedOn = useRef<Offer | undefined>(undefined);
-  const [superseded, setSuperseded] = useState(false);
+  // A new offer clears what the last Undo said ("Undone.", or why it couldn't), so that's never
+  // read as being about the later change. A failed Undo keeps its offer, and its message.
+  const { clear } = act;
   useEffect(() => {
-    if (offer && offer !== actedOn.current) setSuperseded(true);
-  }, [offer]);
-  const showFeedback = !superseded && (!offer || offer === actedOn.current);
+    if (offer) clear();
+  }, [offer, clear]);
   // NF-9: a new offer takes focus the first time it shows if the control that had it went away (or
   // is disabled while its action runs, so it can't keep it), here after Remove for good, accepting a
   // replacement, the last one used, or on the list a delete went back to; before paint, so the new
@@ -108,8 +107,6 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
             disabled={act.busy}
             onClick={() =>
               void act.run(async () => {
-                actedOn.current = offer;
-                setSuperseded(false);
                 await offer.change.undo();
                 onUndone();
                 return "Undone.";
@@ -120,7 +117,7 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
           </button>
         </div>
       )}
-      {showFeedback && <Feedback error={act.error} notice={act.notice} />}
+      <Feedback error={act.error} notice={act.notice} />
     </>
   );
 }
