@@ -1,6 +1,6 @@
 // Runs a form's action, tracking whether it's busy and what went wrong.
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ValidationError } from "../errors";
 import { reportError } from "./error-service";
 import { focusLost, focusOn, useTakeLostFocus } from "./focus";
@@ -100,15 +100,7 @@ export function useAction(onBusy?: (busy: boolean) => void) {
     }
   }
 
-  /** Clears what the last action said, as when it no longer applies, and unmarks a refused field. */
-  const clear = useCallback(() => {
-    unmarkRefused.current?.();
-    unmarkRefused.current = null;
-    setError(null);
-    setNotice(null);
-  }, []);
-
-  return { busy, error, notice, run, clear };
+  return { busy, error, notice, run };
 }
 
 /**

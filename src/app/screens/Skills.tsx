@@ -53,9 +53,9 @@ export function Skills({ services, id }: { services: Services; id: string }) {
       <BackTo character={character} />
       <PageTitle parts={["Skills", character.name]} />
       <h1>Skills</h1>
-      <UndoBar at={here} onUndone={reload} />
+      <UndoBar at={here} onUndone={reload} act={remove} />
       <Feedback error={action.error} notice={action.notice} />
-      {/* Remove and Accept say what they did in the Undo bar; only when no Undo could be offered, here. */}
+      {/* Remove and Accept say what they did in the Undo bar, and here only when no Undo could be offered; Undo says here what it did. */}
       <Feedback error={remove.error} notice={remove.notice} />
       {skills.length === 0 ? (
         <p className="hint">No skills yet.</p>
