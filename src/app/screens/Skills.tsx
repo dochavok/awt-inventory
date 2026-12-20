@@ -55,7 +55,8 @@ export function Skills({ services, id }: { services: Services; id: string }) {
       <h1>Skills</h1>
       <UndoBar at={here} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
-      <Feedback error={remove.error} notice={null} />
+      {/* Remove and Accept say what they did in the Undo bar; only when no Undo could be offered, here. */}
+      <Feedback error={remove.error} notice={remove.notice} />
       {skills.length === 0 ? (
         <p className="hint">No skills yet.</p>
       ) : (

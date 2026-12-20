@@ -100,8 +100,10 @@ export function useAction(onBusy?: (busy: boolean) => void) {
     }
   }
 
-  /** Clears what the last action said, as when it no longer applies. */
+  /** Clears what the last action said, as when it no longer applies, and unmarks a refused field. */
   const clear = useCallback(() => {
+    unmarkRefused.current?.();
+    unmarkRefused.current = null;
     setError(null);
     setNotice(null);
   }, []);

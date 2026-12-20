@@ -8,7 +8,7 @@
 // elsewhere is seen when the list opens again. Signing out, or another player
 // signing in, ends every offer, as leaving the app does.
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
 import { focusLost, focusOn } from "./focus";
 import { Feedback, useAction } from "./useAction";
@@ -80,10 +80,10 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
   // Read again on every render, so another change ends the offer at the list's next render.
   const offer = useSyncExternalStore(subscribe, () => openUndo(at));
   const act = useAction();
-  // A new offer clears what the last Undo said ("Undone.", or why it couldn't), so that's never
-  // read as being about the later change. A failed Undo keeps its offer, and its message.
+  // A new offer clears what the last Undo said ("Undone.", or why it couldn't), before paint, so
+  // that's never read as being about the later change. A failed Undo keeps its offer, and its message.
   const { clear } = act;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (offer) clear();
   }, [offer, clear]);
   // NF-9: a new offer takes focus the first time it shows if the control that had it went away (or
@@ -109,7 +109,10 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
               void act.run(async () => {
                 await offer.change.undo();
                 onUndone();
-                return "Undone.";
+                // Not said if a later change was offered meanwhile (another use while this was saving):
+                // beside its offer, it would read as being about that one.
+                const now = openUndo(at);
+                return now && now !== offer ? undefined : "Undone.";
               })
             }
           >
