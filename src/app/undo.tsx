@@ -9,16 +9,17 @@
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
-import { focusOn } from "./focus";
+import { focusLost, focusOn } from "./focus";
 import { Feedback, useAction } from "./useAction";
 
 interface Offer {
   message: string;
   change: Undoable;
-  /** Whether a bar has shown it yet: the first time, it takes focus (NF-9), unless `keepFocus`. */
+  /**
+   * Whether a bar has shown it yet: the first time, it takes focus if the control that had it
+   * went away (NF-9).
+   */
   shown?: boolean;
-  /** NF-9: the control the change came from is still there, so it keeps focus (marking one used). */
-  keepFocus?: boolean;
 }
 
 /**
@@ -38,13 +39,13 @@ let session = 0;
  * starts, on the list at the address `at`: returns what offers Undo for it once it's made. It
  * offers nothing if the player has signed out, or changed, since it started (IN-15).
  */
-export function undoFor(at: string): (message: string, change: Undoable, keepFocus?: boolean) => void {
+export function undoFor(at: string): (message: string, change: Undoable) => void {
   const started = session;
-  return (message, change, keepFocus = false) => {
+  return (message, change) => {
     if (session !== started) return;
     // Offers that have ended are let go, with what they hold.
     for (const [address, offer] of offers) if (!offer.change.canUndo()) offers.delete(address);
-    offers.set(at, { message, change, keepFocus });
+    offers.set(at, { message, change });
     for (const listener of listeners) listener();
   };
 }
@@ -75,13 +76,14 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
   // Read again on every render, so another change ends the offer at the list's next render.
   const offer = useSyncExternalStore(subscribe, () => openUndo(at));
   const act = useAction();
-  // NF-9: a new offer takes focus the first time it shows, here after Remove for good or on the list
-  // a delete went back to; before paint, so the new screen's heading doesn't take it first.
+  // NF-9: a new offer takes focus the first time it shows if the control that had it went away, here
+  // after Remove for good, the last one used, or on the list a delete went back to; before paint, so
+  // the new screen's heading doesn't take it first. A Used button whose row stays keeps it.
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!offer || offer.shown) return;
     offer.shown = true;
-    if (!offer.keepFocus) focusOn(bar.current);
+    if (focusLost()) focusOn(bar.current);
   }, [offer]);
   return (
     <>

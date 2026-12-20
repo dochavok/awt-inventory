@@ -92,8 +92,8 @@ export function Category({ services, id, category }: { services: Services; id: s
       return `${"name" in entry ? entry.name : ""} unequipped.`;
     });
 
-  // IN-12: the message comes with its Undo, in the list's Undo bar. The Used button keeps focus
-  // while its row stays; once the last one is used and the row goes, the bar takes it (NF-9).
+  // IN-12: the message comes with its Undo, in the list's Undo bar, which takes focus only once
+  // the last one is used and the row, with its Used button, goes (NF-9).
   const used = (entry: Entry) =>
     void action.run(async () => {
       const offerUndo = undoFor(categoryAddress(character.id, category));
@@ -110,7 +110,7 @@ export function Category({ services, id, category }: { services: Services; id: s
         ),
       }));
       const name = "name" in entry ? entry.name : "";
-      offerUndo(left > 0 ? `Used one ${name}: ${left} left.` : `Used the last ${name}.`, change, left > 0);
+      offerUndo(left > 0 ? `Used one ${name}: ${left} left.` : `Used the last ${name}.`, change);
     });
 
   return (
