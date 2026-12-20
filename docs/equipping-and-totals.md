@@ -6,7 +6,7 @@ A character's totals are never typed in. The app works them out from the level c
 
 ## Equipping
 
-In a category's list, **Equip** puts an entry where it fits, in one tap: armor in its own slot, a two-handed weapon in both hands, a one-handed weapon in the Main hand (or the Off hand if the Main hand is taken), and an arcane item in an arcane slot. On an entry's own page you can choose which hand a one-handed weapon goes in. **Unequip** takes it off again; it stays in the inventory. Equipping and unequipping aren't recorded in the history.
+In a category's list, **Equip** puts an entry where it fits, in one tap: armor in its own slot, a two-handed weapon in both hands, a one-handed weapon in the Main hand (or the Off hand if the Main hand is taken, and the message then says "equipped in the Off hand"), and an arcane item in an arcane slot. On an entry's own page you can choose which hand a one-handed weapon goes in. **Unequip** takes it off again; it stays in the inventory. Equipping and unequipping aren't recorded in the history.
 
 - An entry is equipped in one place at a time, whatever its quantity. To hold a dagger in each hand, add them as two entries.
 - A shield fits the Off hand. A character can't hold two shields, until the DMs say otherwise.

@@ -25,14 +25,16 @@ export const KIND_NAMES: Record<NewGrant["kind"], string> = {
 };
 
 /**
- * What the screen says once an entry is equipped: "<name> equipped.", and its permission
- * warnings with what to do, as the skill picker says its own (EQ-9, SK-3).
+ * What the screen says once an entry is equipped: "<name> equipped.", or "<name> equipped in the
+ * Off hand." when a list put a weapon there because the Main hand was taken (EQ-3), and its
+ * permission warnings with what to do, as the skill picker says its own (EQ-9, SK-3).
  */
-export function equippedNotice(name: string, warnings: EquipWarning[]): string {
-  if (warnings.length === 0) return `${name} equipped.`;
+export function equippedNotice(name: string, warnings: EquipWarning[], offHand = false): string {
+  const done = `${name} equipped${offHand ? " in the Off hand" : ""}.`;
+  if (warnings.length === 0) return done;
   const what = warnings.length === 1 ? "the skill that gives it" : "the skills that give them";
   const notes = warnings.map((w) => `${w.message}.`).join(" ");
-  return `${name} equipped. DMs sometimes allow this, but note: ${notes} Add ${what}, or a manual grant if a DM allows it.`;
+  return `${done} DMs sometimes allow this, but note: ${notes} Add ${what}, or a manual grant if a DM allows it.`;
 }
 
 /**

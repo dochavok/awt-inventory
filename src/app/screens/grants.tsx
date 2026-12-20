@@ -372,13 +372,22 @@ export async function equipIn(services: Services, entry: Entry, target: string):
 
 /**
  * Equips an entry in the first place it fits that's free, in one tap (NF-1), returning the
- * check with its warnings (EQ-9). If none is, nothing changes, and the first place's block is
- * thrown (EQ-2). Only for an entry that can be equipped somewhere (equipTargets isn't empty).
+ * check with its warnings (EQ-9), and `offHand` when a one-handed weapon went in the Off hand
+ * because the Main hand was taken (EQ-3). If no place is free, nothing changes, and the first
+ * place's block is thrown (EQ-2). Only for an entry that can be equipped somewhere (equipTargets
+ * isn't empty).
  */
-export async function equipWherever(services: Services, entry: Entry): Promise<EquipCheck> {
-  const checks = await services.store.equipFirst(entry.characterId, entry.id, equipTargets(entry));
+export async function equipWherever(
+  services: Services,
+  entry: Entry,
+): Promise<{ check: EquipCheck; offHand: boolean }> {
+  const targets = equipTargets(entry);
+  const checks = await services.store.equipFirst(entry.characterId, entry.id, targets);
   const last = checks.at(-1);
-  if (last?.outcome === "allowed") return last;
+  // The store stops at the first place that's allowed, so the last check is the place taken.
+  if (last?.outcome === "allowed") {
+    return { check: last, offHand: checks.length > 1 && targets[checks.length - 1] === "off-hand" };
+  }
   // Every check was a block. A one-handed weapon tried in both hands: say both are full, and what's in each (EQ-3).
   const [main, off] = checks.map((c) => (c.block?.reason === "slot-full" ? c.block.occupants[0] : undefined));
   if (checks.length === 2 && main && off) {

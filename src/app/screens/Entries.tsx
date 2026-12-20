@@ -79,9 +79,9 @@ export function Category({ services, id, category }: { services: Services; id: s
   // the button's new label isn't always read out (NF-9).
   const equip = (entry: Entry) =>
     void action.run(async () => {
-      const check = await equipWherever(services, entry);
+      const { check, offHand } = await equipWherever(services, entry);
       markEquipped(entry.id, true);
-      return equippedNotice("name" in entry ? entry.name : "", check.warnings);
+      return equippedNotice("name" in entry ? entry.name : "", check.warnings, offHand);
     });
   const unequip = (entry: Entry) =>
     void action.run(async () => {
@@ -989,7 +989,8 @@ function TradeForm({
   onDone: (left: number, message: string) => void;
 }) {
   const [kind, setKind] = useState<"traded" | "given-away">("traded");
-  const [quantity, setQuantity] = useState(String(entry.quantity));
+  // IN-14: starts at 1, so a rushed tap never gives away the whole stack.
+  const [quantity, setQuantity] = useState("1");
   const [who, setWho] = useState("");
   const [day, setDay] = useState("");
   const trade = useAction();
