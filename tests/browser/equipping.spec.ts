@@ -176,8 +176,17 @@ browserRule(
     );
     await tap(rowFor(page, "Dagger").getByRole("button", { name: "Equip Dagger" }), "Equip Dagger");
     await expect(rowFor(page, "Dagger"), "Dagger once equipped").toContainText("Equipped");
+    // From the list, the first goes in the Main hand, and its notice names no hand.
+    const daggerNotice = page.getByRole("status").filter({ hasText: "Dagger equipped" });
+    await expect(daggerNotice, "the notice equipping the dagger").toHaveText(/^Dagger equipped\./);
+    await expect(daggerNotice, "the notice equipping the dagger").not.toContainText("hand");
     await tap(rowFor(page, "Hand Axe").getByRole("button", { name: "Equip Hand Axe" }), "Equip Hand Axe");
     await expect(rowFor(page, "Hand Axe"), "Hand Axe once equipped").toContainText("Equipped");
+    // The Main hand is taken, so the axe goes in the Off hand, and its notice says so.
+    await expect(
+      page.getByRole("status").filter({ hasText: "Hand Axe equipped" }),
+      "the notice equipping the axe",
+    ).toHaveText(/^Hand Axe equipped in the Off hand\./);
     await tap(rowFor(page, "Greatsword").getByRole("button", { name: "Equip Greatsword" }), "Equip Greatsword");
     await expect(page.getByRole("alert"), "the block for a two-handed weapon").toHaveText(
       "Greatsword needs both hands free: Dagger and Hand Axe are in the Main hand and the Off hand.",
