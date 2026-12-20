@@ -200,6 +200,17 @@ browserRule(
       "href",
       "https://example.test/rewards/1",
     );
+
+    // IN-12: back on the list, Undo restores the use as IN-13 does, so the history shows both.
+    await openFromCharacter(page, wren, /^Consumables/, "Consumables");
+    const undo = page.getByRole("button", { name: "Undo" });
+    await expect(undo, "Undo for the use, back on Consumables").toBeVisible();
+    await undo.click();
+    await expect(rowFor(page, "Healing Draught"), "Healing Draughts after Undo").toContainText("× 3");
+    await openFromCharacter(page, wren, /^History/, "History");
+    await expect(records, "Wren's history records after Undo").toHaveCount(3);
+    await expect(records.nth(0), "the newest record after Undo").toContainText("Restored 1 × Healing Draught");
+    await expect(records.nth(1), "the use, kept beside its restore").toContainText("Used 1 × Healing Draught");
   },
 );
 

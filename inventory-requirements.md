@@ -164,7 +164,7 @@ A character's inventory has seven categories. This section covers every category
 
 **IN-11 · Should · M3: Acquisition source.** When gaining an entry, the user can optionally give a source (free text, with suggestions such as vendor, quest, DM award and trade, from the reference data) and a link, such as to the post in Discord's rewards channel. The link must be a web address starting with `http://` or `https://`; anything else is refused. Both are kept with the history record.
 
-**IN-12 · Must · M2: Used.** A consumable or component can be marked *used*. Its quantity drops by one, and the history records it with an optional note. At zero, the entry leaves the list but stays in the history (IN-16).
+**IN-12 · Must · M2: Used.** A consumable or component can be marked *used*. Its quantity drops by one, and the history records it with an optional note. At zero, the entry leaves the list but stays in the history (IN-16). After one is marked used from a category's list, the list offers *Undo*, for as long as a delete's Undo lasts (IN-15); Undo restores it as IN-13 does, so the history shows both.
 
 **IN-13 · Must · M2: Restoring.** A *used* history record can be restored, for example if it was marked used by mistake. The quantity goes back up by one (bringing the entry back if it was at zero, whether it was used up or the rest was traded or given away), and the history records the restore next to the original.
 
