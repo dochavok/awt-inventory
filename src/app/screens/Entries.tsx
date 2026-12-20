@@ -110,7 +110,9 @@ export function Category({ services, id, category }: { services: Services; id: s
         ),
       }));
       const name = "name" in entry ? entry.name : "";
-      offerUndo(left > 0 ? `Used one ${name}: ${left} left.` : `Used the last ${name}.`, change);
+      const message = left > 0 ? `Used one ${name}: ${left} left.` : `Used the last ${name}.`;
+      // With no Undo to offer (signed out meanwhile, or another change came first), the message shows alone.
+      if (!offerUndo(message, change)) return message;
     });
 
   return (
