@@ -1,6 +1,6 @@
 // IN-15: after a delete, Undo is offered with no time limit, until another change
 // is made to that character on this phone; so it is after accepting a skill's
-// replacement (SK-9). An entry is deleted on its own page and the offer shows on
+// replacement (SK-9) and after marking one used from a list (IN-12). An entry is deleted on its own page and the offer shows on
 // the list it was in, so the offer is kept here, with that list's address, for
 // the bar on that list. The bar checks whether Undo is still possible each time
 // it renders: a change on its list re-renders the list (a reload, or the action's
@@ -15,8 +15,10 @@ import { Feedback, useAction } from "./useAction";
 interface Offer {
   message: string;
   change: Undoable;
-  /** Whether a bar has shown it yet: the first time, it takes focus (NF-9). */
+  /** Whether a bar has shown it yet: the first time, it takes focus (NF-9), unless `keepFocus`. */
   shown?: boolean;
+  /** NF-9: the control the change came from is still there, so it keeps focus (marking one used). */
+  keepFocus?: boolean;
 }
 
 /**
@@ -32,17 +34,17 @@ let player: string | null = null;
 let session = 0;
 
 /**
- * Called as a change that can be undone (a delete, or accepting a replacement) starts, on the
- * list at the address `at`: returns what offers Undo for it once it's made. It offers nothing
- * if the player has signed out, or changed, since it started (IN-15).
+ * Called as a change that can be undone (a delete, accepting a replacement, or marking one used)
+ * starts, on the list at the address `at`: returns what offers Undo for it once it's made. It
+ * offers nothing if the player has signed out, or changed, since it started (IN-15).
  */
-export function undoFor(at: string): (message: string, change: Undoable) => void {
+export function undoFor(at: string): (message: string, change: Undoable, keepFocus?: boolean) => void {
   const started = session;
-  return (message, change) => {
+  return (message, change, keepFocus = false) => {
     if (session !== started) return;
     // Offers that have ended are let go, with what they hold.
     for (const [address, offer] of offers) if (!offer.change.canUndo()) offers.delete(address);
-    offers.set(at, { message, change });
+    offers.set(at, { message, change, keepFocus });
     for (const listener of listeners) listener();
   };
 }
@@ -79,7 +81,7 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
   useLayoutEffect(() => {
     if (!offer || offer.shown) return;
     offer.shown = true;
-    focusOn(bar.current);
+    if (!offer.keepFocus) focusOn(bar.current);
   }, [offer]);
   return (
     <>

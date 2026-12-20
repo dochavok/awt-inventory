@@ -1068,7 +1068,11 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         summary: `Used 1 × ${entry.name}`,
       });
       await write([used.change, { op: "add-quantity", entryId, characterId: entry.characterId, by: -1 }]);
-      return used.record;
+      // IN-12: Undo restores the use as IN-13 does, so the history keeps both.
+      const undo = undoable(entry.characterId, entry.name, `marking ${entry.name} used`, [], async () => {
+        await store.restoreUsed(used.record.id);
+      });
+      return { ...used.record, ...undo };
     },
 
     async restoreUsed(historyId, options = {}) {
