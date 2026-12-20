@@ -61,30 +61,17 @@ function markRefused(form: HTMLFormElement, field: string, error: string): (() =
  * The actions of one screen, which run one at a time: while one saves, every control on the screen
  * waits, as a control already does for its own action, so two changes never land at once. One
  * started meanwhile (the reload after an Undo) runs once those before it end, and the screen stays
- * busy until then. The screen says one thing at a time: what an action says replaces what the
- * others said.
+ * busy until then.
  */
 class ActionQueue {
   private waiting = 0;
   private last: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
-  /** Each action's `clear`, to hear when another one says something. */
-  private readonly speakers = new Set<() => void>();
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   };
-
-  readonly join = (clear: () => void) => {
-    this.speakers.add(clear);
-    return () => void this.speakers.delete(clear);
-  };
-
-  /** The action whose `clear` this is says something now: every other one's message goes. */
-  said(by: () => void) {
-    for (const clear of this.speakers) if (clear !== by) clear();
-  }
 
   readonly busy = () => this.waiting > 0;
 
@@ -177,9 +164,6 @@ function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) =
     setError(null);
     setNotice(null);
   }, []);
-  useEffect(() => queue.join(clear), [queue, clear]);
-  /** This action says something now (an Undo offer), so what the screen's other actions said goes. */
-  const sayingNow = useCallback(() => queue.said(clear), [queue, clear]);
 
   async function run(action: () => Promise<string | void>): Promise<void> {
     if (runs.current++ === 0) {
@@ -194,16 +178,12 @@ function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) =
     const leave = await queue.enter();
     try {
       const done = await action();
-      if (done) {
-        setNotice(done);
-        queue.said(clear);
-      }
+      if (done) setNotice(done);
     } catch (e) {
       // NF-12: refusals the user is shown aren't reported; anything else is.
       reportError(e);
       if (e instanceof ValidationError) refusedField.current = e.part ?? e.field;
       setError(messageFor(e));
-      queue.said(clear);
     } finally {
       leave();
       if (--runs.current === 0) {
@@ -213,7 +193,7 @@ function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) =
     }
   }
 
-  return { busy: screenBusy, error, notice, run, clear, sayingNow };
+  return { busy: screenBusy, error, notice, run, clear };
 }
 
 /**
