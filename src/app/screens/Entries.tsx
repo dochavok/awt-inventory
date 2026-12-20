@@ -842,7 +842,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
           />
         </section>
       )}
-      {/* Keyed by the quantity, so each form starts afresh, and offers all that's left, after a change. */}
+      {/* Keyed by the quantity, so each form starts afresh after a change. */}
       {usable(entry.category) && (
         <UseForm key={`use-${entry.quantity}`} services={services} entry={entry} onDone={done} />
       )}
