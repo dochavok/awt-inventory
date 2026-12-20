@@ -384,7 +384,7 @@ export async function equipWherever(
   const targets = equipTargets(entry);
   const checks = await services.store.equipFirst(entry.characterId, entry.id, targets);
   const last = checks.at(-1);
-  // The store stops at the first place that's allowed, so the last check is the place taken.
+  // equipFirst returns its checks in the order of `targets`, ending at the one allowed: the place taken.
   if (last?.outcome === "allowed") {
     return { check: last, offHand: checks.length > 1 && targets[checks.length - 1] === "off-hand" };
   }
