@@ -200,7 +200,7 @@ function Picker({
   const [lookedUp, setLookedUp] = useState(false);
   const load = useLookUp();
   // Adding is the picker's, not the form's, so its failure shows on a form moved meanwhile; while
-  // it runs, the picker waits, so the form stays the one it's about.
+  // it (or another change on the screen) runs, the picker waits, so the form stays the one it's about.
   const add = useAction();
   // The skill last added to, whose form a failure shows on.
   const [addingTo, setAddingTo] = useState<string | null>(null);

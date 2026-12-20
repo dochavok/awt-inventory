@@ -59,19 +59,32 @@ function markRefused(form: HTMLFormElement, field: string, error: string): (() =
 
 /**
  * The actions of one screen, which run one at a time: while one saves, every control on the screen
- * waits, as a control already does for its own action, so two changes never land at once or say
- * what they did side by side. One started meanwhile (the reload after an Undo) runs once those
- * before it end, and the screen stays busy until then.
+ * waits, as a control already does for its own action, so two changes never land at once. One
+ * started meanwhile (the reload after an Undo) runs once those before it end, and the screen stays
+ * busy until then. The screen says one thing at a time: what an action says replaces what the
+ * others said.
  */
 class ActionQueue {
   private waiting = 0;
   private last: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
+  /** Each action's `clear`, to hear when another one says something. */
+  private readonly speakers = new Set<() => void>();
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   };
+
+  readonly join = (clear: () => void) => {
+    this.speakers.add(clear);
+    return () => void this.speakers.delete(clear);
+  };
+
+  /** The action whose `clear` this is says something now: every other one's message goes. */
+  said(by: () => void) {
+    for (const clear of this.speakers) if (clear !== by) clear();
+  }
 
   readonly busy = () => this.waiting > 0;
 
@@ -126,19 +139,23 @@ function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) =
   const [ownQueue] = useState(() => new ActionQueue());
   const queue = screenQueue ?? ownQueue;
   const screenBusy = useSyncExternalStore(queue.subscribe, queue.busy);
-  // This action's own: what had focus is given back once it ends (NF-9).
+  // This action's own, counting its runs: what had focus as the first started is given back once
+  // the last ends (NF-9).
   const [busy, setBusy] = useState(false);
+  const runs = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // NF-9: what had focus as the action started. A button disabled while it runs drops focus; once it
   // has worked, focus goes back to it if it's still there (before a message can take it). If it
   // was refused because of one of its form's fields, that field takes focus. If it failed
   // otherwise, or the control has gone, the message saying what happened takes focus instead.
+  // Not until the screen's actions have all ended, as one this one started (a reload) keeps the
+  // button disabled.
   const startedFrom = useRef<Element | null>(null);
   const refusedField = useRef<string | null>(null);
   const unmarkRefused = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
-    if (busy) return;
+    if (busy || screenBusy) return;
     const from = startedFrom.current;
     const field = refusedField.current;
     startedFrom.current = null;
@@ -149,33 +166,9 @@ function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) =
     } else if (!error && from instanceof HTMLElement && from !== document.body && from.isConnected && focusLost()) {
       from.focus({ preventScroll: true });
     }
-  }, [busy]);
+  }, [busy, screenBusy]);
   // A form that goes while a field is marked leaves nothing behind.
   useEffect(() => () => unmarkRefused.current?.(), []);
-
-  async function run(action: () => Promise<string | void>): Promise<void> {
-    startedFrom.current = document.activeElement;
-    unmarkRefused.current?.();
-    unmarkRefused.current = null;
-    setBusy(true);
-    onBusy?.(true);
-    setError(null);
-    setNotice(null);
-    const leave = await queue.enter();
-    try {
-      const done = await action();
-      if (done) setNotice(done);
-    } catch (e) {
-      // NF-12: refusals the user is shown aren't reported; anything else is.
-      reportError(e);
-      if (e instanceof ValidationError) refusedField.current = e.part ?? e.field;
-      setError(messageFor(e));
-    } finally {
-      leave();
-      setBusy(false);
-      onBusy?.(false);
-    }
-  }
 
   /** Clears what the last action said, as when it no longer applies, and unmarks a refused field. */
   const clear = useCallback(() => {
@@ -184,8 +177,43 @@ function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) =
     setError(null);
     setNotice(null);
   }, []);
+  useEffect(() => queue.join(clear), [queue, clear]);
+  /** This action says something now (an Undo offer), so what the screen's other actions said goes. */
+  const sayingNow = useCallback(() => queue.said(clear), [queue, clear]);
 
-  return { busy: screenBusy, error, notice, run, clear };
+  async function run(action: () => Promise<string | void>): Promise<void> {
+    if (runs.current++ === 0) {
+      startedFrom.current = document.activeElement;
+      setBusy(true);
+      onBusy?.(true);
+    }
+    unmarkRefused.current?.();
+    unmarkRefused.current = null;
+    setError(null);
+    setNotice(null);
+    const leave = await queue.enter();
+    try {
+      const done = await action();
+      if (done) {
+        setNotice(done);
+        queue.said(clear);
+      }
+    } catch (e) {
+      // NF-12: refusals the user is shown aren't reported; anything else is.
+      reportError(e);
+      if (e instanceof ValidationError) refusedField.current = e.part ?? e.field;
+      setError(messageFor(e));
+      queue.said(clear);
+    } finally {
+      leave();
+      if (--runs.current === 0) {
+        setBusy(false);
+        onBusy?.(false);
+      }
+    }
+  }
+
+  return { busy: screenBusy, error, notice, run, clear, sayingNow };
 }
 
 /**

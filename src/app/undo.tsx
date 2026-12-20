@@ -84,12 +84,15 @@ export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) 
   // Read again on every render, so another change ends the offer at the list's next render.
   const offer = useSyncExternalStore(subscribe, () => openUndo(at));
   const act = useAction();
-  // A new offer clears what the last Undo said ("Undone.", or why it couldn't), before paint, so
-  // that's never read as being about the later change. A failed Undo keeps its offer, and its message.
-  const { clear } = act;
+  // A new offer is what the screen says now: it clears what the last Undo said ("Undone.", or why it
+  // couldn't) and the screen's other messages, before paint, so they're never read as being about
+  // it. A failed Undo keeps its offer, and its message.
+  const { clear, sayingNow } = act;
   useLayoutEffect(() => {
-    if (offer) clear();
-  }, [offer, clear]);
+    if (!offer) return;
+    clear();
+    sayingNow();
+  }, [offer, clear, sayingNow]);
   // NF-9: a new offer takes focus the first time it shows if the control that had it went away (or
   // is disabled while its action runs, so it can't keep it), here after Remove for good, accepting a
   // replacement, the last one used, or on the list a delete went back to; before paint, so the new
