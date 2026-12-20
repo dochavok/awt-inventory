@@ -168,7 +168,7 @@ A character's inventory has seven categories. This section covers every category
 
 **IN-13 · Must · M2: Restoring.** A *used* history record can be restored, for example if it was marked used by mistake. The quantity goes back up by one (bringing the entry back if it was at zero, whether it was used up or the rest was traded or given away), and the history records the restore next to the original.
 
-**IN-14 · Must · M2: Traded or given away.** An entry in any category except Skills can be marked *traded* or *given away*, for all or part of its quantity, with an optional note of who to. If it was equipped or active, it's unequipped first. The history records it with a snapshot of the entry (IN-16). The recipient isn't affected: a transfer between accounts is part of trading (section 18).
+**IN-14 · Must · M2: Traded or given away.** An entry in any category except Skills can be marked *traded* or *given away*, for all or part of its quantity, with an optional note of who to. The quantity starts at 1, so giving away a whole stack takes changing it. If it was equipped or active, it's unequipped first. The history records it with a snapshot of the entry (IN-16). The recipient isn't affected: a transfer between accounts is part of trading (section 18).
 
 **IN-15 · Must · M2: Hard delete.** Any entry can be deleted, for example one added by mistake. The app asks for confirmation, then offers *Undo*, with no time limit, until the player makes another change to that character on this phone, signs out, or leaves the app. A deleted entry leaves no trace: its history records go with it.
 
@@ -300,6 +300,7 @@ A grant in the skill list (SK-7) can belong to a **group**, such as the Holy Die
 **EQ-3 · Must · M4: Weapons and shields in hands.**
 
 - A one-handed weapon goes in the Main hand or the Off hand.
+- Equipping a one-handed weapon from a list puts it in the Main hand, or in the Off hand if the Main hand is taken; when it goes in the Off hand, the app says so.
 - A two-handed weapon takes both hands, and is blocked unless both are free.
 - A shield goes only in the Off hand. Until Q2 is answered, a character can't hold two shields.
 - A bow and a melee weapon can be held together until Q3 says otherwise.

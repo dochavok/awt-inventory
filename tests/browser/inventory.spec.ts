@@ -296,6 +296,7 @@ browserRule(
     };
     await entryPage();
     let trade = page.getByRole("form", { name: "Trade or give away" });
+    await expect(trade.getByLabel("Quantity"), "the quantity to trade, for a stack of 5").toHaveValue("1");
     await trade.getByLabel("What happened").selectOption({ label: "Traded" });
     await trade.getByLabel("Quantity").fill("2");
     await trade.getByLabel("Who to").fill("Cass");
