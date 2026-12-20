@@ -120,7 +120,7 @@ export function Category({ services, id, category }: { services: Services; id: s
       <BackTo character={character} />
       <PageTitle parts={[categoryName(category), character.name]} />
       <h1>{categoryName(category)}</h1>
-      <UndoBar at={categoryAddress(character.id, category)} onUndone={reload} act={action} />
+      <UndoBar at={categoryAddress(character.id, category)} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
       <Filters category={category} choices={choices} filter={active} onChange={setFilter} />
       {items.length === 0 ? (

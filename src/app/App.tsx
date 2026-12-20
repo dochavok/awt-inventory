@@ -9,6 +9,7 @@ import { useRoute, type Route } from "./router";
 import type { Services } from "./services";
 import type { NewVersion } from "./new-version";
 import { undoPlayerIs } from "./undo";
+import { OneActionAtATime } from "./useAction";
 import { ConnectionBar, Header, NewVersionBar, RefusedNotices, VerifyEmail } from "./Shell";
 import { Account } from "./screens/Account";
 import { CharacterPage, Characters, NewCharacter } from "./screens/Characters";
@@ -195,7 +196,7 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
       )}
       {/* Each address, each refusal that touches what's shown, and a sign-up finished or refused start the screen afresh. */}
       <main className="page" key={`${refusals}:${accountChanges}:${address}`}>
-        {screen}
+        <OneActionAtATime>{screen}</OneActionAtATime>
       </main>
     </>
   );

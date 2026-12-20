@@ -10,7 +10,7 @@ import { NotFoundError } from "../../errors";
 import type { Character, PermissionMark } from "../../rules/types";
 import { PageTitle } from "../focus";
 import { href } from "../router";
-import { Feedback, useAction } from "../useAction";
+import { Feedback, useLookUp } from "../useAction";
 
 /**
  * Reads what a screen shows when it opens; `refresh` reads it again. A record
@@ -19,7 +19,7 @@ import { Feedback, useAction } from "../useAction";
 export function useScreenData<T>(read: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [missing, setMissing] = useState(false);
-  const load = useAction();
+  const load = useLookUp();
   const refresh = async () => setData(await read());
 
   useEffect(() => {

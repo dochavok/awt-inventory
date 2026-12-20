@@ -11,9 +11,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { Undoable } from "../data/store";
 import { focusLost, focusOn } from "./focus";
-import type { useAction } from "./useAction";
-
-type Action = ReturnType<typeof useAction>;
+import { Feedback, useAction } from "./useAction";
 
 interface Offer {
   message: string;
@@ -79,14 +77,19 @@ export function openUndo(at: string): Offer | undefined {
 
 /**
  * Shows the Undo offer for the list at `at` while it's open; `onUndone` reloads the list once it's
- * undone. Undo runs as `act`, the action of the screen's own changes that offer Undo, so the screen
- * does one at a time: a change can't land while an Undo saves, or the other way round. What Undo
- * says ("Undone.", or why it couldn't) shows in that action's own message, which the next change
- * replaces.
+ * undone. Undo is one of the screen's actions, so no other change saves while it does
+ * (`OneActionAtATime`).
  */
-export function UndoBar({ at, onUndone, act }: { at: string; onUndone: () => void; act: Action }) {
+export function UndoBar({ at, onUndone }: { at: string; onUndone: () => void }) {
   // Read again on every render, so another change ends the offer at the list's next render.
   const offer = useSyncExternalStore(subscribe, () => openUndo(at));
+  const act = useAction();
+  // A new offer clears what the last Undo said ("Undone.", or why it couldn't), before paint, so
+  // that's never read as being about the later change. A failed Undo keeps its offer, and its message.
+  const { clear } = act;
+  useLayoutEffect(() => {
+    if (offer) clear();
+  }, [offer, clear]);
   // NF-9: a new offer takes focus the first time it shows if the control that had it went away (or
   // is disabled while its action runs, so it can't keep it), here after Remove for good, accepting a
   // replacement, the last one used, or on the list a delete went back to; before paint, so the new
@@ -98,24 +101,28 @@ export function UndoBar({ at, onUndone, act }: { at: string; onUndone: () => voi
     if (focusLost() || document.activeElement?.matches(":disabled")) focusOn(bar.current);
   }, [offer]);
   return (
-    offer && (
-      <div ref={bar} className="card undo" role="status" aria-label="Undo">
-        <span>{offer.message}</span>
-        <button
-          type="button"
-          className="secondary"
-          disabled={act.busy}
-          onClick={() =>
-            void act.run(async () => {
-              await offer.change.undo();
-              onUndone();
-              return "Undone.";
-            })
-          }
-        >
-          Undo
-        </button>
-      </div>
-    )
+    <>
+      {offer && (
+        <div ref={bar} className="card undo" role="status" aria-label="Undo">
+          <span>{offer.message}</span>
+          <button
+            type="button"
+            className="secondary"
+            disabled={act.busy}
+            onClick={() =>
+              void act.run(async () => {
+                await offer.change.undo();
+                // Waits its turn, after this one: the screen stays busy until the list is read again.
+                onUndone();
+                return "Undone.";
+              })
+            }
+          >
+            Undo
+          </button>
+        </div>
+      )}
+      <Feedback error={act.error} notice={act.notice} />
+    </>
   );
 }

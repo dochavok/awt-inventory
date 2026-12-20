@@ -1,6 +1,17 @@
 // Runs a form's action, tracking whether it's busy and what went wrong.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { ValidationError } from "../errors";
 import { reportError } from "./error-service";
 import { focusLost, focusOn, useTakeLostFocus } from "./focus";
@@ -47,11 +58,75 @@ function markRefused(form: HTMLFormElement, field: string, error: string): (() =
 }
 
 /**
+ * The actions of one screen, which run one at a time: while one saves, every control on the screen
+ * waits, as a control already does for its own action, so two changes never land at once or say
+ * what they did side by side. One started meanwhile (the reload after an Undo) runs once those
+ * before it end, and the screen stays busy until then.
+ */
+class ActionQueue {
+  private waiting = 0;
+  private last: Promise<void> = Promise.resolve();
+  private readonly listeners = new Set<() => void>();
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+
+  readonly busy = () => this.waiting > 0;
+
+  /** Waits for the actions before this one; what it gives ends this one's turn. */
+  enter(): Promise<() => void> {
+    const before = this.last;
+    let leave!: () => void;
+    this.last = new Promise((resolve) => (leave = resolve));
+    this.count(1);
+    return before.then(() => () => {
+      this.count(-1);
+      leave();
+    });
+  }
+
+  private count(by: number) {
+    this.waiting += by;
+    for (const listener of this.listeners) listener();
+  }
+}
+
+const ScreenActions = createContext<ActionQueue | null>(null);
+
+/** Gives the screen inside it one queue for its actions; App gives each screen its own. */
+export function OneActionAtATime({ children }: { children: ReactNode }) {
+  const [queue] = useState(() => new ActionQueue());
+  return <ScreenActions.Provider value={queue}>{children}</ScreenActions.Provider>;
+}
+
+/**
  * `onBusy`, when given, hears when an action starts and ends. The sign-in and
  * sign-up screens use it to stay on screen while Firebase signs in, so their
  * outcome (or refusal) is shown where it was asked for.
+ *
+ * `busy` is the screen's: whether any of its actions is running or waiting (`OneActionAtATime`).
+ * An action outside a screen has a queue of its own.
  */
 export function useAction(onBusy?: (busy: boolean) => void) {
+  return useActionIn(useContext(ScreenActions), onBusy);
+}
+
+/**
+ * Reading what a screen shows, as it opens or as a search is typed: not a change, so it neither
+ * waits for the screen's changes nor makes the screen wait (a search box stays usable while its
+ * look-up runs).
+ */
+export function useLookUp() {
+  return useActionIn(null);
+}
+
+function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) => void) {
+  const [ownQueue] = useState(() => new ActionQueue());
+  const queue = screenQueue ?? ownQueue;
+  const screenBusy = useSyncExternalStore(queue.subscribe, queue.busy);
+  // This action's own: what had focus is given back once it ends (NF-9).
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -86,6 +161,7 @@ export function useAction(onBusy?: (busy: boolean) => void) {
     onBusy?.(true);
     setError(null);
     setNotice(null);
+    const leave = await queue.enter();
     try {
       const done = await action();
       if (done) setNotice(done);
@@ -95,12 +171,21 @@ export function useAction(onBusy?: (busy: boolean) => void) {
       if (e instanceof ValidationError) refusedField.current = e.part ?? e.field;
       setError(messageFor(e));
     } finally {
+      leave();
       setBusy(false);
       onBusy?.(false);
     }
   }
 
-  return { busy, error, notice, run };
+  /** Clears what the last action said, as when it no longer applies, and unmarks a refused field. */
+  const clear = useCallback(() => {
+    unmarkRefused.current?.();
+    unmarkRefused.current = null;
+    setError(null);
+    setNotice(null);
+  }, []);
+
+  return { busy: screenBusy, error, notice, run, clear };
 }
 
 /**

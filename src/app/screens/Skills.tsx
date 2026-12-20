@@ -22,7 +22,7 @@ import { href } from "../router";
 import type { Services } from "../services";
 import { latestOnly, pickerKey } from "../skill-picker";
 import { UndoBar, undoFor } from "../undo";
-import { Feedback, useAction } from "../useAction";
+import { Feedback, useAction, useLookUp } from "../useAction";
 import { BackTo, CharacterNotFound, LevelInput, Loading, NotesField, useScreenData } from "./common";
 
 /** How long the search waits after the last key before looking the skills up. */
@@ -39,7 +39,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
   // The skill whose removal is being asked about.
   const removing = usePanels<string>();
   const action = useAction();
-  // A removal has its own action, so reloading or adding meanwhile can't end its busy state early.
+  // A removal has its own action, so what it says shows apart from adding's.
   const remove = useAction();
 
   if (screen.missing) return <CharacterNotFound />;
@@ -53,9 +53,9 @@ export function Skills({ services, id }: { services: Services; id: string }) {
       <BackTo character={character} />
       <PageTitle parts={["Skills", character.name]} />
       <h1>Skills</h1>
-      <UndoBar at={here} onUndone={reload} act={remove} />
+      <UndoBar at={here} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
-      {/* Remove and Accept say what they did in the Undo bar, and here only when no Undo could be offered; Undo says here what it did. */}
+      {/* Remove and Accept say what they did in the Undo bar; only when no Undo could be offered, here. */}
       <Feedback error={remove.error} notice={remove.notice} />
       {skills.length === 0 ? (
         <p className="hint">No skills yet.</p>
@@ -198,7 +198,7 @@ function Picker({
   const [result, setResult] = useState<Result | null>(null);
   // Whether the first look-up has finished, loaded or not (SK-5's link waits for it).
   const [lookedUp, setLookedUp] = useState(false);
-  const load = useAction();
+  const load = useLookUp();
   // Adding is the picker's, not the form's, so its failure shows on a form moved meanwhile; while
   // it runs, the picker waits, so the form stays the one it's about.
   const add = useAction();
