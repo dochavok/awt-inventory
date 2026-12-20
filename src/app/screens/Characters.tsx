@@ -25,7 +25,7 @@ import { InPlace, PageTitle, StayingButton, usePanels } from "../focus";
 import { effectLines, grantText, totalsView } from "../grant-text";
 import { go, href } from "../router";
 import type { Services } from "../services";
-import { Feedback, useAction } from "../useAction";
+import { Feedback, useAction, useLookUp } from "../useAction";
 import { CharacterNotFound, LevelInput, Loading, NameField, NotesField, useScreenData } from "./common";
 import { Alerts } from "./Equipment";
 import { GrantForm } from "./grants";
@@ -50,7 +50,7 @@ function CharacterList({ label, characters }: { label: string; characters: Chara
 export function Characters({ services }: { services: Services }) {
   const { store } = services;
   const [lists, setLists] = useState<{ main: Character[]; retired: Character[] } | null>(null);
-  const load = useAction();
+  const load = useLookUp();
 
   useEffect(() => {
     void load.run(async () => {

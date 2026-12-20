@@ -8,7 +8,7 @@ import { NotFoundError } from "../../errors";
 import { PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
-import { Feedback, useAction } from "../useAction";
+import { Feedback, useAction, useLookUp } from "../useAction";
 import { DisplayNameField } from "./SignUpFields";
 
 export function Account({ services }: { services: Services }) {
@@ -18,7 +18,7 @@ export function Account({ services }: { services: Services }) {
   const [typed, setTyped] = useState("");
   /** Signed in, but with no profile: deleting the account stopped partway, or sign-up never finished. */
   const [missing, setMissing] = useState(false);
-  const load = useAction();
+  const load = useLookUp();
   const rename = useAction();
   const remove = useAction();
 

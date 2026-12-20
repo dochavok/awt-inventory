@@ -92,9 +92,12 @@ export function Category({ services, id, category }: { services: Services; id: s
       return `${"name" in entry ? entry.name : ""} unequipped.`;
     });
 
+  // IN-12: the message comes with its Undo, in the list's Undo bar, which takes focus only once
+  // the last one is used and the row, with its Used button, goes (NF-9).
   const used = (entry: Entry) =>
     void action.run(async () => {
-      await store.markUsed(entry.id);
+      const offerUndo = undoFor(categoryAddress(character.id, category));
+      const change = await store.markUsed(entry.id);
       const left = entry.quantity - 1;
       screen.set((data) => ({
         ...data,
@@ -107,7 +110,9 @@ export function Category({ services, id, category }: { services: Services; id: s
         ),
       }));
       const name = "name" in entry ? entry.name : "";
-      return left > 0 ? `Used one ${name}: ${left} left.` : `Used the last ${name}.`;
+      const message = left > 0 ? `Used one ${name}: ${left} left.` : `Used the last ${name}.`;
+      // With no Undo to offer (signed out meanwhile, or another change came first), the message shows alone.
+      if (!offerUndo(message, change)) return message;
     });
 
   return (

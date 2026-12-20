@@ -7,7 +7,7 @@ import { LIMITS } from "../../data/validate";
 import type { Character, Title, TitleScope } from "../../rules/types";
 import { InPlace, PageTitle, usePanels } from "../focus";
 import type { Services } from "../services";
-import { Feedback, useAction } from "../useAction";
+import { Feedback, useAction, useLookUp } from "../useAction";
 import { Hinted, NameField } from "./common";
 import { GrantsEditor } from "./grants";
 
@@ -83,7 +83,7 @@ export function Titles({ services }: { services: Services }) {
   const [characters, setCharacters] = useState<Character[]>([]);
   // The title being edited.
   const editing = usePanels<string>();
-  const load = useAction();
+  const load = useLookUp();
   const action = useAction();
 
   const refresh = async () => {

@@ -200,6 +200,26 @@ browserRule(
       "href",
       "https://example.test/rewards/1",
     );
+
+    // IN-12: back on the list, Undo restores the use as IN-13 does, so the history shows both.
+    await openFromCharacter(page, wren, /^Consumables/, "Consumables");
+    const undo = page.getByRole("button", { name: "Undo" });
+    await expect(undo, "Undo for the use, back on Consumables").toBeVisible();
+    await undo.click();
+    await expect(rowFor(page, "Healing Draught"), "Healing Draughts after Undo").toContainText("× 3");
+    await expect(undo, "Undo once the use is undone: once only, as a delete's").toHaveCount(0);
+    const undone = page.getByRole("status").filter({ hasText: "Undone." });
+    await expect(undone, "the message once the use is undone").toBeVisible();
+    // Another use: the earlier "Undone." mustn't read as being about it.
+    await rowFor(page, "Healing Draught").getByRole("button", { name: /used/i }).click();
+    await expect(rowFor(page, "Healing Draught"), "Healing Draughts after another use").toContainText("× 2");
+    await expect(undo, "Undo for the second use").toBeVisible();
+    await expect(undone, "the earlier Undone, once another use is offered").toHaveCount(0);
+    await openFromCharacter(page, wren, /^History/, "History");
+    await expect(records, "Wren's history records after Undo and another use").toHaveCount(4);
+    await expect(records.nth(0), "the newest record").toContainText("Used 1 × Healing Draught");
+    await expect(records.nth(1), "the restore, beside the use it undid").toContainText("Restored 1 × Healing Draught");
+    await expect(records.nth(2), "the use that was undone").toContainText("Used 1 × Healing Draught");
   },
 );
 

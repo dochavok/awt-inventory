@@ -146,8 +146,8 @@ export interface InventoryStore {
   ): Promise<{ character: Character; entry: Entry | null; slot?: SlotTarget; marks: PermissionMark[] }>;
   /** A category's entries, alphabetical, with equipped or active marked (IN-9), optionally filtered (SE-3). */
   listEntries(characterId: Id, category: Category, filter?: ListFilter): Promise<EntryListItem[]>;
-  /** IN-12: a consumable or component, one fewer. */
-  markUsed(entryId: Id, options?: EventOptions): Promise<HistoryRecord>;
+  /** IN-12: a consumable or component, one fewer; with an Undo that restores it (IN-13), as a delete's lasts (IN-15). */
+  markUsed(entryId: Id, options?: EventOptions): Promise<HistoryRecord & Undoable>;
   /** IN-13: undoes a used record. */
   restoreUsed(historyId: Id, options?: EventOptions): Promise<HistoryRecord>;
   /** IN-14: all or part of the quantity, traded or given away. */
