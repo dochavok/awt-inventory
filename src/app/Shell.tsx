@@ -48,14 +48,48 @@ export function Header({ signedIn, help, held }: { signedIn: boolean; help: stri
 /** How often the connection bar checks for signal and changes waiting. */
 const CHECK_MS = 2_000;
 
+/** How long the bar says the changes waiting offline have all been sent. */
+const SENT_MS = 5_000;
+
 interface Status {
   online: boolean;
   waiting: number;
 }
 
-/** NF-3: shows when the app is offline, and how many changes are waiting to be sent. Hidden otherwise. */
+/**
+ * Since the last check that found signal and nothing waiting: whether a check found changes waiting
+ * offline ("waited"); then, once they've all gone, "sent".
+ */
+type SentPhase = "none" | "waited" | "sent";
+
+function nextPhase(phase: SentPhase, status: Status): SentPhase {
+  if (status.online && status.waiting === 0) return phase === "waited" ? "sent" : "none";
+  // Only a check that found changes waiting offline counts, so a change only ever seen with signal doesn't say "sent".
+  if (!status.online && status.waiting > 0) return "waited";
+  return phase === "waited" ? "waited" : "none";
+}
+
+/**
+ * NF-3: shows when the app is offline, and how many changes are waiting to be sent. Once changes that waited
+ * offline have all been sent, says so for a few seconds. Hidden otherwise.
+ */
 export function ConnectionBar({ store }: { store: InventoryStore }) {
   const [status, setStatus] = useState<Status>({ online: true, waiting: 0 });
+  const [phase, setPhase] = useState<SentPhase>("none");
+  // Worked out while drawing, not in an effect, so the bar goes straight from "Sending…" to "All changes
+  // sent." rather than vanishing for a moment and coming back as a new status a screen reader may not read.
+  // `status` is a new object only when what it says changes.
+  const [phaseFor, setPhaseFor] = useState(status);
+  if (phaseFor !== status) {
+    setPhaseFor(status);
+    setPhase(nextPhase(phase, status));
+  }
+
+  useEffect(() => {
+    if (phase !== "sent") return;
+    const timer = setTimeout(() => setPhase((p) => (p === "sent" ? "none" : p)), SENT_MS);
+    return () => clearTimeout(timer);
+  }, [phase]);
 
   useEffect(() => {
     let stopped = false;
@@ -102,13 +136,16 @@ export function ConnectionBar({ store }: { store: InventoryStore }) {
     };
   }, [store]);
 
-  if (status.online && status.waiting === 0) return null;
+  const idle = status.online && status.waiting === 0;
+  if (idle && phase !== "sent") return null;
   const changes = status.waiting === 1 ? "1 change" : `${status.waiting} changes`;
   return (
     <div role="status" aria-label="Connection" className={`connection ${status.online ? "syncing" : "offline"}`}>
-      {status.online
-        ? `Sending ${changes}…`
-        : `Offline. ${status.waiting === 0 ? "Changes you make are saved on this phone." : `${changes} waiting to be sent.`}`}
+      {idle
+        ? "All changes sent."
+        : status.online
+          ? `Sending ${changes}…`
+          : `Offline. ${status.waiting === 0 ? "Changes you make are saved on this phone." : `${changes} waiting to be sent.`}`}
     </div>
   );
 }
