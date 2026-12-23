@@ -48,14 +48,37 @@ export function Header({ signedIn, help, held }: { signedIn: boolean; help: stri
 /** How often the connection bar checks for signal and changes waiting. */
 const CHECK_MS = 2_000;
 
+/** How long the bar says the changes waiting offline have all been sent. */
+const SENT_MS = 5_000;
+
 interface Status {
   online: boolean;
   waiting: number;
 }
 
-/** NF-3: shows when the app is offline, and how many changes are waiting to be sent. Hidden otherwise. */
+/**
+ * NF-3: shows when the app is offline, and how many changes are waiting to be sent. Once changes that waited
+ * offline have all been sent, says so for a few seconds. Hidden otherwise.
+ */
 export function ConnectionBar({ store }: { store: InventoryStore }) {
   const [status, setStatus] = useState<Status>({ online: true, waiting: 0 });
+  // Whether changes waited offline and haven't all been sent since; then whether the bar says they have.
+  const waitedOffline = useRef(false);
+  const [sent, setSent] = useState(false);
+
+  // `status` is a new object only when what it says changes.
+  useEffect(() => {
+    if (!status.online || status.waiting > 0) {
+      if (!status.online && status.waiting > 0) waitedOffline.current = true;
+      setSent(false);
+      return;
+    }
+    if (!waitedOffline.current) return;
+    waitedOffline.current = false;
+    setSent(true);
+    const timer = setTimeout(() => setSent(false), SENT_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
 
   useEffect(() => {
     let stopped = false;
@@ -102,7 +125,12 @@ export function ConnectionBar({ store }: { store: InventoryStore }) {
     };
   }, [store]);
 
-  if (status.online && status.waiting === 0) return null;
+  if (status.online && status.waiting === 0)
+    return sent ? (
+      <div role="status" aria-label="Connection" className="connection">
+        All changes sent.
+      </div>
+    ) : null;
   const changes = status.waiting === 1 ? "1 change" : `${status.waiting} changes`;
   return (
     <div role="status" aria-label="Connection" className={`connection ${status.online ? "syncing" : "offline"}`}>
