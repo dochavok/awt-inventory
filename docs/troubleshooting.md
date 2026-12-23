@@ -90,7 +90,7 @@ A permission warning never stops you equipping: DMs sometimes allow it. The entr
 
 - **"The server refused the character …, so it's been undone on this phone":** while this phone was offline, another of your phones gave a character the same name and reached the server first. The character from this phone, with anything added to it here, wasn't kept. Add it again under another name.
 - **"The server refused a change …":** the change didn't reach your account. Make it again with signal.
-- **Changes waiting:** the bar at the top counts changes not yet sent. They go when there's signal; keep the app open for a moment once you're back online, until the bar says **All changes sent.**
+- **Changes waiting:** the bar at the top counts changes not yet sent. They go when there's signal; keep the app open for a moment once you're back online.
 
 ## New versions
 
