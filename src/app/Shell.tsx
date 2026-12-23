@@ -57,18 +57,16 @@ interface Status {
 }
 
 /**
- * Since the last check that found signal and nothing waiting: nothing to say ("none"), the phone was
- * offline ("offline"), changes waited after that ("waited"); then, once they've all gone, "sent".
+ * Since the last check that found signal and nothing waiting: whether a check found changes waiting
+ * offline ("waited"); then, once they've all gone, "sent".
  */
-type SentPhase = "none" | "offline" | "waited" | "sent";
+type SentPhase = "none" | "waited" | "sent";
 
 function nextPhase(phase: SentPhase, status: Status): SentPhase {
-  const sinceOffline = phase === "offline" || phase === "waited";
   if (status.online && status.waiting === 0) return phase === "waited" ? "sent" : "none";
-  // A change a check sees waiting once signal is back may have been made offline, between two checks.
-  if (status.waiting > 0 && (!status.online || sinceOffline)) return "waited";
-  if (!status.online) return phase === "waited" ? "waited" : "offline";
-  return "none";
+  // Only a check that saw changes waiting offline counts: a change made with signal never says "sent".
+  if (!status.online && status.waiting > 0) return "waited";
+  return phase === "waited" ? "waited" : "none";
 }
 
 /**
