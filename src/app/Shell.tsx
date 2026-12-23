@@ -64,7 +64,7 @@ type SentPhase = "none" | "waited" | "sent";
 
 function nextPhase(phase: SentPhase, status: Status): SentPhase {
   if (status.online && status.waiting === 0) return phase === "waited" ? "sent" : "none";
-  // Only a check that saw changes waiting offline counts: a change made with signal never says "sent".
+  // Only a check that found changes waiting offline counts, so a change only ever seen with signal doesn't say "sent".
   if (!status.online && status.waiting > 0) return "waited";
   return phase === "waited" ? "waited" : "none";
 }
