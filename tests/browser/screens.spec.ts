@@ -99,7 +99,7 @@ browserRule({ req: ["PV-4"], m: "M3" }, "the privacy note opens from the account
 
 browserRule(
   { req: ["NF-3"], m: "M3" },
-  "the app shows when it's offline and how many changes are waiting, until they're sent",
+  "the app shows when it's offline and how many changes are waiting, until they're sent, and says when they have been",
   async ({ page, context }) => {
     await signUp(page);
     await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
@@ -114,7 +114,10 @@ browserRule(
       timeout: 10_000,
     });
     await context.setOffline(false);
-    await expect(connection(page), "the connection bar once the change is sent").toBeHidden({ timeout: 20_000 });
+    await expect(connection(page), "the connection bar once the change is sent").toContainText("All changes sent", {
+      timeout: 20_000,
+    });
+    await expect(connection(page), "the connection bar a few seconds later").toBeHidden({ timeout: 20_000 });
   },
 );
 
