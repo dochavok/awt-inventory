@@ -125,18 +125,16 @@ export function ConnectionBar({ store }: { store: InventoryStore }) {
     };
   }, [store]);
 
-  if (status.online && status.waiting === 0)
-    return sent ? (
-      <div role="status" aria-label="Connection" className="connection">
-        All changes sent.
-      </div>
-    ) : null;
+  const idle = status.online && status.waiting === 0;
+  if (idle && !sent) return null;
   const changes = status.waiting === 1 ? "1 change" : `${status.waiting} changes`;
   return (
     <div role="status" aria-label="Connection" className={`connection ${status.online ? "syncing" : "offline"}`}>
-      {status.online
-        ? `Sending ${changes}…`
-        : `Offline. ${status.waiting === 0 ? "Changes you make are saved on this phone." : `${changes} waiting to be sent.`}`}
+      {idle
+        ? "All changes sent."
+        : status.online
+          ? `Sending ${changes}…`
+          : `Offline. ${status.waiting === 0 ? "Changes you make are saved on this phone." : `${changes} waiting to be sent.`}`}
     </div>
   );
 }
