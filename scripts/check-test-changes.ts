@@ -25,6 +25,7 @@ import {
   unfollowedProblems,
   type TrackedPath,
   requirementsChanged,
+  testChangeLogged,
   testChangeProblems,
   type Change,
   type Reader,
@@ -123,6 +124,9 @@ function main(): number {
   const lines = [`Compared ${baseRef} (${base.slice(0, 7)}) with HEAD: ${changes.length} files changed.`];
   if (requirementsChanged(changes)) {
     lines.push("The requirements document changed, so changes to existing tests are allowed (TF-6 steps 2 and 3).");
+  }
+  if (testChangeLogged(changes)) {
+    lines.push("The test-change log has a new entry, so changes to existing tests are allowed (TF-6 steps 2 and 3).");
   }
   if (problems.length) {
     lines.push("", "The test-change check failed:", ...problems.map((p) => `  - ${p}`), "", RULE);

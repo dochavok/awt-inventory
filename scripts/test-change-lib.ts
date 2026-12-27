@@ -1,8 +1,8 @@
 // The test-change rule in CI (TF-6, TF-7): pure functions, used by
 // scripts/check-test-changes.ts and tested in tests/meta/test-change-check.test.ts.
 //
-// Part 1, skipped when the same change edits inventory-requirements.md, fails a
-// change that:
+// Part 1, skipped when the same change edits inventory-requirements.md or adds to
+// the test-change log (tests/CHANGES.md), fails a change that:
 //   - changes or removes an existing top-level statement in a test file (a test,
 //     a helper, an import), compared as parsed code so formatting and comments
 //     don't count; or adds new top-level code that could affect existing tests:
@@ -41,6 +41,7 @@ import ts from "typescript";
 import { parse } from "yaml";
 
 export const REQUIREMENTS = "inventory-requirements.md";
+export const TEST_CHANGE_LOG = "tests/CHANGES.md";
 
 export interface Change {
   status: "A" | "M" | "D";
@@ -97,8 +98,11 @@ export const RULE = `\
 The test-change rule (TF-6): a failing test means the code is wrong. A test may only
 change after Craig confirms it's wrong, and then only in this order:
   1. confirm with Craig that the test is wrong;
-  2. fix the requirements document (${REQUIREMENTS});
-  3. fix the test to match (commit steps 2 and 3 together, naming the requirement);
+  2. fix the requirements document (${REQUIREMENTS}); or, if the behaviour stays
+     the same and only the test or its settings were wrong, add an entry to the
+     test-change log (${TEST_CHANGE_LOG});
+  3. fix the test to match (commit steps 2 and 3 together, naming the requirement
+     or the log entry);
   4. fix the code until the test passes.
 Adding new tests is always allowed.`;
 
@@ -106,9 +110,14 @@ export function requirementsChanged(changes: Change[]): boolean {
   return changes.some((c) => c.path === REQUIREMENTS);
 }
 
-/** Part 1: problems with changes to tests and their settings. Empty when the requirements changed too. */
+/** True when the change starts or adds to the test-change log; deleting it doesn't count. */
+export function testChangeLogged(changes: Change[]): boolean {
+  return changes.some((c) => c.path === TEST_CHANGE_LOG && c.status !== "D");
+}
+
+/** Part 1: problems with changes to tests and their settings. Empty when the requirements or the log changed too. */
 export function testChangeProblems(changes: Change[], base: Reader, head: Reader): string[] {
-  if (requirementsChanged(changes)) return [];
+  if (requirementsChanged(changes) || testChangeLogged(changes)) return [];
   const added = new Set(changes.filter((c) => c.status === "A").map((c) => c.path));
   return changes.flatMap((c) => changeProblems(c, base, head, added));
 }
