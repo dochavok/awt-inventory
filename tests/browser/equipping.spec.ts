@@ -1309,15 +1309,14 @@ browserRule(
     await expect(status("+1 Back slot removed."), "the message once the grant is removed").toHaveText(
       `+1 Back slot removed. ${newAlert}`,
     );
-    await expect(status("+1 Back slot removed.").getByRole("link"), "the links in the message").toHaveText([
-      "Isolde",
-    ]);
+    await expect(status("+1 Back slot removed.").getByRole("link"), "the links in the message").toHaveText(["Isolde"]);
 
     // Removing the title, its grant back, names Isolde too.
     await addSlot();
-    await expect(card.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the title's grants again").toHaveText(
-      [/\+1 Back slot/],
-    );
+    await expect(
+      card.getByRole("list", { name: "Grants" }).getByRole("listitem"),
+      "the title's grants again",
+    ).toHaveText([/\+1 Back slot/]);
     await tap(card.getByRole("button", { name: "Remove", exact: true }), "Remove Wanderer");
     await expect(page.getByRole("list", { name: "Your titles" }), "the titles once removed").toHaveCount(0);
     await expect(status("Wanderer removed."), "the message once the title is removed").toHaveText(

@@ -727,6 +727,9 @@ export function createFirestoreStore(
     async entries(characterId) {
       return (await getDocs(entries(characterId))).docs.map(toEntry);
     },
+    async entriesOnPhone(characterId) {
+      return (await getDocsFromCache(entries(characterId))).docs.map(toEntry);
+    },
     async entry(id) {
       const snap = await read("entry", id);
       return snap && toEntry(snap);

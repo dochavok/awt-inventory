@@ -1,6 +1,6 @@
 # Equipping and totals
 
-reviewed: 2026-12-05
+reviewed: 2026-12-27
 
 A character's totals are never typed in. The app works them out from the level chart and from **grants**: what the character's equipped entries, skills, titles and manual grants add.
 
@@ -97,3 +97,9 @@ Losing a grant can leave a character with more equipped than it's now allowed: f
 <!-- end generated: alert-example -->
 
 Nothing more can be equipped there until you unequip enough to clear the alert.
+
+Your characters list marks each character with an alert ("Over-limit alert"), so you can see who needs attention without opening each one. A title is the only change that can give an alert to characters other than the one you're changing: when moving a title, removing it, or removing one of its grants leaves characters over a limit, the message names them, each a link to their page. For example, after moving a title away from the sample character:
+
+<!-- generated: new-alerts-example -->
+> Saved. Mirela now has an over-limit alert.
+<!-- end generated: new-alerts-example -->

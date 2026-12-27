@@ -838,6 +838,20 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       return (await myCharacters()).filter((c) => (c.retired === true) === retired).sort(byName);
     },
 
+    async charactersWithAlerts() {
+      const [characters, titles] = await Promise.all([storedCharacters(), myTitles()]);
+      const sheets = await Promise.all(
+        characters.map(async (c) => {
+          const entries = (await backend.entriesOnPhone(c.id)).filter((e) => e.quantity > 0);
+          return sheetOf(c, entries, titles);
+        }),
+      );
+      return sheets
+        .filter((sheet) => overLimitAlerts(sheet, ref).length > 0)
+        .map((sheet) => sheet.character)
+        .sort(byName);
+    },
+
     character: ownCharacter,
 
     // ---------------------------------------------------------------- titles (TI)

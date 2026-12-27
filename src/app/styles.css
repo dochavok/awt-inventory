@@ -177,6 +177,12 @@ ul.link-list a {
   text-decoration: none;
 }
 
+/* EQ-8: a character on the list with an over-limit alert. */
+ul.link-list .alert-mark {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 a.button,
 .file-pick > span {
   display: inline-block;

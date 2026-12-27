@@ -149,6 +149,11 @@ function memoryBackend(db: MemoryDatabase, context: Pick<StoreContext, "currentU
       if (ownerOf(characterId) !== uid()) return [];
       return [...db.entries.values()].filter((e) => e.characterId === characterId).map(copy);
     },
+    async entriesOnPhone(characterId) {
+      // Nothing here is on a server: what the phone holds is everything.
+      if (ownerOf(characterId) !== uid()) return [];
+      return [...db.entries.values()].filter((e) => e.characterId === characterId).map(copy);
+    },
     async entry(id) {
       const found = db.entries.get(id);
       return owned(found, found && ownerOf(found.characterId));

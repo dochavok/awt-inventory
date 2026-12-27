@@ -32,7 +32,16 @@ import { GrantForm } from "./grants";
 
 const describe = (c: Pick<Character, "className" | "level">) => `${c.className} · level ${c.level}`;
 
-function CharacterList({ label, characters }: { label: string; characters: Character[] }) {
+/** The characters, each marked if it has an over-limit alert (EQ-8). */
+function CharacterList({
+  label,
+  characters,
+  alerted,
+}: {
+  label: string;
+  characters: Character[];
+  alerted: Set<string>;
+}) {
   return (
     <ul className="link-list" aria-label={label}>
       {characters.map((c) => (
@@ -40,6 +49,7 @@ function CharacterList({ label, characters }: { label: string; characters: Chara
           <a href={href(`characters/${c.id}`)}>
             <strong className="name">{c.name}</strong>
             <span className="hint">{describe(c)}</span>
+            {alerted.has(c.id) && <span className="alert-mark">Over-limit alert</span>}
           </a>
         </li>
       ))}
@@ -49,13 +59,18 @@ function CharacterList({ label, characters }: { label: string; characters: Chara
 
 export function Characters({ services }: { services: Services }) {
   const { store } = services;
-  const [lists, setLists] = useState<{ main: Character[]; retired: Character[] } | null>(null);
+  const [lists, setLists] = useState<{ main: Character[]; retired: Character[]; alerted: Set<string> } | null>(null);
   const load = useLookUp();
 
   useEffect(() => {
     void load.run(async () => {
-      const [main, retired] = await Promise.all([store.listCharacters("main"), store.listCharacters("retired")]);
-      setLists({ main, retired });
+      // With the marks (EQ-8), so the list never shows before them.
+      const [main, retired, alerted] = await Promise.all([
+        store.listCharacters("main"),
+        store.listCharacters("retired"),
+        store.charactersWithAlerts(),
+      ]);
+      setLists({ main, retired, alerted: new Set(alerted.map((c) => c.id)) });
     });
     // Load once when the screen opens.
   }, []);
@@ -76,11 +91,13 @@ export function Characters({ services }: { services: Services }) {
       {lists && lists.main.length === 0 && (
         <p className="hint">{lists.retired.length === 0 ? "No characters yet." : "No characters in your main list."}</p>
       )}
-      {lists && lists.main.length > 0 && <CharacterList label="Main characters" characters={lists.main} />}
+      {lists && lists.main.length > 0 && (
+        <CharacterList label="Main characters" characters={lists.main} alerted={lists.alerted} />
+      )}
       {lists && lists.retired.length > 0 && (
         <>
           <h2>Retired</h2>
-          <CharacterList label="Retired characters" characters={lists.retired} />
+          <CharacterList label="Retired characters" characters={lists.retired} alerted={lists.alerted} />
         </>
       )}
     </>

@@ -1,10 +1,10 @@
 # Characters and titles
 
-reviewed: 2026-12-05
+reviewed: 2026-12-27
 
 ## Your characters
 
-**Characters**, at the top of every screen, lists your characters by name, with each one's class and level. You can have up to 10, retired ones included. Characters you've retired are listed under **Retired**. **Search all characters** looks through all of their inventories at once: see [Search and export](search-and-export.md).
+**Characters**, at the top of every screen, lists your characters by name, with each one's class and level, and marks any with an over-limit alert. You can have up to 10, retired ones included. Characters you've retired are listed under **Retired**. **Search all characters** looks through all of their inventories at once: see [Search and export](search-and-export.md).
 
 ### Adding a character
 
@@ -48,4 +48,4 @@ Choose **Edit** on a title to change its name, description, date or who it appli
 
 ### A title's grants
 
-A title can carry grants, such as "+1 Back slot" or "+1 Legendary allowance": add them on the title, under its **Grants**. A title for all your characters gives its grants to each of them; one character's title, only to that character. Removing a title, or moving it to another character, takes its grants away, which can raise an over-limit alert. See [Equipping and totals](equipping-and-totals.md).
+A title can carry grants, such as "+1 Back slot" or "+1 Legendary allowance": add them on the title, under its **Grants**. A title for all your characters gives its grants to each of them; one character's title, only to that character. Removing a title, or moving it to another character, takes its grants away, which can raise an over-limit alert; the message then names the characters left over a limit, with a link to each, and your characters list marks them. See [Equipping and totals](equipping-and-totals.md).

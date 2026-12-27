@@ -109,6 +109,12 @@ export interface InventoryStore {
   deleteCharacter(characterId: Id, typedName: string): Promise<void>;
   /** The main list, or the Retired list (CH-5). */
   listCharacters(list: "main" | "retired"): Promise<Character[]>;
+  /**
+   * EQ-8: every character, retired ones included, with an over-limit alert, by name. What
+   * alerts() finds for each, but from the entries on the phone (NF-5), so the characters
+   * list can mark them all without reading every entry from the server each time.
+   */
+  charactersWithAlerts(): Promise<Character[]>;
   character(characterId: Id): Promise<Character>;
 
   // ---------------------------------------------------------------- titles (TI)

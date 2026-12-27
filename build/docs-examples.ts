@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { arcaneCount, equippedNotice, savedNotice, slotLine, totalsView } from "../src/app/grant-text";
-import { marksOn, permissionMarks, slotState } from "../src/rules/equipping";
+import { marksOn, newAlertsNotice, permissionMarks, slotState } from "../src/rules/equipping";
 import { importSchema, importSkillNames, importTemplate } from "../src/rules/import";
 import { recordCheck } from "../src/rules/skills";
 import { SHOW_SKILL_TEXT } from "../src/app/settings";
@@ -172,6 +172,12 @@ async function alertExample({ store, characterId }: SampleAccount): Promise<stri
   return alerts.map((a) => `> ${a.message}`).join("\n>\n");
 }
 
+/** EQ-8: what moving a title says when it leaves the sample character over a limit. */
+async function newAlertsExample({ store, characterId }: SampleAccount): Promise<string> {
+  const { name } = await store.character(characterId);
+  return `> Saved. ${newAlertsNotice([name])}`;
+}
+
 /** Each example by name: the Markdown that goes between its markers. */
 export async function docsExamples(root: string): Promise<Record<string, string>> {
   const account = await sampleAccount(root);
@@ -180,6 +186,7 @@ export async function docsExamples(root: string): Promise<Record<string, string>
     "json-example": ["```json", JSON.stringify(await account.store.exportJson(), null, 2), "```"].join("\n"),
     "totals-example": await totalsExample(account),
     "alert-example": await alertExample(account),
+    "new-alerts-example": await newAlertsExample(account),
     "equipment-example": account.equipment,
     "warning-example": account.warning,
     "inactive-example": account.inactive,
