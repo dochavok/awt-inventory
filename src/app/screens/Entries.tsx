@@ -29,7 +29,7 @@ import {
 import { equipTargets, slotTargetName } from "../../rules/equipping";
 import { hasActiveSetting, isActive } from "../../rules/grants";
 import { equippedNotice, named, savedNotice } from "../grant-text";
-import { chooseable, equipIn, equipWherever, GrantsEditor } from "./grants";
+import { type BonusDraft, BonusesPart, chooseable, equipIn, equipWherever, GrantsEditor, grantsOf } from "./grants";
 
 /** Only consumables and components can be marked used (IN-12). */
 const usable = (category: ItemCategory) => category === "consumables" || category === "components";
@@ -551,6 +551,9 @@ function EntryForm({
 }) {
   const { store, ref } = services;
   const [f, setF] = useState(() => fieldsOf(category, entry, ref));
+  // GR-2: a new weapon, armor, item or ally can take its bonuses with it.
+  const withBonuses = !entry && !usable(category);
+  const [bonuses, setBonuses] = useState<BonusDraft[]>([]);
   const suggestions = useSuggestions(services, SUGGESTED[category]);
   const save = useAction();
   const set =
@@ -569,6 +572,7 @@ function EntryForm({
       const date = pickedDate(f.gained);
       if (date) gain.date = date;
       const fields = entryFrom(category, f, entry);
+      if (bonuses.length > 0) fields.grants = grantsOf(bonuses);
       const saved = entry
         ? await store.updateEntry(entry.id, fields as EntryPatch, gain)
         : await store.addEntry(character.id, fields as unknown as NewEntry, gain);
@@ -670,6 +674,7 @@ function EntryForm({
         )}
       </Hinted>
       <NotesField value={f.notes} onChange={set("notes")} />
+      {withBonuses && <BonusesPart ref={ref} bonuses={bonuses} onChange={setBonuses} />}
       <fieldset>
         <legend>{entry ? "If you're raising the quantity" : "How it was gained (optional)"}</legend>
         <TextField label="Where it came from" {...bind("source")} suggestions={suggestions.acquisitionSource ?? []} />
@@ -834,7 +839,7 @@ export function EntryPage({ services, id, entryId }: { services: Services; id: s
       />
       {!usable(entry.category) && (
         <section className="card" aria-labelledby="grants-title">
-          <h2 id="grants-title">Grants</h2>
+          <h2 id="grants-title">Bonuses</h2>
           <p className="hint">
             What it adds to the character, such as CM or an extra slot.{" "}
             {hasActiveSetting(entry) ? "They count while it's active." : "They count only while it's equipped."}
@@ -933,7 +938,7 @@ function Equipping({
         </>
       ) : (
         <>
-          <p className="hint">Not equipped. Its grants count only while it&apos;s equipped.</p>
+          <p className="hint">Not equipped. Its bonuses count only while it&apos;s equipped.</p>
           <div className="actions">
             {targets.map((target) => (
               <button key={target} type="button" disabled={busy} onClick={() => onChange(() => equip(target))}>

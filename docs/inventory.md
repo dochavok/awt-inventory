@@ -6,7 +6,7 @@ A character's inventory has seven categories: **Weapons, Armor, Skills, Familiar
 
 A character's page lists the categories, with how many entries each has. Open one to see its entries, and **Add an entry** at the bottom. Tap an entry's name to see all of it and to edit, trade or delete it.
 
-Weapons, armor and arcane items have **Equip** (or **Unequip**) next to them in the list, and on their own page. Weapons, armor, items and allies can carry **grants**, such as +2 CM or an extra Back slot, added on their page. See [Equipping and totals](equipping-and-totals.md).
+Weapons, armor and arcane items have **Equip** (or **Unequip**) next to them in the list, and on their own page. Weapons, armor, items and allies can carry **bonuses**, such as +2 CM or an extra Back slot, added with them in the form or later on their page. See [Equipping and totals](equipping-and-totals.md).
 
 ## Entries
 
@@ -14,7 +14,7 @@ Every entry has a name, a quantity (1 unless you say otherwise), a description (
 
 - **Weapons, Armor and Items** can have a rarity: Epic, Legendary, Divine or Mythic. A character may have only one Legendary equipped or active at once, unless an allowance raises it: see [Permissions and rarity](permissions-and-rarity.md).
 - Any entry outside Skills can have an **item family**, a group it belongs to by origin or theme. Type any family; the app suggests ones you've used before and common ones.
-- **Weapons** are one-handed or two-handed, melee or ranged, with a weapon group (such as Sword or Bow). A weapon's extra damage is a grant on it, added under **Grants** on its page ([Equipping and totals](equipping-and-totals.md)).
+- **Weapons** are one-handed or two-handed, melee or ranged, with a weapon group (such as Sword or Bow). A weapon's extra damage is a bonus on it, added under **Bonuses** on its page ([Equipping and totals](equipping-and-totals.md)).
 - **Armor** has the paper-doll slot it fits. A shield fits the Off hand.
 - **Items** are arcane or not. An item that isn't arcane is **active** unless you untick it, and counts while it's active; an arcane item counts while it's equipped.
 - **Familiars and allies** have a type, their own hearts, and whether they're active: tick **Active** for one with the character now.

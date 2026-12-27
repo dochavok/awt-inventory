@@ -24,3 +24,9 @@ confirmed it (TF-6 step 1).
 - **Changed:** `.github/workflows/ci.yml`: the `access-rules` and `browser` jobs set up Java 25 instead of 21.
 - **What was wrong:** firebase-tools 16 refuses to start the emulators on Java before 25.
 - **Confirmed by Craig:** 2026-12-27 (the next-session prompt asked for the change).
+
+### 2026-12-27: the 50-bonus refusals (usability audit M6, GR-2)
+
+- **Changed:** `tests/data/grants.test.ts`, "a source holds at most 50 grants and a character at most 50 manual grants, and the refusal says so": its two refusal checks compare the whole message ("One source can have at most 50 bonuses." and "A character can have at most 50 manual bonuses.") instead of matching `/50/`.
+- **What was wrong:** the checks only looked for "50", so a refusal still saying "grants" passed (found in code review); GR-2 has the app call grants bonuses.
+- **Confirmed by Craig:** 2026-12-27.

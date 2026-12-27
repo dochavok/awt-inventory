@@ -348,7 +348,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
   /** One more grant on a source that has `existing`, checked (GR-1) and within the limit (NF-6). */
   function oneMore(existing: Grant[] | undefined, input: NewGrant): Grant[] {
     const list = existing ?? [];
-    check.atMost(list.length + 1, check.LIMITS.grantsPerSource, "grants", "One source", "grants");
+    check.atMost(list.length + 1, check.LIMITS.grantsPerSource, "grants", "One source", "bonuses");
     return [...list, { ...check.grant(input, ref), id: backend.newId("grant") } as Grant];
   }
 
@@ -632,7 +632,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
   async function grantSource(target: GrantTarget): Promise<GrantSource> {
     if ("entryId" in target) return { kind: "entry", entry: await storedEntry(target.entryId) };
     if ("titleId" in target) return { kind: "title", title: await ownTitle(target.titleId) };
-    throw new ValidationError("target", "A grant goes on an entry or a title.");
+    throw new ValidationError("target", "A bonus goes on an entry or a title.");
   }
 
   /**
@@ -642,7 +642,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
   async function removeFrom(source: GrantSource, grantId: Id, known: Known = {}): Promise<void> {
     const all = sourceGrants(source);
     const grant = all.find((g) => g.id === grantId);
-    if (!grant) throw new NotFoundError("grant", grantId);
+    if (!grant) throw new NotFoundError("bonus", grantId);
     let losing: Id[] = [];
     let characters: StoredCharacter[] | undefined;
     if (losesLimit([grant])) {
@@ -962,7 +962,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       }
       // Grants are added and removed one at a time (addGrant, removeGrant); an edit keeps them.
       if (patch.grants !== undefined && !sameGrants(patch.grants, entry.grants)) {
-        throw new ValidationError("grants", "Add or remove grants one at a time, not by editing the entry.");
+        throw new ValidationError("grants", "Add or remove bonuses one at a time, not by editing the entry.");
       }
       const { id: _id, characterId: _c, ...current } = entry;
       // A field left undefined is unchanged; empty text, or null for a number, clears an optional one.
@@ -1357,9 +1357,9 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     async addManualGrant(characterId, reason, input) {
       const character = await storedCharacter(characterId);
       const manual = character.manualGrants ?? [];
-      check.atMost(manual.length + 1, check.LIMITS.manualGrants, "manualGrants", "A character", "manual grants");
+      check.atMost(manual.length + 1, check.LIMITS.manualGrants, "manualGrants", "A character", "manual bonuses");
       const grants = newGrants(input);
-      if (grants.length === 0) throw new ValidationError("grants", "A manual grant needs at least one grant.");
+      if (grants.length === 0) throw new ValidationError("grants", "A manual bonus needs at least one bonus.");
       const added: ManualGrant = {
         id: backend.newId("grant"),
         reason: check.requiredText("reason", reason, check.LIMITS.shortText),
@@ -1397,7 +1397,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
         await Promise.all(characters.map(async (c) => [c.id, await storedEntriesOf(c.id)] as const)),
       );
       const entry = [...entries.values()].flat().find((e) => find(ownGrants(e)));
-      if (!entry) throw new NotFoundError("grant", grantId);
+      if (!entry) throw new NotFoundError("bonus", grantId);
       return removeFrom({ kind: "entry", entry }, grantId, { titles, characters, entries });
     },
 
@@ -1409,7 +1409,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
       const character = await storedCharacter(characterId);
       const manual = character.manualGrants ?? [];
       const removed = manual.find((m) => m.id === manualGrantId);
-      if (!removed) throw new NotFoundError("manual grant", manualGrantId);
+      if (!removed) throw new NotFoundError("manual bonus", manualGrantId);
       await writeLosing(
         update("character", characterId, { manualGrants: manual.filter((m) => m !== removed) }),
         "grant-removed",

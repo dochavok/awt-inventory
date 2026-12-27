@@ -29,7 +29,7 @@ DMs sometimes allow these, so the decision is yours. See [Troubleshooting](troub
 
 Each of a character's skills shows its name, tree (every tree, for a skill in several), usage (passive, 1/combat, 1/day…), tier and card text, from the skill list, with your own fields. The card text is the game's own, shown with the game owner's agreement.
 
-A skill's grants come from the skill list, such as +2 CM or an extra arcane slot, and count for as long as the character has it: see [Equipping and totals](equipping-and-totals.md).
+A skill's bonuses come from the skill list, such as +2 CM or an extra arcane slot, and count for as long as the character has it: see [Equipping and totals](equipping-and-totals.md).
 
 ## Record check
 
@@ -56,7 +56,7 @@ Level 9: no skill recorded
 
 The maintainer keeps the skill list in step with the game. A small change to a skill, such as a clarified card, a new name or another tree, shows on every character straight away.
 
-When what a skill does changes, it's replaced by a new skill. A character that has the old one keeps it, with its card text and grants, until you change it, and the skill says what replaced it: one new skill, one merged from several old ones (naming them all), or several new ones it was split into. The character's page lists such skills under **Skills to review**, with a link here.
+When what a skill does changes, it's replaced by a new skill. A character that has the old one keeps it, with its card text and bonuses, until you change it, and the skill says what replaced it: one new skill, one merged from several old ones (naming them all), or several new ones it was split into. The character's page lists such skills under **Skills to review**, with a link here.
 
 **Accept the replacement** on the skill swaps it for the new one in one step. The new skill keeps the old one's how gained, level gained and notes. The history keeps the old skill's records, and records the new one as acquired, noting what it replaces. If the character already has the new skill as often as it can be taken (for example, after accepting the other half of a merge), nothing is added and the old skill is only removed. **Undo** is offered as for removing a skill. The notice stays until you accept or remove the old skill, and it never stops anything.
 

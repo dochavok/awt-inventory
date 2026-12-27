@@ -2,14 +2,14 @@
 
 reviewed: 2026-12-05
 
-Import adds characters, entries, manual grants and titles to your account from a JSON file: a [JSON export](search-and-export.md#the-json-export) from this app, or a file filled in by hand or with an AI assistant. Nothing in your account is removed or changed except quantities, and nothing is stored until you've seen what the import will do and tapped **Import**.
+Import adds characters, entries, manual bonuses and titles to your account from a JSON file: a [JSON export](search-and-export.md#the-json-export) from this app, or a file filled in by hand or with an AI assistant. Nothing in your account is removed or changed except quantities, and nothing is stored until you've seen what the import will do and tapped **Import**.
 
 ## Importing a file
 
 1. On your characters list or your account page, tap **Import from a file**. (It's the **Import** section of the **Print or export** screen.)
 2. Tap **Choose a file** and choose the file. It can be up to 5 MB.
 3. The app checks the whole file first. If anything in it is wrong, it lists every problem, naming the character and entry each belongs to (for example "Wren, Short Sword: hands must be 1 or 2"), and imports nothing. Fix the file and choose it again.
-4. Otherwise it shows what the import will do for each character: what it adds, which quantities change (for example "Healing Potion 3 → 4"), and the titles and manual grants it adds. Tap **Import** to store it.
+4. Otherwise it shows what the import will do for each character: what it adds, which quantities change (for example "Healing Potion 3 → 4"), and the titles and manual bonuses it adds. Tap **Import** to store it.
 
 Importing needs signal, as it stores everything at once. Choosing a file without signal says so.
 
@@ -19,11 +19,11 @@ Importing needs signal, as it stores everything at once. Choosing a file without
 - **Entries** match by category and name, ignoring capitals and accents. A matching entry takes the file's quantity, if the file gives one, and keeps everything else; the change is recorded in its history as acquired or used, noted "Import". An entry that isn't there yet is added, unequipped, and recorded as acquired, noted "Import". Two or more of your entries matching one in the file is a problem, as the app can't tell which is meant.
 - **Skills** are counted: a skill you have once and the file lists twice is added once more. The preview shows beside each skill the warnings adding it by hand would give (such as a missing prerequisite); they never stop the import. A retired skill is accepted and marked, naming what replaced it if anything did.
 - **Items** beyond a rarity's limit, or below its level, are saved inactive, in the file's order, and the preview says why.
-- **Manual grants** match by reason, ignoring capitals and accents; a matching one isn't repeated and keeps its own grants. A new one needs at least one grant, as in the app.
+- **Manual bonuses** match by reason, ignoring capitals and accents; a matching one isn't repeated and keeps its own bonuses. A new one needs at least one bonus, as in the app.
 - **Titles** match by name, ignoring capitals and accents; a matching one isn't repeated.
 - A new character's **history** from the file (as in a backup) is imported with nothing added. Each record is checked as the app would store it: its times need their time zone (such as `2026-11-01T10:00:00Z`) and must be dated today or earlier. Otherwise the history only gains the "Import" records above.
 
-Importing the same file twice changes nothing the second time. A file listing one thing twice (two characters, entries, titles or manual grants with the same name) is a problem.
+Importing the same file twice changes nothing the second time. A file listing one thing twice (two characters, entries, titles or manual bonuses with the same name) is a problem.
 
 ## The format
 

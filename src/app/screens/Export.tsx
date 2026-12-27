@@ -315,7 +315,7 @@ function ImportFile({ services, focused }: { services: Services; focused: boolea
         Import
       </h2>
       <p>
-        Add characters, entries, manual grants and titles from a JSON file: a JSON export, or a file filled in from the
+        Add characters, entries, manual bonuses and titles from a JSON file: a JSON export, or a file filled in from the
         template, by hand or with an AI assistant. Nothing in your account is removed. The guide&apos;s{" "}
         <a href={href("help/importing")}>Importing</a> page describes the format.
       </p>
@@ -384,7 +384,7 @@ function ImportFile({ services, focused }: { services: Services; focused: boolea
                     <li key={`c${i}`}>Quantity {change}</li>
                   ))}
                   {c.manualGrants.map((reason, i) => (
-                    <li key={`g${i}`}>Adds the manual grant {reason}</li>
+                    <li key={`g${i}`}>Adds the manual bonus {reason}</li>
                   ))}
                 </ul>
               </li>

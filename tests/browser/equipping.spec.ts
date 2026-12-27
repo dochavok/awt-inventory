@@ -76,7 +76,7 @@ interface NewGrantFields {
 }
 
 /** Fills a grant's fields in `form` (an entry's, a title's or a manual grant's) and adds it. */
-async function addGrant(form: Locator, grant: NewGrantFields, button = "Add grant"): Promise<void> {
+async function addGrant(form: Locator, grant: NewGrantFields, button = "Add bonus"): Promise<void> {
   await expect(form, "the form to add a grant").toBeVisible();
   await form.getByLabel("Kind").selectOption({ label: grant.kind });
   if (grant.amount !== undefined) await form.getByLabel("Amount").fill(String(grant.amount));
@@ -85,6 +85,22 @@ async function addGrant(form: Locator, grant: NewGrantFields, button = "Add gran
   if (grant.damageType !== undefined) await form.getByLabel("Type").fill(grant.damageType);
   if (grant.condition !== undefined) await form.getByLabel("Condition").fill(grant.condition);
   await form.getByRole("button", { name: button }).click();
+}
+
+/**
+ * Fills bonuses in the New entry form's "Bonuses (optional)" part (GR-2), one "Add a bonus" each,
+ * for the form's own Add entry to save with the entry.
+ */
+async function bonusesInAddForm(form: Locator, grants: NewGrantFields[]): Promise<void> {
+  const part = form.getByRole("group", { name: "Bonuses (optional)" });
+  for (const [i, grant] of grants.entries()) {
+    await part.getByRole("button", { name: "Add a bonus" }).click();
+    const bonus = part.getByRole("group", { name: `Bonus ${i + 1}` });
+    await expect(bonus, `bonus ${i + 1} in the new entry form`).toBeVisible();
+    await bonus.getByLabel("Kind").selectOption({ label: grant.kind });
+    if (grant.amount !== undefined) await bonus.getByLabel("Amount").fill(String(grant.amount));
+    if (grant.die !== undefined) await bonus.getByLabel("Die").fill(grant.die);
+  }
 }
 
 /** The totals on the character's page. */
@@ -211,14 +227,14 @@ browserRule(
     await openFromCharacter(page, brin, /^Armor/, "Armor");
     await addArmor(page, "Wanderer's Mail", "Chest");
     await openEntry(page, "Wanderer's Mail");
-    const form = page.getByRole("form", { name: "Add a grant" });
+    const form = page.getByRole("form", { name: "Add a bonus" });
     await addGrant(form, { kind: "CM", amount: 2 });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the mail's grants").toHaveText([
+    await expect(page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the mail's grants").toHaveText([
       /CM \+2/,
     ]);
     await addGrant(form, { kind: "CM", amount: 3, condition: "vs Undead" });
     await addGrant(form, { kind: "Extra die", die: "1d6" });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the mail's grants").toHaveText([
+    await expect(page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the mail's grants").toHaveText([
       /CM \+2/,
       /CM \+3 \(vs Undead\)/,
       /Extra die 1d6/,
@@ -253,7 +269,7 @@ browserRule(
     ).toBeVisible();
 
     await tap(totals.getByRole("button", { name: "Where CM comes from" }), "Where CM comes from");
-    await expect(totals.getByRole("list", { name: "Grants in CM" }).getByRole("listitem"), "CM's grants").toHaveText([
+    await expect(totals.getByRole("list", { name: "Bonuses in CM" }).getByRole("listitem"), "CM's grants").toHaveText([
       `Combat Bonus · Class bonus · +${row.classBonus}`,
       "Wanderer's Mail · Armor · +2",
     ]);
@@ -293,8 +309,8 @@ browserRule(
     await addArmor(page, "Moth Cloak", "Back");
     await addArmor(page, "Dusk Cloak", "Back");
     await openEntry(page, "Wanderer's Belt");
-    await addGrant(page.getByRole("form", { name: "Add a grant" }), { kind: "Slots", slotKind: "Back", amount: 1 });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the belt's grants").toHaveText([
+    await addGrant(page.getByRole("form", { name: "Add a bonus" }), { kind: "Slots", slotKind: "Back", amount: 1 });
+    await expect(page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the belt's grants").toHaveText([
       /\+1 Back slot/,
     ]);
     await tap(page.getByRole("button", { name: "Equip", exact: true }), "Equip");
@@ -373,8 +389,8 @@ browserRule(
     await add.getByRole("button", { name: "Add title" }).click();
     const card = page.getByRole("list", { name: "Your titles" }).locator(":scope > li").filter({ hasText: "Wanderer" });
     await expect(card, "the Wanderer title").toBeVisible();
-    await addGrant(card.getByRole("form", { name: "Add a grant" }), { kind: "Slots", slotKind: "Back", amount: 1 });
-    await expect(card.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the title's grants").toHaveText([
+    await addGrant(card.getByRole("form", { name: "Add a bonus" }), { kind: "Slots", slotKind: "Back", amount: 1 });
+    await expect(card.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the title's grants").toHaveText([
       /\+1 Back slot/,
     ]);
 
@@ -452,25 +468,27 @@ browserRule(
     const row = chartRow("Warrior", 8);
     await signUp(page);
     await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
-    const form = page.getByRole("form", { name: "Add a manual grant" });
+    const form = page.getByRole("form", { name: "Add a manual bonus" });
     await expect(form, "the form for a manual grant on Brin's page").toBeVisible();
     await form.getByLabel("Reason").fill("DM ruling, made-up faire");
-    await addGrant(form, { kind: "CM", amount: 1 }, "Add manual grant");
+    await addGrant(form, { kind: "CM", amount: 1 }, "Add manual bonus");
     const totals = totalsOf(page);
     await expect(
       totals.getByText(`CM ${row.classBonus + 1}`, { exact: true }),
       "Brin's CM with the grant",
     ).toBeVisible();
     await tap(totals.getByRole("button", { name: "Where CM comes from" }), "Where CM comes from");
-    await expect(totals.getByRole("list", { name: "Grants in CM" }).getByRole("listitem"), "CM's grants").toHaveText([
+    await expect(totals.getByRole("list", { name: "Bonuses in CM" }).getByRole("listitem"), "CM's grants").toHaveText([
       `Combat Bonus · Class bonus · +${row.classBonus}`,
       "DM ruling, made-up faire · Other · +1",
     ]);
 
-    const manual = page.getByRole("list", { name: "Manual grants" }).getByRole("listitem");
+    const manual = page.getByRole("list", { name: "Manual bonuses" }).getByRole("listitem");
     await expect(manual, "Brin's manual grants").toHaveText([/DM ruling, made-up faire.*CM \+1/]);
     await tap(manual.getByRole("button", { name: "Remove" }), "Remove");
-    await expect(page.getByRole("list", { name: "Manual grants" }), "Brin's manual grants once removed").toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Manual bonuses" }), "Brin's manual grants once removed").toHaveCount(
+      0,
+    );
     await expect(totals.getByText(`CM ${row.classBonus}`, { exact: true }), "Brin's CM without it").toBeVisible();
   },
 );
@@ -511,7 +529,7 @@ browserRule(
     const cloak = "Cloak".padEnd(100, "ofthewanderer");
     await addArmor(page, cloak, "Back");
     await openEntry(page, cloak);
-    await addGrant(page.getByRole("form", { name: "Add a grant" }), {
+    await addGrant(page.getByRole("form", { name: "Add a bonus" }), {
       kind: "CM",
       amount: 2,
       condition: "vs".padEnd(100, "theundead"),
@@ -559,11 +577,11 @@ browserRule(
     await openFromCharacter(page, brin, /^Armor/, "Armor");
     await addArmor(page, "Wanderer's Mail", "Chest");
     await openEntry(page, "Wanderer's Mail");
-    const form = page.getByRole("form", { name: "Add a grant" });
+    const form = page.getByRole("form", { name: "Add a bonus" });
     await addGrant(form, { kind: "Mitigation", amount: 1 });
     await addGrant(form, { kind: "Mitigation", amount: 1, condition: "vs fire" });
     await addGrant(form, { kind: "Max hearts", amount: 2 });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the mail's grants").toHaveCount(3);
+    await expect(page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the mail's grants").toHaveCount(3);
     await tap(page.getByRole("button", { name: "Equip", exact: true }), "Equip");
     await expect(page.getByRole("main"), "the mail once equipped").toContainText("Equipped in Chest");
 
@@ -579,7 +597,7 @@ browserRule(
 
     await tap(totals.getByRole("button", { name: "Where Mitigation comes from" }), "Where Mitigation comes from");
     await expect(
-      totals.getByRole("list", { name: "Grants in Mitigation" }).getByRole("listitem"),
+      totals.getByRole("list", { name: "Bonuses in Mitigation" }).getByRole("listitem"),
       "mitigation's grants",
     ).toHaveText(["Wanderer's Mail · Armor · +1"]);
     await expect(
@@ -588,7 +606,7 @@ browserRule(
     ).toHaveText(["Wanderer's Mail · Armor · +1 · vs fire"]);
     await tap(totals.getByRole("button", { name: "Where Max hearts comes from" }), "Where Max hearts comes from");
     await expect(
-      totals.getByRole("list", { name: "Grants in Max hearts" }).getByRole("listitem"),
+      totals.getByRole("list", { name: "Bonuses in Max hearts" }).getByRole("listitem"),
       "max hearts' grants",
     ).toHaveText([`Level chart · +${row.hearts}`, "Wanderer's Mail · Armor · +2"]);
   },
@@ -604,22 +622,30 @@ browserRule(
     await signUp(page);
     const mira = await addCharacter(page, { name: "Mira", className: "Mage", level: 13 });
     await openFromCharacter(page, mira, /^Weapons/, "Weapons");
-    await addEntry(page, "Duskfang");
+    // GR-2: a card's bonus goes in with the entry, from the add form.
+    await addEntry(page, "Duskfang", (form) => bonusesInAddForm(form, [{ kind: "CM", amount: 1 }]));
     await openEntry(page, "Duskfang");
-    await addGrant(page.getByRole("form", { name: "Add a grant" }), { kind: "CM", amount: 1 });
-    await expect(page.getByRole("list", { name: "Grants" }), "Duskfang's grants").toContainText("CM +1");
+    await expect(page.getByRole("list", { name: "Bonuses" }), "Duskfang's grants, added with it").toContainText(
+      "CM +1",
+    );
     await openFromCharacter(page, mira, /^Items/, "Items");
     await addEntry(page, "Moonlit Lantern", (form) => form.getByLabel("Arcane").check());
     await openEntry(page, "Moonlit Lantern");
-    await addGrant(page.getByRole("form", { name: "Add a grant" }), { kind: "CM", amount: 3 });
-    await expect(page.getByRole("list", { name: "Grants" }), "the lantern's grants").toContainText("CM +3");
+    await addGrant(page.getByRole("form", { name: "Add a bonus" }), { kind: "CM", amount: 3 });
+    await expect(page.getByRole("list", { name: "Bonuses" }), "the lantern's grants").toContainText("CM +3");
     await openFromCharacter(page, mira, /^Familiars/, "Familiars/Allies");
-    await addEntry(page, "Shadow", (form) => form.getByLabel("Active").check());
+    await addEntry(page, "Shadow", async (form) => {
+      await form.getByLabel("Active").check();
+      await bonusesInAddForm(form, [
+        { kind: "CM", amount: 2 },
+        { kind: "Extra die", die: "1d4" },
+      ]);
+    });
     await openEntry(page, "Shadow");
-    const form = page.getByRole("form", { name: "Add a grant" });
-    await addGrant(form, { kind: "CM", amount: 2 });
-    await addGrant(form, { kind: "Extra die", die: "1d4" });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "Shadow's grants").toHaveCount(2);
+    await expect(
+      page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"),
+      "Shadow's grants, added with it",
+    ).toHaveText([/CM \+2/, /Extra die 1d4/]);
 
     await openFromCharacter(page, mira, /^Weapons/, "Weapons");
     await tap(rowFor(page, "Duskfang").getByRole("button", { name: "Equip Duskfang" }), "Equip Duskfang");
@@ -681,8 +707,8 @@ browserRule(
       .filter({ has: page.getByRole("term").filter({ hasText: /^Active$/ }) })
       .getByRole("definition");
     await expect(active, "Silk Rope's Active detail").toHaveText("Yes");
-    await addGrant(page.getByRole("form", { name: "Add a grant" }), { kind: "CM", amount: 2 });
-    await expect(page.getByRole("list", { name: "Grants" }), "Silk Rope's grants").toContainText("CM +2");
+    await addGrant(page.getByRole("form", { name: "Add a bonus" }), { kind: "CM", amount: 2 });
+    await expect(page.getByRole("list", { name: "Bonuses" }), "Silk Rope's grants").toContainText("CM +2");
 
     await page.goto(`/#/characters/${mira}`);
     const totals = totalsOf(page);
@@ -815,7 +841,7 @@ browserRule(
     await openFromCharacter(page, brin, /^Armor/, "Armor");
     await addArmor(page, "Wanderer's Mail", "Chest");
     await openEntry(page, "Wanderer's Mail");
-    await addGrant(page.getByRole("form", { name: "Add a grant" }), { kind: "CM", amount: 2 });
+    await addGrant(page.getByRole("form", { name: "Add a bonus" }), { kind: "CM", amount: 2 });
     await tap(page.getByRole("button", { name: "Equip", exact: true }), "Equip");
     await expect(page.getByRole("main"), "the mail once equipped").toContainText("Equipped in Chest");
 
@@ -824,8 +850,8 @@ browserRule(
     await add.getByLabel("Name").fill("Wanderer");
     await add.getByRole("button", { name: "Add title" }).click();
     const card = page.getByRole("list", { name: "Your titles" }).locator(":scope > li").filter({ hasText: "Wanderer" });
-    await addGrant(card.getByRole("form", { name: "Add a grant" }), { kind: "CM", amount: 1 });
-    await expect(card.getByRole("list", { name: "Grants" }), "the title's grants").toContainText("CM +1");
+    await addGrant(card.getByRole("form", { name: "Add a bonus" }), { kind: "CM", amount: 1 });
+    await expect(card.getByRole("list", { name: "Bonuses" }), "the title's grants").toContainText("CM +1");
 
     await page.goto(`/#/characters/${brin}`);
     const totals = totalsOf(page);
@@ -833,7 +859,7 @@ browserRule(
 
     await entryFromCharacter(page, brin, /^Armor/, "Armor", "Wanderer's Mail");
     await tap(page.getByRole("button", { name: "Remove CM +2" }), "Remove CM +2");
-    await expect(page.getByRole("list", { name: "Grants" }), "the mail's grants once removed").toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Bonuses" }), "the mail's grants once removed").toHaveCount(0);
     await page.goto(`/#/characters/${brin}`);
     await expect(
       totals.getByText(`CM ${row.classBonus + 1}`, { exact: true }),
@@ -842,7 +868,7 @@ browserRule(
 
     await page.goto("/#/titles");
     await tap(card.getByRole("button", { name: "Remove CM +1" }), "Remove CM +1");
-    await expect(card.getByRole("list", { name: "Grants" }), "the title's grants once removed").toHaveCount(0);
+    await expect(card.getByRole("list", { name: "Bonuses" }), "the title's grants once removed").toHaveCount(0);
     await page.goto(`/#/characters/${brin}`);
     await expect(totals.getByText(`CM ${row.classBonus}`, { exact: true }), "Brin's CM, no grants").toBeVisible();
   },
@@ -915,8 +941,8 @@ browserRule(
     await add.getByRole("button", { name: "Add title" }).click();
     const card = page.getByRole("list", { name: "Your titles" }).locator(":scope > li").filter({ hasText: "Wanderer" });
     await expect(card, "the Wanderer title").toContainText("Only Brin");
-    await addGrant(card.getByRole("form", { name: "Add a grant" }), { kind: "CM", amount: 1 });
-    await expect(card.getByRole("list", { name: "Grants" }), "the title's grants").toContainText("CM +1");
+    await addGrant(card.getByRole("form", { name: "Add a bonus" }), { kind: "CM", amount: 1 });
+    await expect(card.getByRole("list", { name: "Bonuses" }), "the title's grants").toContainText("CM +1");
 
     await page.goto(`/#/characters/${brin}`);
     await expect(totalsOf(page).getByText(`CM ${row.classBonus + 1}`, { exact: true }), "Brin's CM").toBeVisible();
@@ -979,7 +1005,7 @@ browserRule(
 async function addEffect(
   form: Locator,
   effect: { effect: string; text: string; condition?: string },
-  button = "Add grant",
+  button = "Add bonus",
 ): Promise<void> {
   await expect(form, "the form to add a grant").toBeVisible();
   await form.getByLabel("Kind").selectOption({ label: "Effect" });
@@ -998,9 +1024,9 @@ browserRule(
     await openFromCharacter(page, brin, /^Armor/, "Armor");
     await addArmor(page, "Moth Cape", "Back");
     await openEntry(page, "Moth Cape");
-    const form = page.getByRole("form", { name: "Add a grant" });
+    const form = page.getByRole("form", { name: "Add a bonus" });
     await addEffect(form, { effect: "Immunity", text: "fall damage" });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the cape's grants").toHaveText([
+    await expect(page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the cape's grants").toHaveText([
       /Immunity: fall damage/,
     ]);
     // The form starts afresh but keeps what was chosen, for the next one.
@@ -1011,7 +1037,7 @@ browserRule(
     ).toHaveText("Immunity");
     await expect(form.getByLabel("Text"), "the text after adding").toHaveValue("");
     await addEffect(form, { effect: "Resistance", text: "fire", condition: "1/day" });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the cape's grants").toHaveText([
+    await expect(page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the cape's grants").toHaveText([
       /Immunity: fall damage/,
       /Resistance: fire \(1\/day\)/,
     ]);
@@ -1022,12 +1048,12 @@ browserRule(
     await expect(page.getByRole("region", { name: "Effects" }), "Brin's effects, the cape unequipped").toHaveCount(0);
 
     // A manual grant's effect always counts, with its reason as its source.
-    const manualForm = page.getByRole("form", { name: "Add a manual grant" });
+    const manualForm = page.getByRole("form", { name: "Add a manual bonus" });
     await manualForm.getByLabel("Reason").fill("DM ruling, made-up faire");
-    await addEffect(manualForm, { effect: "CR bonus", text: "+1 vs Undead" }, "Add manual grant");
+    await addEffect(manualForm, { effect: "CR bonus", text: "+1 vs Undead" }, "Add manual bonus");
     const effects = page.getByRole("region", { name: "Effects" }).getByRole("listitem");
     await expect(effects, "Brin's effects with the manual grant").toHaveText([
-      "CR bonus: +1 vs Undead · Manual grant: DM ruling, made-up faire",
+      "CR bonus: +1 vs Undead · Manual bonus: DM ruling, made-up faire",
     ]);
 
     await openFromCharacter(page, brin, /^Armor/, "Armor");
@@ -1037,7 +1063,7 @@ browserRule(
     await expect(effects, "Brin's effects, the cape on").toHaveText([
       "Immunity: fall damage · Moth Cape",
       "Resistance: fire (1/day) · Moth Cape",
-      "CR bonus: +1 vs Undead · Manual grant: DM ruling, made-up faire",
+      "CR bonus: +1 vs Undead · Manual bonus: DM ruling, made-up faire",
     ]);
     // Above the character's notes.
     const effectsFirst = await page
@@ -1055,7 +1081,7 @@ browserRule(
     await expect(slotRow(page, "Back"), "Brin's Back slot after unequipping").toContainText("Empty");
     await page.goto(`/#/characters/${brin}`);
     await expect(effects, "Brin's effects, the cape off again").toHaveText([
-      "CR bonus: +1 vs Undead · Manual grant: DM ruling, made-up faire",
+      "CR bonus: +1 vs Undead · Manual bonus: DM ruling, made-up faire",
     ]);
   },
 );
@@ -1069,11 +1095,11 @@ browserRule(
     await openFromCharacter(page, brin, /^Armor/, "Armor");
     await addArmor(page, "Moth Cape", "Back");
     await openEntry(page, "Moth Cape");
-    const form = page.getByRole("form", { name: "Add a grant" });
+    const form = page.getByRole("form", { name: "Add a bonus" });
     await expect(form.getByLabel("Amount"), "a new grant's amount").toHaveValue("1");
 
     await addGrant(form, { kind: "Extra damage", amount: 2, condition: "vs Evil" });
-    await expect(page.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the cape's grants").toHaveText([
+    await expect(page.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the cape's grants").toHaveText([
       /Extra damage \+2 hearts \(vs Evil\)/,
     ]);
     await expect(form.getByLabel("Amount"), "the amount after adding").toHaveValue("1");
@@ -1131,16 +1157,16 @@ browserRule(
       .locator(":scope > li")
       .filter({ hasText: "Ember Mark" });
     await expect(card, "the Ember Mark title").toContainText("Only Brin");
-    const form = card.getByRole("form", { name: "Add a grant" });
+    const form = card.getByRole("form", { name: "Add a bonus" });
     await addGrant(form, { kind: "Extra damage", amount: 1, damageType: "fire" });
-    await expect(card.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the title's grants").toHaveText([
+    await expect(card.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the title's grants").toHaveText([
       /Extra damage \+1 heart fire/,
     ]);
     // The form starts afresh but keeps the kind, with no type left over.
     await expect(form.getByLabel("Kind").locator("option:checked"), "the kind after adding").toHaveText("Extra damage");
     await expect(form.getByLabel("Type"), "the type after adding").toHaveValue("");
     await addGrant(form, { kind: "Extra damage", amount: 2, condition: "vs Undead" });
-    await expect(card.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the title's grants").toHaveText([
+    await expect(card.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the title's grants").toHaveText([
       /Extra damage \+1 heart fire/,
       /Extra damage \+2 hearts \(vs Undead\)/,
     ]);
@@ -1194,7 +1220,7 @@ browserRule(
     await addEntry(page, "Hand Axe");
     await tap(rowFor(page, "Hand Axe").getByRole("button", { name: "Equip Hand Axe" }), "Equip Hand Axe");
     await expect(page.getByRole("status").filter({ hasText: "Hand Axe" }), "the notice equipping the axe").toHaveText(
-      "Hand Axe equipped. DMs sometimes allow this, but note: Needs Weapon Use. Add the skill that gives it, or a manual grant if a DM allows it.",
+      "Hand Axe equipped. DMs sometimes allow this, but note: Needs Weapon Use. Add the skill that gives it, or a manual bonus if a DM allows it.",
     );
     await expect(rowFor(page, "Hand Axe"), "Hand Axe once equipped").toContainText("Equipped");
 
@@ -1209,15 +1235,15 @@ browserRule(
     await expect(slotRow(page, "Off hand"), "Brin's Off hand").not.toContainText("Needs");
 
     await openCharacter(page, brin, "Brin");
-    const form = page.getByRole("form", { name: "Add a manual grant" });
+    const form = page.getByRole("form", { name: "Add a manual bonus" });
     await expect(form, "the form for a manual grant on Brin's page").toBeVisible();
     await form.getByLabel("Reason").fill("DM ruling, made-up faire");
     await form.getByLabel("Kind").selectOption({ label: "Permission" });
     // Its label holds the select, so its name ends with the chosen permission.
     await form.getByRole("combobox", { name: /^Permission/ }).selectOption({ label: "Weapon Use" });
-    await tap(form.getByRole("button", { name: "Add manual grant" }), "Add manual grant");
+    await tap(form.getByRole("button", { name: "Add manual bonus" }), "Add manual bonus");
     await expect(
-      page.getByRole("list", { name: "Manual grants" }).getByRole("listitem"),
+      page.getByRole("list", { name: "Manual bonuses" }).getByRole("listitem"),
       "Brin's manual grants",
     ).toHaveText([/DM ruling, made-up faire.*Weapon Use/]);
 
@@ -1250,9 +1276,9 @@ browserRule(
     const card = page.getByRole("list", { name: "Your titles" }).locator(":scope > li").filter({ hasText: "Wanderer" });
     await expect(card, "the Wanderer title, for all characters").toContainText("All characters");
     const addSlot = () =>
-      addGrant(card.getByRole("form", { name: "Add a grant" }), { kind: "Slots", slotKind: "Back", amount: 1 });
+      addGrant(card.getByRole("form", { name: "Add a bonus" }), { kind: "Slots", slotKind: "Back", amount: 1 });
     await addSlot();
-    await expect(card.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the title's grants").toHaveText([
+    await expect(card.getByRole("list", { name: "Bonuses" }).getByRole("listitem"), "the title's grants").toHaveText([
       /\+1 Back slot/,
     ]);
 
@@ -1305,7 +1331,7 @@ browserRule(
 
     // GR-5: removing the title's slot grant names Isolde.
     await tap(card.getByRole("button", { name: "Remove +1 Back slot" }), "Remove +1 Back slot");
-    await expect(card.getByRole("list", { name: "Grants" }), "the title's grants once removed").toHaveCount(0);
+    await expect(card.getByRole("list", { name: "Bonuses" }), "the title's grants once removed").toHaveCount(0);
     await expect(status("+1 Back slot removed."), "the message once the grant is removed").toHaveText(
       `+1 Back slot removed. ${newAlert}`,
     );
@@ -1314,7 +1340,7 @@ browserRule(
     // Removing the title, its grant back, names Isolde too.
     await addSlot();
     await expect(
-      card.getByRole("list", { name: "Grants" }).getByRole("listitem"),
+      card.getByRole("list", { name: "Bonuses" }).getByRole("listitem"),
       "the title's grants again",
     ).toHaveText([/\+1 Back slot/]);
     await tap(card.getByRole("button", { name: "Remove", exact: true }), "Remove Wanderer");

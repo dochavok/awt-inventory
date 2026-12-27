@@ -685,11 +685,11 @@ browserRule(
     await addEntry(page, { name: "Hand Axe" });
     await rowFor(page, "Hand Axe").getByRole("link", { name: "Hand Axe" }).click();
     await expect(page.getByRole("heading", { level: 1 }), "Hand Axe's page").toHaveText("Hand Axe");
-    const axeGrant = page.getByRole("form", { name: "Add a grant" });
+    const axeGrant = page.getByRole("form", { name: "Add a bonus" });
     await axeGrant.getByLabel("Kind").selectOption({ label: "Extra damage" });
     await axeGrant.getByLabel("Amount").fill("2");
-    await axeGrant.getByRole("button", { name: "Add grant" }).click();
-    await expect(page.getByRole("list", { name: "Grants" }), "Hand Axe's grants").toContainText(
+    await axeGrant.getByRole("button", { name: "Add bonus" }).click();
+    await expect(page.getByRole("list", { name: "Bonuses" }), "Hand Axe's grants").toContainText(
       "Extra damage +2 hearts",
     );
     await page.getByRole("button", { name: "Equip in Main hand" }).click();
@@ -704,12 +704,12 @@ browserRule(
       .getByRole("list", { name: "Your titles" })
       .locator(":scope > li")
       .filter({ hasText: "Ember Mark" });
-    const titleGrant = card.getByRole("form", { name: "Add a grant" });
+    const titleGrant = card.getByRole("form", { name: "Add a bonus" });
     await titleGrant.getByLabel("Kind").selectOption({ label: "Extra damage" });
     await titleGrant.getByLabel("Amount").fill("1");
     await titleGrant.getByLabel("Type").fill("fire");
-    await titleGrant.getByRole("button", { name: "Add grant" }).click();
-    await expect(card.getByRole("list", { name: "Grants" }), "Ember Mark's grants").toContainText(
+    await titleGrant.getByRole("button", { name: "Add bonus" }).click();
+    await expect(card.getByRole("list", { name: "Bonuses" }), "Ember Mark's grants").toContainText(
       "Extra damage +1 heart fire",
     );
 
@@ -728,7 +728,7 @@ browserRule(
     await openFromCharacter(page, wren, /^Weapons/, "Weapons");
     await rowFor(page, "Hand Axe").getByRole("link", { name: "Hand Axe" }).click();
     await page.getByRole("button", { name: "Remove Extra damage +2 hearts" }).click();
-    await expect(page.getByRole("list", { name: "Grants" }), "Hand Axe's grants once removed").toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Bonuses" }), "Hand Axe's grants once removed").toHaveCount(0);
 
     await page.goto(`/#/characters/${wren}`);
     await expect(totals.getByText("Damage 2 hearts", { exact: true }), "Wren's damage, the title's only").toBeVisible({
@@ -756,12 +756,12 @@ browserRule(
       .getByRole("list", { name: "Your titles" })
       .locator(":scope > li")
       .filter({ hasText: "Ember Mark" });
-    const titleGrant = card.getByRole("form", { name: "Add a grant" });
+    const titleGrant = card.getByRole("form", { name: "Add a bonus" });
     await titleGrant.getByLabel("Kind").selectOption({ label: "Extra damage" });
     await titleGrant.getByLabel("Amount").fill("1");
     await titleGrant.getByLabel("Type").fill("fire");
-    await titleGrant.getByRole("button", { name: "Add grant" }).click();
-    await expect(card.getByRole("list", { name: "Grants" }), "Ember Mark's grants").toContainText(
+    await titleGrant.getByRole("button", { name: "Add bonus" }).click();
+    await expect(card.getByRole("list", { name: "Bonuses" }), "Ember Mark's grants").toContainText(
       "Extra damage +1 heart fire",
     );
 
@@ -769,11 +769,11 @@ browserRule(
     await addEntry(page, { name: "Hand Axe" });
     await rowFor(page, "Hand Axe").getByRole("link", { name: "Hand Axe" }).click();
     await expect(page.getByRole("heading", { level: 1 }), "Hand Axe's page").toHaveText("Hand Axe");
-    const axeGrant = page.getByRole("form", { name: "Add a grant" });
+    const axeGrant = page.getByRole("form", { name: "Add a bonus" });
     await axeGrant.getByLabel("Kind").selectOption({ label: "Extra damage" });
     await axeGrant.getByLabel("Amount").fill("2");
-    await axeGrant.getByRole("button", { name: "Add grant" }).click();
-    await expect(page.getByRole("list", { name: "Grants" }), "Hand Axe's grants").toContainText(
+    await axeGrant.getByRole("button", { name: "Add bonus" }).click();
+    await expect(page.getByRole("list", { name: "Bonuses" }), "Hand Axe's grants").toContainText(
       "Extra damage +2 hearts",
     );
     await page.getByRole("button", { name: "Equip in Main hand" }).click();

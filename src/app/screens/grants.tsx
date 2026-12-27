@@ -1,9 +1,11 @@
 // Grants and equipping, as the screens edit them: the form for a grant (GR-1,
 // GR-4), the list of a source's grants with Remove, the editor that adds them
-// to an entry or a title (GR-2, TI-5), equipping where an entry fits (EQ-2,
-// EQ-3, EQ-7), and naming the characters a title change left over a limit (EQ-8).
+// to an entry or a title (GR-2, TI-5), the add form's part for an entry's
+// grants (GR-2; on screen, grants are "bonuses"), equipping where an entry
+// fits (EQ-2, EQ-3, EQ-7), and naming the characters a title change left over
+// a limit (EQ-8).
 
-import { Fragment, useId, useState, type FormEvent } from "react";
+import { Fragment, useId, useRef, useState, type FormEvent } from "react";
 import type { GrantTarget } from "../../data/types";
 import { LIMITS } from "../../data/validate";
 import { ValidationError } from "../../errors";
@@ -21,6 +23,7 @@ import {
   type Permission,
   type ReferenceData,
 } from "../../rules/types";
+import { focusOn, useFocusFirstField } from "../focus";
 import { EFFECT_NAMES, grantText, KIND_NAMES } from "../grant-text";
 import { href } from "../router";
 import type { Services } from "../services";
@@ -100,8 +103,8 @@ function grantFrom(f: Fields): NewGrant {
  */
 export function GrantForm({
   services,
-  label = "Add a grant",
-  button = "Add grant",
+  label = "Add a bonus",
+  button = "Add bonus",
   withReason = false,
   onAdd,
 }: {
@@ -114,13 +117,7 @@ export function GrantForm({
 }) {
   const { ref } = services;
   const [f, setF] = useState(() => emptyFields(ref));
-  const kindId = useId();
-  const effectId = useId();
   const add = useAction();
-  const set =
-    <K extends keyof Fields>(key: K) =>
-    (value: Fields[K]) =>
-      setF((old) => ({ ...old, [key]: value }));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -141,6 +138,50 @@ export function GrantForm({
     });
   };
 
+  return (
+    <form className="grant-form" aria-label={label} onSubmit={submit}>
+      {withReason && (
+        <TextField
+          label="Reason"
+          name="reason"
+          hint='Such as "DM ruling, Faire 2026".'
+          value={f.reason}
+          onChange={(reason) => setF((old) => ({ ...old, reason }))}
+          required
+        />
+      )}
+      <GrantFields ref={ref} fields={f} onChange={setF} />
+      <Feedback error={add.error} notice={add.notice} />
+      <button type="submit" disabled={add.busy}>
+        {button}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * One grant's fields (GR-1, GR-4, GR-6): its kind, then what that kind needs, and a condition.
+ * Each field's `name` is the grant's own field, after `prefix`, so a refusal naming it marks it
+ * (NF-9); a form holding other fields of those names gives a prefix of its own.
+ */
+function GrantFields({
+  ref,
+  fields: f,
+  onChange,
+  prefix = "",
+}: {
+  ref: ReferenceData;
+  fields: Fields;
+  onChange: (change: (old: Fields) => Fields) => void;
+  prefix?: string;
+}) {
+  const kindId = useId();
+  const effectId = useId();
+  const set =
+    <K extends keyof Fields>(key: K) =>
+    (value: Fields[K]) =>
+      onChange((old) => ({ ...old, [key]: value }));
+
   const amount = (max: number) => (
     <label>
       Amount
@@ -151,7 +192,7 @@ export function GrantForm({
         min={1}
         max={max}
         step={1}
-        name="amount"
+        name={`${prefix}amount`}
         value={f.amount}
         onChange={(e) => set("amount")(e.target.value)}
       />
@@ -159,20 +200,10 @@ export function GrantForm({
   );
 
   return (
-    <form className="grant-form" aria-label={label} onSubmit={submit}>
-      {withReason && (
-        <TextField
-          label="Reason"
-          name="reason"
-          hint='Such as "DM ruling, Faire 2026".'
-          value={f.reason}
-          onChange={set("reason")}
-          required
-        />
-      )}
+    <>
       <div className="field">
         <label htmlFor={kindId}>Kind</label>
-        <select id={kindId} name="kind" value={f.kind} onChange={(e) => set("kind")(e.target.value as Kind)}>
+        <select id={kindId} name={`${prefix}kind`} value={f.kind} onChange={(e) => set("kind")(e.target.value as Kind)}>
           {Object.entries(KIND_NAMES).map(([value, name]) => (
             <option key={value} value={value}>
               {name}
@@ -183,12 +214,20 @@ export function GrantForm({
       {AMOUNT_KINDS.includes(f.kind) && amount(LIMITS.grantAmount)}
       {(f.kind === "slots" || f.kind === "arcane-slots") && amount(LIMITS.slotGrant)}
       {f.kind === "die" && (
-        <TextField label="Die" name="die" placeholder="1d6" value={f.die} onChange={set("die")} max={10} required />
+        <TextField
+          label="Die"
+          name={`${prefix}die`}
+          placeholder="1d6"
+          value={f.die}
+          onChange={set("die")}
+          max={10}
+          required
+        />
       )}
       {f.kind === "slots" && (
         <label>
           Slot kind
-          <select name="slotKind" value={f.slotKind} onChange={(e) => set("slotKind")(e.target.value)}>
+          <select name={`${prefix}slotKind`} value={f.slotKind} onChange={(e) => set("slotKind")(e.target.value)}>
             {chooseable(ref.slotKinds).map((k) => (
               <option key={k.id} value={k.id}>
                 {k.name}
@@ -200,7 +239,7 @@ export function GrantForm({
       {f.kind === "allowance" && (
         <label>
           Rarity
-          <select name="rarity" value={f.rarity} onChange={(e) => set("rarity")(e.target.value)}>
+          <select name={`${prefix}rarity`} value={f.rarity} onChange={(e) => set("rarity")(e.target.value)}>
             {chooseable(ref.rarities).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -213,7 +252,7 @@ export function GrantForm({
         <label>
           Permission
           <select
-            name="permission"
+            name={`${prefix}permission`}
             value={f.permission}
             onChange={(e) => set("permission")(e.target.value as Permission)}
           >
@@ -228,7 +267,7 @@ export function GrantForm({
       {f.kind === "extra-damage" && (
         <TextField
           label="Type"
-          name="damageType"
+          name={`${prefix}damageType`}
           hint='Optional, such as "fire".'
           value={f.damageType}
           onChange={set("damageType")}
@@ -240,7 +279,7 @@ export function GrantForm({
             <label htmlFor={effectId}>Effect</label>
             <select
               id={effectId}
-              name="effect"
+              name={`${prefix}effect`}
               value={f.effect}
               onChange={(e) => set("effect")(e.target.value as Effect)}
             >
@@ -253,7 +292,7 @@ export function GrantForm({
           </div>
           <TextField
             label="Text"
-            name="text"
+            name={`${prefix}text`}
             hint={'What it\'s against or adds, such as "fall damage" or "+1".'}
             value={f.text}
             onChange={set("text")}
@@ -263,22 +302,104 @@ export function GrantForm({
       )}
       <TextField
         label="Condition"
-        name="condition"
+        name={`${prefix}condition`}
         hint={
           f.kind === "effect"
             ? 'Such as "1/day". Effects are listed, never added in, with or without one.'
-            : 'Such as "vs Evil". A grant with a condition is listed, but not added in.'
+            : 'Such as "vs Evil". A bonus with a condition is listed, but not added in.'
         }
         value={f.condition}
         onChange={set("condition")}
       />
-      <Feedback error={add.error} notice={add.notice} />
-      <button type="submit" disabled={add.busy}>
-        {button}
-      </button>
-    </form>
+    </>
   );
 }
+
+/** A bonus being filled in on the add form, before its entry is saved. */
+export interface BonusDraft {
+  /** Stays with the bonus as others are removed, so React keeps each one's fields. */
+  key: number;
+  fields: Fields;
+}
+
+/**
+ * GR-2: the add form's optional part for an entry's grants, saved with the entry. Each bonus
+ * shown is sent with it (`grantsOf`), so one filled in is never left behind.
+ */
+export function BonusesPart({
+  ref,
+  bonuses,
+  onChange,
+}: {
+  ref: ReferenceData;
+  bonuses: BonusDraft[];
+  onChange: (change: (old: BonusDraft[]) => BonusDraft[]) => void;
+}) {
+  const addButton = useRef<HTMLButtonElement>(null);
+  return (
+    <fieldset>
+      <legend>Bonuses (optional)</legend>
+      <p className="hint">Such as CM +1 from the card, an extra slot or a permission.</p>
+      {bonuses.map((bonus, i) => (
+        <Bonus
+          key={bonus.key}
+          ref={ref}
+          bonus={bonus}
+          number={i + 1}
+          onChange={(change) => onChange((old) => old.map((b) => (b.key === bonus.key ? change(b) : b)))}
+          onRemove={() => {
+            // The Remove button goes with the bonus.
+            focusOn(addButton.current);
+            onChange((old) => old.filter((b) => b.key !== bonus.key));
+          }}
+        />
+      ))}
+      <button
+        type="button"
+        className="secondary"
+        ref={addButton}
+        onClick={() => onChange((old) => [...old, { key: (old.at(-1)?.key ?? 0) + 1, fields: emptyFields(ref) }])}
+      >
+        Add a bonus
+      </button>
+    </fieldset>
+  );
+}
+
+/** One bonus in the add form: it takes focus at its Kind as it shows. */
+function Bonus({
+  ref,
+  bonus,
+  number,
+  onChange,
+  onRemove,
+}: {
+  ref: ReferenceData;
+  bonus: BonusDraft;
+  number: number;
+  onChange: (change: (old: BonusDraft) => BonusDraft) => void;
+  onRemove: () => void;
+}) {
+  const part = useRef<HTMLFieldSetElement>(null);
+  useFocusFirstField(part);
+  return (
+    <fieldset ref={part}>
+      <legend>{`Bonus ${number}`}</legend>
+      <GrantFields
+        ref={ref}
+        fields={bonus.fields}
+        prefix={`bonus-${bonus.key}-`}
+        onChange={(change) => onChange((b) => ({ ...b, fields: change(b.fields) }))}
+      />
+      <button type="button" className="secondary" onClick={onRemove}>
+        {`Remove bonus ${number}`}
+      </button>
+    </fieldset>
+  );
+}
+
+/** The grants the add form's bonuses hold, as the store takes them; the store checks them. */
+export const grantsOf = (bonuses: BonusDraft[]): NewGrant[] => bonuses.map((b) => grantFrom(b.fields));
 
 /** A source's grants, each with Remove (GR-2). */
 export function GrantList({
@@ -292,9 +413,9 @@ export function GrantList({
   busy: boolean;
   onRemove: (grant: Grant) => void;
 }) {
-  if (grants.length === 0) return <p className="hint">No grants.</p>;
+  if (grants.length === 0) return <p className="hint">No bonuses.</p>;
   return (
-    <ul className="grant-list" aria-label="Grants">
+    <ul className="grant-list" aria-label="Bonuses">
       {grants.map((g) => {
         const text = grantText(g, ref);
         return (

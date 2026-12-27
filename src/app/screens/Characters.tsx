@@ -361,7 +361,7 @@ function TotalsCard({ totals }: { totals: Totals }) {
               {t.grants.length === 0 ? (
                 <p className="hint">Nothing adds to it.</p>
               ) : (
-                <ul aria-label={`Grants in ${t.label}`}>
+                <ul aria-label={`Bonuses in ${t.label}`}>
                   {t.grants.map((g, i) => (
                     <li key={i}>{g}</li>
                   ))}
@@ -422,12 +422,12 @@ function ManualGrants({
   const remove = useAction();
   return (
     <section className="card" aria-labelledby="manual-title">
-      <h2 id="manual-title">Manual grants</h2>
+      <h2 id="manual-title">Manual bonuses</h2>
       <p className="hint">
         For what the app can&apos;t see, such as a DM&apos;s ruling. Each has a reason, and always counts.
       </p>
       {manualGrants.length > 0 && (
-        <ul className="grant-list" aria-label="Manual grants">
+        <ul className="grant-list" aria-label="Manual bonuses">
           {manualGrants.map((m) => (
             <li key={m.id}>
               <span>
@@ -457,8 +457,8 @@ function ManualGrants({
       <Feedback error={remove.error} notice={remove.notice} />
       <GrantForm
         services={services}
-        label="Add a manual grant"
-        button="Add manual grant"
+        label="Add a manual bonus"
+        button="Add manual bonus"
         withReason
         onAdd={async (grant, reason) => {
           await store.addManualGrant(characterId, reason, [grant]);

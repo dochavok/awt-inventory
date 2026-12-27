@@ -683,33 +683,33 @@ function planManualGrants(
   const reported = new Set<string>();
   given.forEach((raw: unknown, index) => {
     if (!isObject(raw)) {
-      problem(at, `manual grant ${index + 1} isn't a manual grant.`);
+      problem(at, `manual bonus ${index + 1} isn't a manual bonus.`);
       return;
     }
     const extra = unknownFields(raw, MANUAL_FIELDS);
     const reasonProblem = refusal(() => check.requiredText("reason", raw.reason, check.LIMITS.shortText));
     if (reasonProblem !== undefined) {
-      problem(at, `manual grant ${index + 1}: ${reasonProblem}`);
+      problem(at, `manual bonus ${index + 1}: ${reasonProblem}`);
       return;
     }
     const reason = String(raw.reason).trim();
     const key = nameKey(reason);
     const first = seen.get(key);
     if (first !== undefined) {
-      if (!reported.has(key)) problem(at, `the file has the manual grant "${short(first)}" more than once.`);
+      if (!reported.has(key)) problem(at, `the file has the manual bonus "${short(first)}" more than once.`);
       reported.add(key);
       return;
     }
     seen.set(key, reason);
     if (extra.length > 0) {
-      problem(`${at}, ${short(reason)}`, `a manual grant doesn't have a ${short(extra[0]!)}.`);
+      problem(`${at}, ${short(reason)}`, `a manual bonus doesn't have a ${short(extra[0]!)}.`);
       return;
     }
     const matches = own.filter((m) => nameKey(m.reason) === key);
     if (matches.length > 1) {
       problem(
         `${at}, ${short(reason)}`,
-        `${matches.length} of the character's manual grants have this reason, so the app can't tell which one the file means.`,
+        `${matches.length} of the character's manual bonuses have this reason, so the app can't tell which one the file means.`,
       );
       return;
     }
@@ -722,14 +722,14 @@ function planManualGrants(
     }
     if (grants.length === 0) {
       // As in the app (GR-2).
-      problem(`${at}, ${short(reason)}`, "a manual grant needs at least one grant.");
+      problem(`${at}, ${short(reason)}`, "a manual bonus needs at least one bonus.");
       return;
     }
     plan.manualGrants.push({ reason, grants });
     preview.manualGrants.push(reason);
   });
   if (own.length + plan.manualGrants.length > check.LIMITS.manualGrants) {
-    problem(at, `a character can have at most ${check.LIMITS.manualGrants} manual grants.`);
+    problem(at, `a character can have at most ${check.LIMITS.manualGrants} manual bonuses.`);
   }
 }
 

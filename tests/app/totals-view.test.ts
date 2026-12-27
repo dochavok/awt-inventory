@@ -1,6 +1,6 @@
 // How the character's page words its damage (GR-13): the heading, the base,
 // then a line for each extra damage that counts with where it comes from, as
-// slots name sources ("Skill: ", "Title: ", "Manual grant: "), and the
+// slots name sources ("Skill: ", "Title: ", "Manual bonus: "), and the
 // situational ones apart with their condition.
 
 import { expect } from "vitest";
@@ -35,7 +35,7 @@ rule(
       "+1 heart fire (Title: Friend of the Forest)",
     ]);
     expect(damage.situational, "Aldric's situational damage lines").toEqual([
-      "+3 hearts radiant (Manual grant: Shrine blessing, vs Undead)",
+      "+3 hearts radiant (Manual bonus: Shrine blessing, vs Undead)",
     ]);
   },
 );
@@ -65,7 +65,7 @@ rule(
     expect(damage.heading, "Aldric's damage heading, the text ones not added in").toBe("Damage 3 hearts");
     expect(damage.lines, "Aldric's damage lines").toEqual(["base 1", "+2 hearts (Duskfang)"]);
     expect(damage.situational, "Aldric's situational damage lines, whole hearts first").toEqual([
-      "+3 hearts radiant (Manual grant: Shrine blessing, vs Undead)",
+      "+3 hearts radiant (Manual bonus: Shrine blessing, vs Undead)",
       "+1 heart per frost mark (Skill: Blade Basics)",
       "+1d4 hearts of a chosen element (Skill: Iron Guard, 1/combat)",
     ]);
@@ -83,7 +83,7 @@ rule(
     expect(totalsView(computeTotals(sheet, testReferenceData())).damage.lines, "Aldric's damage lines").toEqual([
       "base 1",
       "+2 hearts (Duskfang)",
-      "+2 hearts (Manual grant: Shrine blessing)",
+      "+2 hearts (Manual bonus: Shrine blessing)",
     ]);
   },
 );

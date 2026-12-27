@@ -34,7 +34,7 @@ export function equippedNotice(name: string, warnings: EquipWarning[], offHand =
   if (warnings.length === 0) return done;
   const what = warnings.length === 1 ? "the skill that gives it" : "the skills that give them";
   const notes = warnings.map((w) => `${w.message}.`).join(" ");
-  return `${done} DMs sometimes allow this, but note: ${notes} Add ${what}, or a manual grant if a DM allows it.`;
+  return `${done} DMs sometimes allow this, but note: ${notes} Add ${what}, or a manual bonus if a DM allows it.`;
 }
 
 /**

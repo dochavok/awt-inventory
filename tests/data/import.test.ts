@@ -760,7 +760,7 @@ rule({ req: ["IM-1", "GR-2"], ...M5 }, "a new manual grant with no grants is a p
   };
   const { problems } = await bram.previewImport(json(file));
   expect(problems, "problems in the file").toEqual([
-    expect.stringMatching(/^Aldric, Empty favour: .*at least one grant/),
+    expect.stringMatching(/^Aldric, Empty favour: .*at least one bonus/),
   ]);
 });
 
