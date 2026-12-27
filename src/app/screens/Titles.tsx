@@ -119,11 +119,7 @@ export function Titles({ services }: { services: Services }) {
       </p>
       <Feedback error={load.error} notice={null} />
       <AddTitle services={services} characters={characters} onAdded={() => void action.run(refresh)} />
-      <Feedback
-        error={action.error}
-        notice={action.notice}
-        more={alerted.length > 0 && <NewAlerts characters={alerted} />}
-      />
+      <Feedback error={action.error} notice={action.notice} more={<NewAlerts characters={alerted} />} />
       {titles && titles.length === 0 && <p className="hint">No titles yet.</p>}
       {titles && titles.length > 0 && (
         <ul className="cards" aria-label="Your titles">
@@ -251,8 +247,7 @@ function EditTitle({
       await store.updateTitle(title.id, { name, description, earned });
       // Only a move checks the character it moves to, so a title of a character that's gone can still be edited.
       const moved = appliesTo !== fieldsOf(title).appliesTo;
-      const move = () => store.setTitleScope(title.id, toScope(appliesTo)).then(() => {});
-      onDone(moved ? await newlyAlerted(services, move) : []);
+      onDone(moved ? await newlyAlerted(services, () => store.setTitleScope(title.id, toScope(appliesTo))) : []);
     });
   };
 

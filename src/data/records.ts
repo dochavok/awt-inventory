@@ -197,9 +197,12 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     return backend.titles();
   }
 
-  /** A character's entries still in the inventory (quantity above 0), as stored. */
+  /** The entries still in the inventory (quantity above 0). */
+  const inInventory = (entries: StoredEntry[]) => entries.filter((e) => e.quantity > 0);
+
+  /** A character's entries still in the inventory, as stored. */
   const storedEntriesOf = async (characterId: Id): Promise<StoredEntry[]> =>
-    (await backend.entries(characterId)).filter((e) => e.quantity > 0);
+    inInventory(await backend.entries(characterId));
 
   /** A character's entries still in the inventory (quantity above 0). */
   const entriesOf = async (characterId: Id) => (await storedEntriesOf(characterId)).map(plainEntry);
@@ -839,14 +842,10 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
     },
 
     async charactersWithAlerts() {
-      const [characters, titles] = await Promise.all([storedCharacters(), myTitles()]);
-      const sheets = await Promise.all(
-        characters.map(async (c) => {
-          const entries = (await backend.entriesOnPhone(c.id)).filter((e) => e.quantity > 0);
-          return sheetOf(c, entries, titles);
-        }),
-      );
-      return sheets
+      uid();
+      const { characters, titles, entries } = await backend.accountOnPhone();
+      return characters
+        .map((c) => sheetOf(c, inInventory(entries.get(c.id) ?? []), titles))
         .filter((sheet) => overLimitAlerts(sheet, ref).length > 0)
         .map((sheet) => sheet.character)
         .sort(byName);

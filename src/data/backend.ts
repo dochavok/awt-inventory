@@ -106,10 +106,11 @@ export interface Backend {
   /** A character's entries, including ones at quantity 0 (kept so a restore can bring them back, IN-13). */
   entries(characterId: Id): Promise<StoredEntry[]>;
   /**
-   * The same, from what the phone holds, with no read from the server (NF-5): every entry once
-   * the whole account has been read (NF-3), and this phone's own changes.
+   * The characters, titles and each character's entries (as entries() gives them) from what the
+   * phone holds, with no read from the server (NF-5): all of the account once it has been read
+   * whole (NF-3), with this phone's own changes.
    */
-  entriesOnPhone(characterId: Id): Promise<StoredEntry[]>;
+  accountOnPhone(): Promise<{ characters: StoredCharacter[]; titles: Title[]; entries: Map<Id, StoredEntry[]> }>;
   entry(id: Id): Promise<StoredEntry | NotMine | undefined>;
   history(characterId: Id): Promise<StoredRecord[]>;
   historyRecord(id: Id): Promise<StoredRecord | NotMine | undefined>;

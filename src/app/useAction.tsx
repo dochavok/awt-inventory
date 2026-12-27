@@ -217,7 +217,7 @@ export function Feedback({ error, notice, more }: { error: string | null; notice
       {notice && (
         <p ref={noticeShown} className="notice" role="status">
           {notice}
-          {more && <> {more}</>}
+          {more}
         </p>
       )}
     </>

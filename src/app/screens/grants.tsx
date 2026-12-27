@@ -321,16 +321,21 @@ export function GrantList({
  * those with one now that had none before. Read from the phone, with no read from the server
  * (NF-5); a title is the only change that can alert characters other than the one changed.
  */
-export async function newlyAlerted(services: Services, change: () => Promise<void>): Promise<Character[]> {
+export async function newlyAlerted(services: Services, change: () => Promise<unknown>): Promise<Character[]> {
   const before = new Set((await services.store.charactersWithAlerts()).map((c) => c.id));
   await change();
   return (await services.store.charactersWithAlerts()).filter((c) => !before.has(c.id));
 }
 
-/** EQ-8: "A and B now have over-limit alerts.", each name a link to the character's page. */
+/**
+ * EQ-8: " A and B now have over-limit alerts.", to follow a message, each name a link to the
+ * character's page. Nothing when there are none.
+ */
 export function NewAlerts({ characters }: { characters: Character[] }) {
+  if (characters.length === 0) return null;
   return (
     <>
+      {" "}
       {newAlertsParts(characters).map((part, i) => (
         <Fragment key={i}>
           {typeof part === "string" ? part : <a href={href(`characters/${part.id}`)}>{part.name}</a>}
@@ -375,11 +380,7 @@ export function GrantsEditor({
           })
         }
       />
-      <Feedback
-        error={remove.error}
-        notice={remove.notice}
-        more={alerted.length > 0 && <NewAlerts characters={alerted} />}
-      />
+      <Feedback error={remove.error} notice={remove.notice} more={<NewAlerts characters={alerted} />} />
       <GrantForm
         services={services}
         onAdd={async (grant) => {
