@@ -17,8 +17,11 @@ export type Route =
   | { screen: "help"; page?: string }
   /** Search one character (SE-1), or all of them when there's no `id` (SE-2). */
   | { screen: "search"; id?: string }
-  /** The printable sheet and the JSON export (EX), with `id` as the character chosen. */
-  | { screen: "export"; id?: string }
+  /**
+   * The printable sheet and the JSON export (EX), with `id` as the character chosen; `importing`
+   * (#/import) when it's opened for its import form (IM-1).
+   */
+  | { screen: "export"; id?: string; importing?: true }
   | { screen: "report"; kind?: ReportKind };
 
 /** The address of a screen: href("characters/abc") is "#/characters/abc". */
@@ -46,6 +49,7 @@ export function parseRoute(hash: string): Route | null {
   if (third !== undefined) return null;
   if (first === "help") return second ? { screen: "help", page: second } : { screen: "help" };
   if (first === "export") return second ? { screen: "export", id: second } : { screen: "export" };
+  if (first === "import" && second === undefined) return { screen: "export", importing: true };
   if (first === "search" && second === undefined) return { screen: "search" };
   if (first === "report") {
     if (second === undefined) return { screen: "report" };

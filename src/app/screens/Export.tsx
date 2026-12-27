@@ -16,7 +16,7 @@ import type { ImportPreview, PrintOptions } from "../../data/types";
 import { fileName } from "../../data/sheet";
 import { importSchema, importSkillNames, importTemplate } from "../../rules/import";
 import type { Character, ReferenceData } from "../../rules/types";
-import { PageTitle } from "../focus";
+import { focusOn, PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
@@ -68,7 +68,16 @@ function SaveLink({ made }: { made: Made | null }) {
   );
 }
 
-export function Export({ services, id }: { services: Services; id?: string | undefined }) {
+/** `importing`: opened for its import form (IM-1), which then takes focus. */
+export function Export({
+  services,
+  id,
+  importing,
+}: {
+  services: Services;
+  id?: string | undefined;
+  importing: boolean;
+}) {
   const { store } = services;
   // The main characters, then the retired ones.
   const screen = useScreenData(async () =>
@@ -84,7 +93,7 @@ export function Export({ services, id }: { services: Services; id?: string | und
       <h1>Print and export</h1>
       <PrintableSheet services={services} characters={screen.data} chosen={id} />
       <JsonExport services={services} />
-      <ImportFile services={services} />
+      <ImportFile services={services} focused={importing} />
     </>
   );
 }
@@ -237,8 +246,13 @@ function useImportHelpers(ref: ReferenceData): Helper[] {
 }
 
 /** IM-1: a file to import, checked and shown before anything is stored; storing it needs signal. */
-function ImportFile({ services }: { services: Services }) {
+function ImportFile({ services, focused }: { services: Services; focused: boolean }) {
   const { store, ref } = services;
+  // IM-1: opened from an "Import from a file" link, the form comes into view with focus.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focused) focusOn(heading.current);
+  }, [focused]);
   const helpers = useImportHelpers(ref);
   const [chosen, setChosen] = useState<{ name: string; text: string; preview: ImportPreview } | null>(null);
   const [offline, setOffline] = useState(false);
@@ -297,7 +311,9 @@ function ImportFile({ services }: { services: Services }) {
     preview.characters.every((c) => !c.isNew && c.added.length + c.changes.length + c.manualGrants.length === 0);
   return (
     <form className="card" aria-labelledby="import-title" onSubmit={submit}>
-      <h2 id="import-title">Import</h2>
+      <h2 id="import-title" ref={heading}>
+        Import
+      </h2>
       <p>
         Add characters, entries, manual grants and titles from a JSON file: a JSON export, or a file filled in from the
         template, by hand or with an AI assistant. Nothing in your account is removed. The guide&apos;s{" "}

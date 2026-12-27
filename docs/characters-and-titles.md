@@ -4,7 +4,7 @@ reviewed: 2026-12-27
 
 ## Your characters
 
-**Characters**, at the top of every screen, lists your characters by name, with each one's class and level, and marks any with an over-limit alert. You can have up to 10, retired ones included. Characters you've retired are listed under **Retired**. **Search all characters** looks through all of their inventories at once: see [Search and export](search-and-export.md).
+**Characters**, at the top of every screen, lists your characters by name, with each one's class and level, and marks any with an over-limit alert. You can have up to 10, retired ones included. Characters you've retired are listed under **Retired**. **Search all characters** looks through all of their inventories at once: see [Search and export](search-and-export.md). **Import from a file** adds characters, entries and titles from a JSON file: see [Importing](importing.md).
 
 ### Adding a character
 
