@@ -277,7 +277,7 @@ rule(
 
 rule(
   { req: ["TF-7", "TF-6"], m: "M1" },
-  "a change that adds an entry to the test-change log may change existing tests; deleting the log doesn't count",
+  "a change that adds an entry to the test-change log may change existing tests; deleting the log or the requirements doesn't count",
   () => {
     const weakened = TEST_FILE.replace("toBe(170)", "toBe(169)");
     const before = { "tests/rules/x.test.ts": TEST_FILE };
@@ -291,5 +291,9 @@ rule(
       changed,
       "tests/CHANGES.md: deleted",
     ]);
+    expect(
+      check([test, { status: "D", path: "inventory-requirements.md" }], before, after),
+      "the requirements deleted",
+    ).toEqual([changed]);
   },
 );

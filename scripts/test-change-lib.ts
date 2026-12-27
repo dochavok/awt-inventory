@@ -1,8 +1,8 @@
 // The test-change rule in CI (TF-6, TF-7): pure functions, used by
 // scripts/check-test-changes.ts and tested in tests/meta/test-change-check.test.ts.
 //
-// Part 1, skipped when the same change edits inventory-requirements.md or adds to
-// the test-change log (tests/CHANGES.md), fails a change that:
+// Part 1, skipped when the same change edits inventory-requirements.md or the
+// test-change log (tests/CHANGES.md), fails a change that:
 //   - changes or removes an existing top-level statement in a test file (a test,
 //     a helper, an import), compared as parsed code so formatting and comments
 //     don't count; or adds new top-level code that could affect existing tests:
@@ -106,18 +106,22 @@ change after Craig confirms it's wrong, and then only in this order:
   4. fix the code until the test passes.
 Adding new tests is always allowed.`;
 
-export function requirementsChanged(changes: Change[]): boolean {
-  return changes.some((c) => c.path === REQUIREMENTS);
-}
+/** The files whose edit allows changes to existing tests (TF-6 step 2), with how the report names them. */
+const UNLOCKING_FILES = new Map([
+  [REQUIREMENTS, "The requirements document"],
+  [TEST_CHANGE_LOG, "The test-change log"],
+]);
 
-/** True when the change starts or adds to the test-change log; deleting it doesn't count. */
-export function testChangeLogged(changes: Change[]): boolean {
-  return changes.some((c) => c.path === TEST_CHANGE_LOG && c.status !== "D");
+/** How the report names each unlocking file the change edits or adds; deleting one doesn't count. */
+export function unlockedBy(changes: Change[]): string[] {
+  return changes
+    .filter((c) => c.status !== "D" && UNLOCKING_FILES.has(c.path))
+    .map((c) => UNLOCKING_FILES.get(c.path)!);
 }
 
 /** Part 1: problems with changes to tests and their settings. Empty when the requirements or the log changed too. */
 export function testChangeProblems(changes: Change[], base: Reader, head: Reader): string[] {
-  if (requirementsChanged(changes) || testChangeLogged(changes)) return [];
+  if (unlockedBy(changes).length) return [];
   const added = new Set(changes.filter((c) => c.status === "A").map((c) => c.path));
   return changes.flatMap((c) => changeProblems(c, base, head, added));
 }
