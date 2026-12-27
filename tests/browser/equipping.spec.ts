@@ -1203,7 +1203,7 @@ browserRule(
 
     // GR-5: removing the title takes its extra damage away at once.
     await page.goto("/#/titles");
-    await tap(card.getByRole("button", { name: "Remove", exact: true }), "Remove Ember Mark");
+    await tap(card.getByRole("button", { name: "Remove Ember Mark", exact: true }), "Remove Ember Mark");
     await expect(page.getByRole("list", { name: "Your titles" }), "the titles once removed").toHaveCount(0);
     await openCharacter(page, cass, "Cass");
     await expectDamage(page, "Cass, the title removed", baseOnly);
@@ -1343,7 +1343,7 @@ browserRule(
       card.getByRole("list", { name: "Bonuses" }).getByRole("listitem"),
       "the title's grants again",
     ).toHaveText([/\+1 Back slot/]);
-    await tap(card.getByRole("button", { name: "Remove", exact: true }), "Remove Wanderer");
+    await tap(card.getByRole("button", { name: "Remove Wanderer", exact: true }), "Remove Wanderer");
     await expect(page.getByRole("list", { name: "Your titles" }), "the titles once removed").toHaveCount(0);
     await expect(status("Wanderer removed."), "the message once the title is removed").toHaveText(
       `Wanderer removed. ${newAlert}`,

@@ -1090,7 +1090,7 @@ browserRule(
 
     // Removing it asks first, in place, then the Undo offer takes focus.
     const taken = page.getByRole("list", { name: "Skills taken" }).getByRole("listitem");
-    await tapShown(taken.getByRole("button", { name: "Remove", exact: true }), "Remove");
+    await tapShown(taken.getByRole("button", { name: `Remove ${name}`, exact: true }), "Remove");
     await expect(page.getByRole("button", { name: "Remove for good" }), "focus on Remove for good").toBeFocused();
     await tapShown(page.getByRole("button", { name: "Remove for good" }), "Remove for good");
     await expectFocusIn(page.getByRole("status", { name: "Undo" }), `the notice offering Undo for ${name}`);
