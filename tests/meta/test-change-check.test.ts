@@ -274,3 +274,22 @@ rule(
     ]);
   },
 );
+
+rule(
+  { req: ["TF-7", "TF-6"], m: "M1" },
+  "a change that adds an entry to the test-change log may change existing tests; deleting the log doesn't count",
+  () => {
+    const weakened = TEST_FILE.replace("toBe(170)", "toBe(169)");
+    const before = { "tests/rules/x.test.ts": TEST_FILE };
+    const after = { "tests/rules/x.test.ts": weakened };
+    const test: Change = { status: "M", path: "tests/rules/x.test.ts" };
+    const changed = `tests/rules/x.test.ts: rule(… "Aldric's CM is 170") was changed or removed`;
+    expect(check([test, { status: "M", path: "tests/CHANGES.md" }], before, after), "an entry added").toEqual([]);
+    expect(check([test, { status: "A", path: "tests/CHANGES.md" }], before, after), "the log started").toEqual([]);
+    expect(check([test, { status: "M", path: "CHANGES.md" }], before, after), "another CHANGES.md").toEqual([changed]);
+    expect(check([test, { status: "D", path: "tests/CHANGES.md" }], before, after), "the log deleted").toEqual([
+      changed,
+      "tests/CHANGES.md: deleted",
+    ]);
+  },
+);
