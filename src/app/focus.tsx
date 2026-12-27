@@ -101,6 +101,11 @@ export function onEscape(cancel: () => void) {
 /** The first field or button a panel opens at: one that can be used, and is reached by Tab. */
 const FIRST_FIELD = "a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex='0']";
 
+/** Focuses the first field or button in `ref`'s element as it shows. */
+export function useFocusFirstField(ref: { current: HTMLElement | null }): void {
+  useEffect(() => focusOn(ref.current?.querySelector<HTMLElement>(FIRST_FIELD) ?? null), []);
+}
+
 /**
  * A form or confirmation that opens in place: it takes focus at its first field or button as
  * it opens, and Escape cancels it, except while `busy` (when its Cancel can't be used either).
@@ -115,7 +120,7 @@ export function InPlace({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => focusOn(panel.current?.querySelector<HTMLElement>(FIRST_FIELD) ?? null), []);
+  useFocusFirstField(panel);
   return (
     <div ref={panel} onKeyDown={onEscape(() => !busy && onCancel())}>
       {children}

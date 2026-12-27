@@ -1,10 +1,11 @@
 // Grants and equipping, as the screens edit them: the form for a grant (GR-1,
 // GR-4), the list of a source's grants with Remove, the editor that adds them
 // to an entry or a title (GR-2, TI-5), the add form's part for an entry's
-// grants (GR-2; on screen, grants are "bonuses"), equipping where an entry fits (EQ-2,
-// EQ-3, EQ-7), and naming the characters a title change left over a limit (EQ-8).
+// grants (GR-2; on screen, grants are "bonuses"), equipping where an entry
+// fits (EQ-2, EQ-3, EQ-7), and naming the characters a title change left over
+// a limit (EQ-8).
 
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Fragment, useId, useRef, useState, type FormEvent } from "react";
 import type { GrantTarget } from "../../data/types";
 import { LIMITS } from "../../data/validate";
 import { ValidationError } from "../../errors";
@@ -22,7 +23,7 @@ import {
   type Permission,
   type ReferenceData,
 } from "../../rules/types";
-import { focusOn } from "../focus";
+import { focusOn, useFocusFirstField } from "../focus";
 import { EFFECT_NAMES, grantText, KIND_NAMES } from "../grant-text";
 import { href } from "../router";
 import type { Services } from "../services";
@@ -334,53 +335,64 @@ export function BonusesPart({
   bonuses: BonusDraft[];
   onChange: (change: (old: BonusDraft[]) => BonusDraft[]) => void;
 }) {
-  const part = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  // Where focus goes once the list has changed: a new bonus's Kind, or Add a bonus after a removal.
-  const focusNext = useRef<"new" | "add" | null>(null);
-  useEffect(() => {
-    if (focusNext.current === "new") focusOn(part.current?.querySelector("fieldset:last-of-type select") ?? null);
-    if (focusNext.current === "add") focusOn(addButton.current);
-    focusNext.current = null;
-  }, [bonuses]);
-
   return (
-    <fieldset ref={part}>
+    <fieldset>
       <legend>Bonuses (optional)</legend>
       <p className="hint">Such as CM +1 from the card, an extra slot or a permission.</p>
       {bonuses.map((bonus, i) => (
-        <fieldset key={bonus.key}>
-          <legend>{`Bonus ${i + 1}`}</legend>
-          <GrantFields
-            ref={ref}
-            fields={bonus.fields}
-            prefix={`bonus-${bonus.key}-`}
-            onChange={(change) =>
-              onChange((old) => old.map((b) => (b.key === bonus.key ? { ...b, fields: change(b.fields) } : b)))
-            }
-          />
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              focusNext.current = "add";
-              onChange((old) => old.filter((b) => b.key !== bonus.key));
-            }}
-          >
-            {`Remove bonus ${i + 1}`}
-          </button>
-        </fieldset>
+        <Bonus
+          key={bonus.key}
+          ref={ref}
+          bonus={bonus}
+          number={i + 1}
+          onChange={(change) => onChange((old) => old.map((b) => (b.key === bonus.key ? change(b) : b)))}
+          onRemove={() => {
+            // The Remove button goes with the bonus.
+            focusOn(addButton.current);
+            onChange((old) => old.filter((b) => b.key !== bonus.key));
+          }}
+        />
       ))}
       <button
         type="button"
         className="secondary"
         ref={addButton}
-        onClick={() => {
-          focusNext.current = "new";
-          onChange((old) => [...old, { key: (old.at(-1)?.key ?? 0) + 1, fields: emptyFields(ref) }]);
-        }}
+        onClick={() => onChange((old) => [...old, { key: (old.at(-1)?.key ?? 0) + 1, fields: emptyFields(ref) }])}
       >
         Add a bonus
+      </button>
+    </fieldset>
+  );
+}
+
+/** One bonus in the add form: it takes focus at its Kind as it shows. */
+function Bonus({
+  ref,
+  bonus,
+  number,
+  onChange,
+  onRemove,
+}: {
+  ref: ReferenceData;
+  bonus: BonusDraft;
+  number: number;
+  onChange: (change: (old: BonusDraft) => BonusDraft) => void;
+  onRemove: () => void;
+}) {
+  const part = useRef<HTMLFieldSetElement>(null);
+  useFocusFirstField(part);
+  return (
+    <fieldset ref={part}>
+      <legend>{`Bonus ${number}`}</legend>
+      <GrantFields
+        ref={ref}
+        fields={bonus.fields}
+        prefix={`bonus-${bonus.key}-`}
+        onChange={(change) => onChange((b) => ({ ...b, fields: change(b.fields) }))}
+      />
+      <button type="button" className="secondary" onClick={onRemove}>
+        {`Remove bonus ${number}`}
       </button>
     </fieldset>
   );

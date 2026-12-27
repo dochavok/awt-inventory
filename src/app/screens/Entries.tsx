@@ -572,7 +572,7 @@ function EntryForm({
       const date = pickedDate(f.gained);
       if (date) gain.date = date;
       const fields = entryFrom(category, f, entry);
-      if (withBonuses && bonuses.length > 0) fields.grants = grantsOf(bonuses);
+      if (bonuses.length > 0) fields.grants = grantsOf(bonuses);
       const saved = entry
         ? await store.updateEntry(entry.id, fields as EntryPatch, gain)
         : await store.addEntry(character.id, fields as unknown as NewEntry, gain);
