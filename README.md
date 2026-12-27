@@ -14,7 +14,7 @@ Runs only on the local Firebase emulators so far.
 
 ## Running it locally
 
-Needs Node.js 26 and Java 21 (for the emulators).
+Needs Node.js 26 and Java 25 (for the emulators).
 
 1. `npm ci`
 2. `npm run emulators` starts Firebase Authentication and Firestore locally,
