@@ -9,7 +9,7 @@ import { InPlace, PageTitle, usePanels } from "../focus";
 import type { Services } from "../services";
 import { Feedback, useAction, useLookUp } from "../useAction";
 import { Hinted, NameField } from "./common";
-import { GrantsEditor } from "./grants";
+import { GrantsEditor, NewAlerts, newlyAlerted } from "./grants";
 
 const PLAYER = "player";
 
@@ -85,6 +85,8 @@ export function Titles({ services }: { services: Services }) {
   const editing = usePanels<string>();
   const load = useLookUp();
   const action = useAction();
+  // EQ-8: the characters the last move or removal left over a limit, named in its message.
+  const [alerted, setAlerted] = useState<Character[]>([]);
 
   const refresh = async () => {
     const [t, main, retired] = await Promise.all([
@@ -117,7 +119,7 @@ export function Titles({ services }: { services: Services }) {
       </p>
       <Feedback error={load.error} notice={null} />
       <AddTitle services={services} characters={characters} onAdded={() => void action.run(refresh)} />
-      <Feedback error={action.error} notice={action.notice} />
+      <Feedback error={action.error} notice={action.notice} more={<NewAlerts characters={alerted} />} />
       {titles && titles.length === 0 && <p className="hint">No titles yet.</p>}
       {titles && titles.length > 0 && (
         <ul className="cards" aria-label="Your titles">
@@ -140,8 +142,9 @@ export function Titles({ services }: { services: Services }) {
                     services={services}
                     title={t}
                     characters={characters}
-                    onDone={() =>
+                    onDone={(left) =>
                       void action.run(async () => {
+                        setAlerted(left);
                         editing.close(t.id);
                         await refresh();
                         // NF-9: the Save button has gone, so this takes focus.
@@ -162,7 +165,7 @@ export function Titles({ services }: { services: Services }) {
                     disabled={action.busy}
                     onClick={() =>
                       void action.run(async () => {
-                        await store.removeTitle(t.id);
+                        setAlerted(await newlyAlerted(services, () => store.removeTitle(t.id)));
                         await refresh();
                         return `${t.name} removed.`;
                       })
@@ -228,7 +231,8 @@ function EditTitle({
   services: Services;
   title: Title;
   characters: Character[];
-  onDone: () => void;
+  /** Given the characters a move left over a limit (EQ-8). */
+  onDone: (alerted: Character[]) => void;
   onCancel: () => void;
 }) {
   const { store } = services;
@@ -242,8 +246,8 @@ function EditTitle({
       const { name, description, earned, appliesTo } = fields;
       await store.updateTitle(title.id, { name, description, earned });
       // Only a move checks the character it moves to, so a title of a character that's gone can still be edited.
-      if (appliesTo !== fieldsOf(title).appliesTo) await store.setTitleScope(title.id, toScope(appliesTo));
-      onDone();
+      const moved = appliesTo !== fieldsOf(title).appliesTo;
+      onDone(moved ? await newlyAlerted(services, () => store.setTitleScope(title.id, toScope(appliesTo))) : []);
     });
   };
 

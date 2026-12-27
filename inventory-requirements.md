@@ -326,6 +326,10 @@ A grant in the skill list (SK-7) can belong to a **group**, such as the Holy Die
 
 Instead, the character shows an alert naming the slot kind (or arcane slots, or rarity), how many are equipped and how many are allowed, and the grant that was lost where known.
 *Example:* "Back: 2 equipped, 1 allowed. The extra slot came from *Cloak of the Wanderer*, which you traded."
+
+The characters list marks each character that has an alert. A change to a title (moving it to other characters, removing it, or removing one of its grants) is the only change that can leave other characters with an alert; when it does, the app says so straight away, naming each of them with a link to their page.
+*Example:* "Saved. Isolde now has an over-limit alert."
+
 Nothing more can be equipped in that slot kind until the user unequips enough to clear the alert.
 
 ### 9.4 Permissions and rarity

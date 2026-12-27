@@ -727,6 +727,21 @@ export function createFirestoreStore(
     async entries(characterId) {
       return (await getDocs(entries(characterId))).docs.map(toEntry);
     },
+    async accountOnPhone() {
+      const [characterDocs, titleDocs] = await Promise.all([
+        getDocsFromCache(characters()),
+        getDocsFromCache(titles()),
+      ]);
+      const stored = characterDocs.docs.map(toCharacter);
+      const entryLists = await Promise.all(
+        stored.map(async (c) => (await getDocsFromCache(entries(c.id))).docs.map(toEntry)),
+      );
+      return {
+        characters: stored,
+        titles: titleDocs.docs.map(toTitle),
+        entries: new Map(stored.map((c, i) => [c.id, entryLists[i]!])),
+      };
+    },
     async entry(id) {
       const snap = await read("entry", id);
       return snap && toEntry(snap);

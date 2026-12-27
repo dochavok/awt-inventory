@@ -4,7 +4,12 @@
 
 /** "A", "A and B", "A, B and C". */
 export function listNames(names: string[]): string {
-  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return joinNames(names).join("");
+}
+
+/** The parts of "A, B and C": each item, with ", " and " and " between, for a screen that links each name. */
+export function joinNames<T>(items: T[]): (T | string)[] {
+  return items.flatMap((item, i) => (i === 0 ? [item] : [i === items.length - 1 ? " and " : ", ", item]));
 }
 
 /**

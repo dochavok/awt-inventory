@@ -8,6 +8,8 @@ export {
   slotState,
   checkEquip,
   overLimitAlerts,
+  newAlertsNotice,
+  newAlertsParts,
   fitsSlot,
   equipTargets,
   slotTargetName,

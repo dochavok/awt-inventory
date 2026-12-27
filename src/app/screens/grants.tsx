@@ -1,15 +1,16 @@
 // Grants and equipping, as the screens edit them: the form for a grant (GR-1,
 // GR-4), the list of a source's grants with Remove, the editor that adds them
-// to an entry or a title (GR-2, TI-5), and equipping where an entry fits
-// (EQ-2, EQ-3, EQ-7).
+// to an entry or a title (GR-2, TI-5), equipping where an entry fits (EQ-2,
+// EQ-3, EQ-7), and naming the characters a title change left over a limit (EQ-8).
 
-import { useId, useState, type FormEvent } from "react";
+import { Fragment, useId, useState, type FormEvent } from "react";
 import type { GrantTarget } from "../../data/types";
 import { LIMITS } from "../../data/validate";
 import { ValidationError } from "../../errors";
-import { equipTargets } from "../../rules/equipping";
+import { equipTargets, newAlertsParts } from "../../rules/equipping";
 import {
   EFFECTS,
+  type Character,
   PERMISSION_NAMES,
   PERMISSIONS,
   type Effect,
@@ -21,6 +22,7 @@ import {
   type ReferenceData,
 } from "../../rules/types";
 import { EFFECT_NAMES, grantText, KIND_NAMES } from "../grant-text";
+import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { TextField } from "./common";
@@ -314,7 +316,39 @@ export function GrantList({
   );
 }
 
-/** An entry's or a title's grants, with the form to add more (GR-2, TI-5). `onChanged` reads them again. */
+/**
+ * EQ-8: makes a change to a title, then gives the characters it left with an over-limit alert:
+ * those with one now that had none before. Read from the phone, with no read from the server
+ * (NF-5); a title is the only change that can alert characters other than the one changed.
+ */
+export async function newlyAlerted(services: Services, change: () => Promise<unknown>): Promise<Character[]> {
+  const before = new Set((await services.store.charactersWithAlerts()).map((c) => c.id));
+  await change();
+  return (await services.store.charactersWithAlerts()).filter((c) => !before.has(c.id));
+}
+
+/**
+ * EQ-8: " A and B now have over-limit alerts.", to follow a message, each name a link to the
+ * character's page. Nothing when there are none.
+ */
+export function NewAlerts({ characters }: { characters: Character[] }) {
+  if (characters.length === 0) return null;
+  return (
+    <>
+      {" "}
+      {newAlertsParts(characters).map((part, i) => (
+        <Fragment key={i}>
+          {typeof part === "string" ? part : <a href={href(`characters/${part.id}`)}>{part.name}</a>}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * An entry's or a title's grants, with the form to add more (GR-2, TI-5). `onChanged` reads them
+ * again. For a title, removing a grant names the characters it left over a limit (EQ-8).
+ */
 export function GrantsEditor({
   services,
   target,
@@ -328,6 +362,7 @@ export function GrantsEditor({
 }) {
   const { store, ref } = services;
   const remove = useAction();
+  const [alerted, setAlerted] = useState<Character[]>([]);
   return (
     <>
       <GrantList
@@ -336,14 +371,16 @@ export function GrantsEditor({
         busy={remove.busy}
         onRemove={(g) =>
           void remove.run(async () => {
-            await store.removeGrantFrom(target, g.id);
+            const removeIt = () => store.removeGrantFrom(target, g.id);
+            if ("titleId" in target) setAlerted(await newlyAlerted(services, removeIt));
+            else await removeIt();
             await onChanged();
             // NF-9: its row has gone, so this message takes focus.
             return `${grantText(g, ref)} removed.`;
           })
         }
       />
-      <Feedback error={remove.error} notice={remove.notice} />
+      <Feedback error={remove.error} notice={remove.notice} more={<NewAlerts characters={alerted} />} />
       <GrantForm
         services={services}
         onAdd={async (grant) => {

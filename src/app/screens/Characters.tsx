@@ -4,7 +4,7 @@
 // the titles that apply to it (TI-2), the effects it has now (GR-6), skills the
 // list has replaced (SK-9), and links to its inventory, skills and history.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ClassCorrectionNotice } from "../../data/types";
 import { categoryName } from "../../data/validate";
 import { levelCap } from "../../rules/levels";
@@ -32,7 +32,16 @@ import { GrantForm } from "./grants";
 
 const describe = (c: Pick<Character, "className" | "level">) => `${c.className} · level ${c.level}`;
 
-function CharacterList({ label, characters }: { label: string; characters: Character[] }) {
+/** The characters, each marked if it has an over-limit alert (EQ-8). */
+function CharacterList({
+  label,
+  characters,
+  alerted,
+}: {
+  label: string;
+  characters: Character[];
+  alerted: Set<string>;
+}) {
   return (
     <ul className="link-list" aria-label={label}>
       {characters.map((c) => (
@@ -40,6 +49,7 @@ function CharacterList({ label, characters }: { label: string; characters: Chara
           <a href={href(`characters/${c.id}`)}>
             <strong className="name">{c.name}</strong>
             <span className="hint">{describe(c)}</span>
+            {alerted.has(c.id) && <span className="alert-mark">Over-limit alert</span>}
           </a>
         </li>
       ))}
@@ -50,15 +60,33 @@ function CharacterList({ label, characters }: { label: string; characters: Chara
 export function Characters({ services }: { services: Services }) {
   const { store } = services;
   const [lists, setLists] = useState<{ main: Character[]; retired: Character[] } | null>(null);
+  // EQ-8: the characters with an over-limit alert, from what's on the phone.
+  const [alerted, setAlerted] = useState<Set<string> | null>(null);
+  // Each read of the marks is numbered: only the newest one's are shown, so one started before
+  // the whole account was on the phone never replaces one started after.
+  const marksRead = useRef(0);
   const load = useLookUp();
 
   useEffect(() => {
+    const readMarks = async () => {
+      const read = ++marksRead.current;
+      const found = await store.charactersWithAlerts();
+      if (read === marksRead.current) setAlerted(new Set(found.map((c) => c.id)));
+    };
     void load.run(async () => {
       const [main, retired] = await Promise.all([store.listCharacters("main"), store.listCharacters("retired")]);
       setLists({ main, retired });
+      await readMarks();
+    });
+    // Once the whole account has been read (just after signing in on a new phone, or when signal
+    // returns), the marks are worked out again.
+    return services.onAccountRead(() => {
+      readMarks().catch((error: unknown) => console.warn("Couldn't mark the characters with alerts", error));
     });
     // Load once when the screen opens.
   }, []);
+  // The list shows with its marks, never before them.
+  const shown = lists && alerted ? { ...lists, alerted } : null;
 
   return (
     <>
@@ -73,14 +101,16 @@ export function Characters({ services }: { services: Services }) {
           Search all characters
         </a>
       </p>
-      {lists && lists.main.length === 0 && (
-        <p className="hint">{lists.retired.length === 0 ? "No characters yet." : "No characters in your main list."}</p>
+      {shown && shown.main.length === 0 && (
+        <p className="hint">{shown.retired.length === 0 ? "No characters yet." : "No characters in your main list."}</p>
       )}
-      {lists && lists.main.length > 0 && <CharacterList label="Main characters" characters={lists.main} />}
-      {lists && lists.retired.length > 0 && (
+      {shown && shown.main.length > 0 && (
+        <CharacterList label="Main characters" characters={shown.main} alerted={shown.alerted} />
+      )}
+      {shown && shown.retired.length > 0 && (
         <>
           <h2>Retired</h2>
-          <CharacterList label="Retired characters" characters={lists.retired} />
+          <CharacterList label="Retired characters" characters={shown.retired} alerted={shown.alerted} />
         </>
       )}
     </>

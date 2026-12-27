@@ -38,7 +38,7 @@ import {
   type SourceRef,
   type Weapon,
 } from "./types";
-import { listNames } from "./words";
+import { joinNames, listNames } from "./words";
 
 const HANDS = ["main-hand", "off-hand"] as const;
 const HAND_NAMES: Record<(typeof HANDS)[number], string> = { "main-hand": "Main hand", "off-hand": "Off hand" };
@@ -507,6 +507,22 @@ function allowanceBySource(sheet: CharacterSheet, ref: ReferenceData, bySlot: Sl
   }
   for (const { g, amount } of bySlot.get(scope) ?? []) add(g.source, amount);
   return by;
+}
+
+/**
+ * EQ-8: what a title change adds to its message about the characters it left with an alert, as
+ * parts, so a screen can make each name a link: "A and B now have over-limit alerts."
+ * Nothing when it left none.
+ */
+export function newAlertsParts<T>(characters: T[]): (T | string)[] {
+  if (characters.length === 0) return [];
+  const end = characters.length === 1 ? " now has an over-limit alert." : " now have over-limit alerts.";
+  return [...joinNames(characters), end];
+}
+
+/** EQ-8: the same, as text. */
+export function newAlertsNotice(names: string[]): string {
+  return newAlertsParts(names).join("");
 }
 
 const LOSS_VERBS: Record<LossReason, string> = {

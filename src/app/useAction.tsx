@@ -198,9 +198,10 @@ function useActionIn(screenQueue: ActionQueue | null, onBusy?: (busy: boolean) =
 
 /**
  * What an action gave or why it failed. It takes focus if the control that had it went away
- * (NF-9). A refused field points at the failure by its id (`markRefused`).
+ * (NF-9). A refused field points at the failure by its id (`markRefused`). `more` follows the
+ * notice in the same message, such as the characters a change left with an alert (EQ-8).
  */
-export function Feedback({ error, notice }: { error: string | null; notice: string | null }) {
+export function Feedback({ error, notice, more }: { error: string | null; notice: string | null; more?: ReactNode }) {
   const errorShown = useRef<HTMLParagraphElement>(null);
   const noticeShown = useRef<HTMLParagraphElement>(null);
   const errorId = useId();
@@ -216,6 +217,7 @@ export function Feedback({ error, notice }: { error: string | null; notice: stri
       {notice && (
         <p ref={noticeShown} className="notice" role="status">
           {notice}
+          {more}
         </p>
       )}
     </>

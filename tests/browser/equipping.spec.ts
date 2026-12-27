@@ -317,6 +317,9 @@ browserRule(
     await trade.getByLabel("What happened").selectOption({ label: "Traded" });
     await trade.getByRole("button", { name: "Record" }).click();
     await expect(page.getByRole("heading", { level: 1 }), "the list once the belt is traded").toHaveText("Armor");
+    // EQ-8: the characters list marks Brin.
+    await page.goto("/#/characters");
+    await expect(characterRow(page, "Brin"), "Brin on the characters list").toContainText("Over-limit alert");
 
     const alert = "Back: 2 equipped, 1 allowed. The extra slot came from Wanderer's Belt, which you traded.";
     await page.goto(`/#/characters/${brin}`);
@@ -350,6 +353,11 @@ browserRule(
     await page.goto(`/#/characters/${brin}`);
     await expect(totalsOf(page), "Brin's totals, once the alert is cleared").toBeVisible();
     await expect(page.getByRole("list", { name: "Over-limit alerts" }), "the alerts once cleared").toHaveCount(0);
+    await page.goto("/#/characters");
+    await expect(characterRow(page, "Brin"), "Brin on the characters list once cleared").toBeVisible();
+    await expect(characterRow(page, "Brin"), "Brin on the characters list once cleared").not.toContainText(
+      "Over-limit alert",
+    );
   },
 );
 
@@ -1216,5 +1224,104 @@ browserRule(
     await openFromCharacter(page, brin, /^Equipment/, "Equipment");
     await expect(slotRow(page, "Main hand"), "Brin's Main hand with Weapon Use").toContainText("Hand Axe");
     await expect(slotRow(page, "Main hand"), "Brin's Main hand with Weapon Use").not.toContainText("Needs");
+  },
+);
+
+/** A character's row on the characters list. */
+function characterRow(page: Page, name: string): Locator {
+  return page
+    .getByRole("list", { name: "Main characters" })
+    .getByRole("listitem")
+    .filter({ has: page.getByText(name, { exact: true }) });
+}
+
+browserRule(
+  { req: ["EQ-8", "TI-4", "GR-5"], m: "M4" },
+  "a title moved or removed, or its slot grant removed, names the characters it left over a limit, linking to them, and the list marks them",
+  async ({ page }) => {
+    await signUp(page);
+    const isolde = await addCharacter(page, { name: "Isolde", className: "Warrior", level: 8 });
+    const wren = await addCharacter(page, { name: "Wren", className: "Warrior", level: 8 });
+    await addCharacter(page, { name: "Brannoc", className: "Warrior", level: 8 });
+    await page.goto("/#/titles");
+    const add = page.getByRole("form", { name: "Add a title" });
+    await add.getByLabel("Name").fill("Wanderer");
+    await add.getByRole("button", { name: "Add title" }).click();
+    const card = page.getByRole("list", { name: "Your titles" }).locator(":scope > li").filter({ hasText: "Wanderer" });
+    await expect(card, "the Wanderer title, for all characters").toContainText("All characters");
+    const addSlot = () =>
+      addGrant(card.getByRole("form", { name: "Add a grant" }), { kind: "Slots", slotKind: "Back", amount: 1 });
+    await addSlot();
+    await expect(card.getByRole("list", { name: "Grants" }).getByRole("listitem"), "the title's grants").toHaveText([
+      /\+1 Back slot/,
+    ]);
+
+    // Isolde wears two cloaks, using the title's slot; Wren wears one, so losing it leaves her within her limit.
+    const equipCloaks = async (characterId: string, cloaks: string[]) => {
+      await openFromCharacter(page, characterId, /^Armor/, "Armor");
+      for (const cloak of cloaks) await addArmor(page, cloak, "Back");
+      for (const cloak of cloaks) {
+        await tap(rowFor(page, cloak).getByRole("button", { name: `Equip ${cloak}` }), `Equip ${cloak}`);
+        await expect(rowFor(page, cloak), `${cloak} once equipped`).toContainText("Equipped");
+      }
+    };
+    await equipCloaks(isolde, ["Spare Cloak", "Moth Cloak"]);
+    await equipCloaks(wren, ["Dusk Cloak"]);
+
+    const newAlert = "Isolde now has an over-limit alert.";
+    const status = (text: string) => page.getByRole("status").filter({ hasText: text });
+    const moveTo = async (appliesTo: string) => {
+      await page.goto("/#/titles");
+      await tap(card.getByRole("button", { name: "Edit" }), "Edit Wanderer");
+      const edit = card.getByRole("form", { name: "Edit Wanderer" });
+      await edit.getByLabel("Applies to").selectOption({ label: appliesTo });
+      await edit.getByRole("button", { name: "Save" }).click();
+      await expect(edit, "the edit form, closed once saved").toBeHidden();
+      await expect(card, `the Wanderer title, moved to ${appliesTo}`).toContainText(appliesTo);
+    };
+
+    // TI-4: moving the title to Brannoc names Isolde only, with a link to her page.
+    await moveTo("Only Brannoc");
+    await expect(status("Saved."), "the message once the title is moved").toHaveText(`Saved. ${newAlert}`);
+    await expect(status("Saved.").getByRole("link"), "the links in the message").toHaveText(["Isolde"]);
+    await tap(status("Saved.").getByRole("link", { name: "Isolde" }), "the link to Isolde");
+    await expect(page.getByRole("heading", { level: 1 }), "the page the link opens").toHaveText("Isolde");
+    await expect(
+      page.getByRole("list", { name: "Over-limit alerts" }).getByRole("listitem"),
+      "the alerts on Isolde's page",
+    ).toHaveText([
+      "Back: 2 equipped, 1 allowed. The extra slot came from the title Wanderer, which you moved to another character.",
+    ]);
+    await page.goto("/#/characters");
+    await expect(characterRow(page, "Isolde"), "Isolde on the characters list").toContainText("Over-limit alert");
+    for (const name of ["Wren", "Brannoc"]) {
+      await expect(characterRow(page, name), `${name} on the characters list`).toBeVisible();
+      await expect(characterRow(page, name), `${name} on the characters list`).not.toContainText("Over-limit alert");
+    }
+
+    // Moving it back leaves no one over a limit, so there's no one to name.
+    await moveTo("All characters");
+    await expect(status("Saved."), "the message once the title is back").toHaveText("Saved.");
+
+    // GR-5: removing the title's slot grant names Isolde.
+    await tap(card.getByRole("button", { name: "Remove +1 Back slot" }), "Remove +1 Back slot");
+    await expect(card.getByRole("list", { name: "Grants" }), "the title's grants once removed").toHaveCount(0);
+    await expect(status("+1 Back slot removed."), "the message once the grant is removed").toHaveText(
+      `+1 Back slot removed. ${newAlert}`,
+    );
+    await expect(status("+1 Back slot removed.").getByRole("link"), "the links in the message").toHaveText(["Isolde"]);
+
+    // Removing the title, its grant back, names Isolde too.
+    await addSlot();
+    await expect(
+      card.getByRole("list", { name: "Grants" }).getByRole("listitem"),
+      "the title's grants again",
+    ).toHaveText([/\+1 Back slot/]);
+    await tap(card.getByRole("button", { name: "Remove", exact: true }), "Remove Wanderer");
+    await expect(page.getByRole("list", { name: "Your titles" }), "the titles once removed").toHaveCount(0);
+    await expect(status("Wanderer removed."), "the message once the title is removed").toHaveText(
+      `Wanderer removed. ${newAlert}`,
+    );
+    await expect(status("Wanderer removed.").getByRole("link"), "the links in the message").toHaveText(["Isolde"]);
   },
 );
