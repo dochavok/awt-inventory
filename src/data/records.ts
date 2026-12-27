@@ -348,7 +348,7 @@ export function createRecordsStore(backend: Backend, context: StoreContext): Inv
   /** One more grant on a source that has `existing`, checked (GR-1) and within the limit (NF-6). */
   function oneMore(existing: Grant[] | undefined, input: NewGrant): Grant[] {
     const list = existing ?? [];
-    check.atMost(list.length + 1, check.LIMITS.grantsPerSource, "grants", "One source", "grants");
+    check.atMost(list.length + 1, check.LIMITS.grantsPerSource, "grants", "One source", "bonuses");
     return [...list, { ...check.grant(input, ref), id: backend.newId("grant") } as Grant];
   }
 
