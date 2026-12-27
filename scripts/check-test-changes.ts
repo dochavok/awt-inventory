@@ -24,8 +24,8 @@ import {
   isRegularMode,
   unfollowedProblems,
   type TrackedPath,
-  requirementsChanged,
   testChangeProblems,
+  unlockedBy,
   type Change,
   type Reader,
 } from "./test-change-lib";
@@ -121,8 +121,8 @@ function main(): number {
   const problems = [...part1, ...part2];
 
   const lines = [`Compared ${baseRef} (${base.slice(0, 7)}) with HEAD: ${changes.length} files changed.`];
-  if (requirementsChanged(changes)) {
-    lines.push("The requirements document changed, so changes to existing tests are allowed (TF-6 steps 2 and 3).");
+  for (const file of unlockedBy(changes)) {
+    lines.push(`${file} changed, so changes to existing tests are allowed (TF-6 steps 2 and 3).`);
   }
   if (problems.length) {
     lines.push("", "The test-change check failed:", ...problems.map((p) => `  - ${p}`), "", RULE);
