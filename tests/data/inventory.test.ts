@@ -138,7 +138,7 @@ rule(
     } as never);
     await expect(withField, "a weapon added with an extra damage field").rejects.toThrow(ValidationError);
     await expect(withField, "the refusal of the extra damage field").rejects.toMatchObject({ field: "extraDamage" });
-    await expect(withField, "the refusal points to Grants").rejects.toThrow(/Grants/);
+    await expect(withField, "the refusal points to Grants").rejects.toThrow(/Bonuses/);
   },
 );
 
@@ -156,7 +156,7 @@ rule(
     expect(totals.damage.grants, "where Aldric's damage comes from").toEqual([]);
     const cleared = bram.updateEntry(axe.id, { extraDamage: null } as never);
     await expect(cleared, "clearing the old field with null").rejects.toMatchObject({ field: "extraDamage" });
-    await expect(cleared, "the refusal points to Grants").rejects.toThrow(/Grants/);
+    await expect(cleared, "the refusal points to Grants").rejects.toThrow(/Bonuses/);
     // The field is no longer used, so it never stops an edit.
     await bram.updateEntry(axe.id, { notes: "Old, but sharp." });
     const read = await bram.entry(axe.id);

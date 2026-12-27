@@ -474,7 +474,7 @@ browserRule(
     await expectHinted(main, "spinbutton", "Level", /^From 1 to \d+\.$/);
     const id = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
 
-    const manual = page.getByRole("form", { name: "Add a manual grant" });
+    const manual = page.getByRole("form", { name: "Add a manual bonus" });
     await expectSelectsNamed(manual, "the manual grant form", ["Kind"]);
     await expectHinted(manual, "textbox", "Reason", /^Such as "DM ruling, Faire 2026"\.$/);
     await page.getByRole("button", { name: "Correct the class" }).click();
@@ -503,7 +503,7 @@ browserRule(
     await expectSelectsNamed(page.getByRole("form", { name: "Trade or give away" }), "the trade form", [
       "What happened",
     ]);
-    const grant = page.getByRole("form", { name: "Add a grant" });
+    const grant = page.getByRole("form", { name: "Add a bonus" });
     await expectSelectsNamed(grant, "the grant form", ["Kind"]);
     await expectHinted(grant, "textbox", "Condition", /^Such as "vs Evil"\./);
     const kinds: [string, string][] = [
@@ -719,7 +719,7 @@ browserRule(
         title: "Wren",
         placeholders: 1,
         prepare: async () => {
-          const grant = page.getByRole("form", { name: "Add a manual grant" });
+          const grant = page.getByRole("form", { name: "Add a manual bonus" });
           await grant.getByRole("combobox", { name: "Kind", exact: true }).selectOption({ label: "Extra die" });
           await expect(grant.getByLabel("Die"), "the empty die field").toHaveValue("");
         },
@@ -859,14 +859,14 @@ browserRule(
     const brin = await addCharacter(page, { name: "Brin", className: "Warrior", level: 8 });
     // A DM lets Brin wear armor, so equipping a cloak says only that it's equipped.
     await page.goto(`/#/characters/${brin}`);
-    const manual = page.getByRole("form", { name: "Add a manual grant" });
+    const manual = page.getByRole("form", { name: "Add a manual bonus" });
     await expect(manual, "the form for a manual grant on Brin's page").toBeVisible({ timeout: 15_000 });
     await manual.getByLabel("Reason").fill("DM ruling, made-up faire");
     await manual.getByLabel("Kind").selectOption({ label: "Permission" });
     // Its label holds the select, so its name ends with the chosen permission.
     await manual.getByRole("combobox", { name: /^Permission/ }).selectOption({ label: "Armor Use" });
-    await tapShown(manual.getByRole("button", { name: "Add manual grant" }), "Add manual grant");
-    await expect(page.getByRole("list", { name: "Manual grants" }), "Brin's manual grant").toContainText("Armor Use");
+    await tapShown(manual.getByRole("button", { name: "Add manual bonus" }), "Add manual bonus");
+    await expect(page.getByRole("list", { name: "Manual bonuses" }), "Brin's manual grant").toContainText("Armor Use");
     await openInventory(page, brin, /^Armor/);
     const back = (form: Locator) =>
       form
@@ -965,14 +965,14 @@ browserRule(
     await expect(page.getByLabel("Correct the class to"), "focus in the class correction's first field").toBeFocused();
 
     // A manual grant removed says so.
-    const manual = page.getByRole("form", { name: "Add a manual grant" });
+    const manual = page.getByRole("form", { name: "Add a manual bonus" });
     await expect(manual, "the form for a manual grant").toBeVisible();
     await manual.getByLabel("Reason").fill("DM ruling, made-up faire");
     await manual.getByLabel("Kind").selectOption({ label: "CM" });
     await manual.getByLabel("Amount").fill("1");
-    await tapShown(manual.getByRole("button", { name: "Add manual grant" }), "Add manual grant");
+    await tapShown(manual.getByRole("button", { name: "Add manual bonus" }), "Add manual bonus");
     await tapShown(
-      page.getByRole("list", { name: "Manual grants" }).getByRole("button", { name: "Remove" }),
+      page.getByRole("list", { name: "Manual bonuses" }).getByRole("button", { name: "Remove" }),
       "Remove the manual grant",
     );
     await expect(
@@ -1023,12 +1023,12 @@ browserRule(
     // An entry's page: a grant removed says so, then Delete entry, then Undo.
     await tapShown(listRow(page, "Silk Rope").getByRole("link", { name: "Silk Rope" }), "the link to Silk Rope");
     await expect(page.getByRole("heading", { level: 1 }), "Silk Rope's page").toHaveText("Silk Rope");
-    const grantForm = page.getByRole("form", { name: "Add a grant" });
+    const grantForm = page.getByRole("form", { name: "Add a bonus" });
     await expect(grantForm, "the form to add a grant").toBeVisible();
     await grantForm.getByLabel("Kind").selectOption({ label: "CM" });
     await grantForm.getByLabel("Amount").fill("1");
-    await tapShown(grantForm.getByRole("button", { name: "Add grant" }), "Add grant");
-    const grants = page.getByRole("region", { name: "Grants" });
+    await tapShown(grantForm.getByRole("button", { name: "Add bonus" }), "Add bonus");
+    const grants = page.getByRole("region", { name: "Bonuses" });
     await tapShown(grants.getByRole("button", { name: /^Remove / }), "Remove the grant");
     await expect(
       grants.getByRole("status").filter({ hasText: "removed." }),
@@ -1184,7 +1184,7 @@ browserRule(
       ["the new character form", "/#/characters/new", /new character/i],
       ["Brin's page", `/#/characters/${brin}`, /^Brin$/, page.getByRole("navigation", { name: "Inventory" })],
       ["Brin's armor", `/#/characters/${brin}/armor`, /^Armor$/, listRow(page, "Spare Cloak")],
-      ["Spare Cloak's page", `/${entryAddress}`, /^Spare Cloak$/, page.getByRole("form", { name: "Add a grant" })],
+      ["Spare Cloak's page", `/${entryAddress}`, /^Spare Cloak$/, page.getByRole("form", { name: "Add a bonus" })],
       [
         "Brin's skills",
         `/#/characters/${brin}/skills`,

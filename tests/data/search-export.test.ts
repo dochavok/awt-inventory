@@ -429,7 +429,7 @@ rule(
       "1d6 (Shrine blessing, vs Undead)",
     ]);
     expect(added("Damage"), "the blessing's situational damage on the sheet").toEqual([
-      "+3 hearts radiant (Manual grant: Shrine blessing, vs Undead)",
+      "+3 hearts radiant (Manual bonus: Shrine blessing, vs Undead)",
     ]);
   },
 );
@@ -595,13 +595,13 @@ rule(
     await bram.equip(aldric.entries.get("aldric-cloak")!.id, "back");
     expect(await lines(), "Aldric's standard Back slot").toContain("Back: Spare Cloak");
     expect(await text(), "Aldric's empty slots").toContain(
-      "Empty: Shoulder, Neck, Back 2 (from Manual grant: Shrine pact), Right Hand (Ring), Left Hand (Ring), " +
+      "Empty: Shoulder, Neck, Back 2 (from Manual bonus: Shrine pact), Right Hand (Ring), Left Hand (Ring), " +
         "Pants, Belt, Relic, Tail, Off hand Arcane",
     );
     const pack = await bram.addEntry(characterId, { category: "armor", name: "Traveller's Pack", slotKind: "back" });
     await bram.equip(pack.id, "back");
     expect(await lines(), "Aldric's extra Back slot, filled").toContain(
-      "Back 2: Traveller's Pack (from Manual grant: Shrine pact)",
+      "Back 2: Traveller's Pack (from Manual bonus: Shrine pact)",
     );
     expect(await text(), "Aldric's empty slots, Back 2 filled").toContain("Empty: Shoulder, Neck, Right Hand (Ring),");
   },
@@ -619,7 +619,7 @@ rule(
       paper: "letter",
     });
     expect((await pdfPageTexts(pdf.bytes)).join(" ").replaceAll("\n", " "), "Isolde's arcane slots").toContain(
-      "Arcane slots: 1 of 6 used (3 to start, 2 from the level chart, 1 from Manual grant: Shrine pact)",
+      "Arcane slots: 1 of 6 used (3 to start, 2 from the level chart, 1 from Manual bonus: Shrine pact)",
     );
   },
 );
@@ -647,7 +647,7 @@ rule(
   async () => {
     const { bram, characterId, lines } = await aldricPrinted();
     const before = await lines();
-    for (const heading of ["Manual grants", "Effects"]) {
+    for (const heading of ["Manual bonuses", "Effects"]) {
       expect(before, `Aldric's sheet with no ${heading}`).not.toContain(heading);
     }
     await bram.addManualGrant(characterId, "DM ruling, Faire 2026", [
@@ -664,12 +664,12 @@ rule(
       expect(at, `the ${heading} heading on Aldric's sheet`).toBeGreaterThanOrEqual(0);
       return printed.slice(at + 1, at + 1 + count);
     };
-    expect(after("Manual grants", 2), "Aldric's manual grants on the sheet").toEqual([
+    expect(after("Manual bonuses", 2), "Aldric's manual grants on the sheet").toEqual([
       "DM ruling, Faire 2026: CM +2 · Permission: Dual Wielding · +1 Legendary allowance",
       "Shrine pact: Resistance: fire (at night)",
     ]);
     expect(after("Effects", 1), "Aldric's effects on the sheet").toEqual([
-      "Resistance: fire (at night) · Manual grant: Shrine pact",
+      "Resistance: fire (at night) · Manual bonus: Shrine pact",
     ]);
   },
 );
@@ -719,7 +719,7 @@ rule(
     }
     expect(pageEnds, "page 1 ending with the grant itself, while it fits").toContain("Shrine pact: CM +2");
     expect(pageEnds.at(-1), "page 1's last line, once the items fill it").toMatch(/^1 x Trinket/);
-    expect(pageEnds, "the last lines of Wren's page 1").not.toContain("Manual grants");
+    expect(pageEnds, "the last lines of Wren's page 1").not.toContain("Manual bonuses");
     // It moves only when it must: the last time both still fit, page 1 was full but for what the
     // heading's size and the gap above it take.
     const lastFit = pageEnds.lastIndexOf("Shrine pact: CM +2");
