@@ -574,7 +574,7 @@ function CorrectClass({
             ))}
           </select>
         </label>
-        {/* The paragraph above already says why; the notice's own message would say it again. */}
+        {/* Only what changes: the paragraph above already says why (the notice's message repeats it). */}
         {notice && (
           <>
             <p>Changing it to {notice.to} changes:</p>
