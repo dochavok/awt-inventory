@@ -139,6 +139,9 @@ p {
 }
 
 .tag {
+  /* Wraps as a whole box, not with its border open on each line; text breaks inside only if longer than a line. */
+  display: inline-block;
+  max-width: 100%;
   margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
   border: 1px solid var(--border);

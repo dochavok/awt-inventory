@@ -241,7 +241,13 @@ export function CharacterPage({ services, id }: { services: Services; id: string
       <h1 className="name">{character.name}</h1>
       <p>
         {describe(character)}
-        {character.retired && <span className="tag">Retired</span>}
+        {/* The space keeps "level 8" and "Retired" apart when read out or copied. */}
+        {character.retired && (
+          <>
+            {" "}
+            <span className="tag">Retired</span>
+          </>
+        )}
       </p>
       <Alerts alerts={alerts} />
       <ReplacedSkills id={character.id} notices={replacementNotices(sheet, ref)} />
@@ -280,7 +286,7 @@ export function CharacterPage({ services, id }: { services: Services; id: string
         >
           {character.retired ? "Bring back" : "Retire"}
         </StayingButton>
-        <button type="button" className="secondary" {...panels.opener("class")}>
+        <button type="button" className="secondary" aria-expanded={panels.open === "class"} {...panels.opener("class")}>
           Correct the class
         </button>
         <a className="button secondary" href={href(`export/${character.id}`)}>
@@ -568,10 +574,10 @@ function CorrectClass({
             ))}
           </select>
         </label>
+        {/* The paragraph above already says why; the notice's own message would say it again. */}
         {notice && (
           <>
-            <p>{notice.message}</p>
-            <p>It changes:</p>
+            <p>Changing it to {notice.to} changes:</p>
             <ul>
               {notice.affects.map((a) => (
                 <li key={a}>{a === "own skill trees" ? "which skill trees are the character's own" : a}</li>

@@ -20,6 +20,12 @@ function resultAddress(r: SearchResult): string {
     : href(`characters/${r.characterId}/entries/${r.entryId}`);
 }
 
+/** How many results there are, as shown and read out (SE-1). */
+function resultCount(n: number): string {
+  if (n === 0) return "No results.";
+  return n === 1 ? "1 result" : `${n} results`;
+}
+
 /** The scope for all of the user's characters, beside one character's ID. */
 const ALL = "all";
 
@@ -115,8 +121,11 @@ function SearchBox({ services, character }: { services: Services; character: Cha
         )}
       </form>
       <Feedback error={error} notice={null} />
-      {typed && !search && !error && <p className="hint">Searching…</p>}
-      {results?.length === 0 && <p className="hint">No results.</p>}
+      {/* SE-1: always there, so the screen reader reads out each change to it. */}
+      <p className="hint" role="status">
+        {typed && !search && !error && "Searching…"}
+        {results && resultCount(results.length)}
+      </p>
       {results && results.length > 0 && (
         <ul className="link-list results" aria-label="Results">
           {results.map((r) => (

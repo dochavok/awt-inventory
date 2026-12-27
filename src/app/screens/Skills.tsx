@@ -128,7 +128,13 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                   </div>
                 </InPlace>
               ) : (
-                <button type="button" className="secondary" disabled={remove.busy} {...removing.opener(s.entryId)}>
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-label={`Remove ${s.name}`}
+                  disabled={remove.busy}
+                  {...removing.opener(s.entryId)}
+                >
                   Remove
                 </button>
               )}

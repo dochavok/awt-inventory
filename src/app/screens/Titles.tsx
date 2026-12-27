@@ -156,12 +156,14 @@ export function Titles({ services }: { services: Services }) {
                 </InPlace>
               ) : (
                 <div className="actions">
-                  <button type="button" className="secondary" {...editing.opener(t.id)}>
+                  {/* NF-9: each title's buttons name it. */}
+                  <button type="button" className="secondary" aria-label={`Edit ${t.name}`} {...editing.opener(t.id)}>
                     Edit
                   </button>
                   <button
                     type="button"
                     className="secondary"
+                    aria-label={`Remove ${t.name}`}
                     disabled={action.busy}
                     onClick={() =>
                       void action.run(async () => {

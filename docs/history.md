@@ -6,7 +6,7 @@ Each character has its own history, newest first: open **History** from the char
 
 - entries **acquired**, with where they came from;
 - entries **used**, and uses **restored**;
-- entries **traded** and **given away**;
+- entries **traded** and **given away**, with who to, shown as "To: …";
 - **level changes**;
 - **class corrections**.
 
