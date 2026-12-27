@@ -176,7 +176,8 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   else if (route?.screen === "equipment") screen = <Equipment services={services} id={route.id} />;
   else if (route?.screen === "report") screen = <ReportForm services={services} kind={route.kind} />;
   else if (route?.screen === "search") screen = <Search services={services} id={route.id} />;
-  else if (route?.screen === "export") screen = <Export services={services} id={route.id} />;
+  else if (route?.screen === "export")
+    screen = <Export services={services} id={route.id} importing={route.importing === true} />;
   else screen = <Characters services={services} />;
 
   return (

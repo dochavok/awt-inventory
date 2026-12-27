@@ -105,6 +105,10 @@ export function Account({ services }: { services: Services }) {
           everything in your account.
         </p>
         <p>
+          <a href={href("import")}>Import from a file</a>: add characters, entries and titles from a JSON file, such as
+          one filled in from your spreadsheet.
+        </p>
+        <p>
           <a href={href("report")}>Send a report</a> to the maintainer: a missing skill, a bug, an idea or an account
           problem.
         </p>

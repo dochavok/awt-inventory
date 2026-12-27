@@ -99,6 +99,9 @@ export function Characters({ services }: { services: Services }) {
         </a>{" "}
         <a className="button secondary" href={href("search")}>
           Search all characters
+        </a>{" "}
+        <a className="button secondary" href={href("import")}>
+          Import from a file
         </a>
       </p>
       {shown && shown.main.length === 0 && (
