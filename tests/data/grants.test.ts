@@ -796,12 +796,12 @@ rule(
     for (let i = has; i < 50; i++) await bram.addGrant(sword, { kind: "cm", amount: 1 });
     const fiftyFirst = bram.addGrant(sword, { kind: "cm", amount: 1 });
     await expect(fiftyFirst, "a 51st grant on Duskfang").rejects.toMatchObject({ field: "grants" });
-    await expect(fiftyFirst, "the refusal").rejects.toThrow(/50/);
+    await expect(fiftyFirst, "the refusal").rejects.toThrow("One source can have at most 50 bonuses.");
     for (let i = 0; i < 50; i++)
       await bram.addManualGrant(aldric.character.id, `Ruling ${i}`, [{ kind: "cm", amount: 1 }]);
     const manual = bram.addManualGrant(aldric.character.id, "One too many", [{ kind: "cm", amount: 1 }]);
     await expect(manual, "a 51st manual grant on Aldric").rejects.toMatchObject({ field: "manualGrants" });
-    await expect(manual, "the refusal").rejects.toThrow(/50/);
+    await expect(manual, "the refusal").rejects.toThrow("A character can have at most 50 manual bonuses.");
   },
 );
 
