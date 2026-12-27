@@ -1,10 +1,11 @@
 // Equipping (section 9: EQ-1 to EQ-11), in the rules core. The scenarios in
 // tests/scenarios/equipping.yaml, plus checks of the whole paper doll (EQ-5),
 // that slot kinds and rarities come from the reference data (TF-3), and the
-// "Needs …" marks on equipped entries while a permission is missing (EQ-9).
+// "Needs …" marks on equipped entries while a permission is missing (EQ-9), and
+// what a title change says about the characters it left with an alert (EQ-8).
 
 import { expect } from "vitest";
-import { checkEquip, permissionMarks, slotState } from "../../src/rules";
+import { checkEquip, newAlertsNotice, permissionMarks, slotState } from "../../src/rules";
 import type { CharacterSheet, Entry } from "../../src/rules/types";
 import { fixtureSheet, testReferenceData } from "../support/fixtures";
 import { rule } from "../support/rule";
@@ -471,3 +472,16 @@ rule({ req: ["EQ-7"], m: "M4" }, "the arcane slot count reads as used of allowed
     3, 2,
   ]);
 });
+
+rule(
+  { req: ["EQ-8"], m: "M4" },
+  "a title change names every character it left with an alert, and says nothing when it left none",
+  () => {
+    expect(newAlertsNotice([]), "no character left with an alert").toBe("");
+    expect(newAlertsNotice(["Isolde"]), "one character").toBe("Isolde now has an over-limit alert.");
+    expect(newAlertsNotice(["Isolde", "Wren"]), "two characters").toBe("Isolde and Wren now have over-limit alerts.");
+    expect(newAlertsNotice(["Isolde", "Wren", "Brannoc"]), "three characters").toBe(
+      "Isolde, Wren and Brannoc now have over-limit alerts.",
+    );
+  },
+);
