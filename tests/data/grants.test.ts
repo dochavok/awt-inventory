@@ -1018,7 +1018,7 @@ rule(
       [
         "a manual grant's, by its ID alone",
         { type: "manual", reason: "DM ruling" },
-        'came from the grant "DM ruling", which you removed',
+        'came from the manual bonus "DM ruling", which you removed',
         removed,
         async ({ bram, aldric }) => {
           const manual = await bram.addManualGrant(aldric.character.id, "DM ruling", [back]);
@@ -1028,7 +1028,7 @@ rule(
       [
         "a whole manual grant",
         { type: "manual", reason: "DM ruling" },
-        'came from the grant "DM ruling", which you removed',
+        'came from the manual bonus "DM ruling", which you removed',
         removed,
         async ({ bram, aldric }) => {
           const manual = await bram.addManualGrant(aldric.character.id, "DM ruling", [back]);
