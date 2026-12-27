@@ -13,4 +13,14 @@ confirmed it (TF-6 step 1).
 
 ## Entries
 
-None yet.
+### 2026-12-27: fast-check 5 (#149)
+
+- **Changed:** `tests/support/arbitraries.ts`, `tests/properties/damage.test.ts`, `equipping.test.ts` and `totals.test.ts`: `import fc from "fast-check"` became `import * as fc from "fast-check"`, and each of the 12 property tests' bodies became `async`, with `await fc.assert(…)`.
+- **What was wrong:** fast-check 5 has no default export, so the import failed. Its `fc.assert` also no longer throws when a property fails: it returns a rejected promise. Without `await`, a failing property would have left its own test passing (TF-8).
+- **Confirmed by Craig:** 2026-12-27.
+
+### 2026-12-27: firebase-tools 16 (#150)
+
+- **Changed:** `.github/workflows/ci.yml`: the `access-rules` and `browser` jobs set up Java 25 instead of 21.
+- **What was wrong:** firebase-tools 16 refuses to start the emulators on Java before 25.
+- **Confirmed by Craig:** 2026-12-27 (the next-session prompt asked for the change).
