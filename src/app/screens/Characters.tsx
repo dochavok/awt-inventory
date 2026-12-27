@@ -64,12 +64,11 @@ export function Characters({ services }: { services: Services }) {
 
   useEffect(() => {
     void load.run(async () => {
-      // With the marks (EQ-8), so the list never shows before them.
-      const [main, retired, alerted] = await Promise.all([
-        store.listCharacters("main"),
-        store.listCharacters("retired"),
-        store.charactersWithAlerts(),
-      ]);
+      const [main, retired] = await Promise.all([store.listCharacters("main"), store.listCharacters("retired")]);
+      // With the marks (EQ-8), so the list never shows before them. Worked out after the list is
+      // read, so a read of the whole account that finished meanwhile is counted (onAccountRead,
+      // below, covers one that finishes later).
+      const alerted = await store.charactersWithAlerts();
       setLists({ main, retired, alerted: new Set(alerted.map((c) => c.id)) });
     });
     // The marks come from what's on the phone: once the whole account has been read (just after
