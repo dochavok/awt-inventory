@@ -23,12 +23,12 @@ Tap **Print or export** on a character's page or on your account page. Choose on
 For each character, the sheet shows:
 
 - its name, class and level, and any over-limit alerts;
-- its totals with where they come from (damage included), and under each total the situational grants and dice that aren't added in (such as +5 CM vs Evil);
+- its totals with where they come from (damage included), and under each total the situational bonuses and dice that aren't added in (such as +5 CM vs Evil);
 - the effects that apply now, such as a resistance, with their sources;
 - what's equipped, which slots are empty, where extra slots come from, and how many arcane slots are used;
 - every category with quantities, with active allies and active items marked **(active)**;
 - skills with their usage and tier, and titles;
-- manual grants, each with its reason and what it grants;
+- manual bonuses, each with its reason and what it gives;
 - your notes.
 
 Each character starts on a new page. Tick **Include skill text** to add the skills' card text. Every page shows when the sheet was made, so an old copy is easy to spot.
@@ -37,7 +37,7 @@ Save the PDF to your phone's files (on iPhone, the Files app) to open it later w
 
 ## The JSON export
 
-On the same screen, tap **Create JSON file** and **Save** to download one file with everything in your account: characters, entries, grants, titles and history. Keep a copy: the app may change or shut down. A JSON export can be imported again, into this account or another: see [Importing](importing.md).
+On the same screen, tap **Create JSON file** and **Save** to download one file with everything in your account: characters, entries, bonuses, titles and history. Keep a copy: the app may change or shut down. A JSON export can be imported again, into this account or another: see [Importing](importing.md).
 
 The file's `formatVersion` says which version of the format it uses. Field names are stable and readable, so tools such as Excel's Power Query can load it. If a field is ever renamed, `formatVersion` changes too.
 
@@ -48,7 +48,7 @@ The file's `formatVersion` says which version of the format it uses. Field names
   - `character`: its name, class, level, notes and whether it's retired;
   - `entries`: everything in its inventory, each with its `category` and that category's fields. A skill has its `skillId` from the skill list, how and at what level it was gained;
   - `equipped`: what's equipped, each with its `entryId` and its `slot` (a slot kind such as `back`, `both-hands` for a two-handed weapon, or `arcane`). An entry's and a title's `grants` are with them;
-  - `manualGrants`: grants added straight to the character, each with its `reason`;
+  - `manualGrants`: bonuses added straight to the character, each with its `reason`;
   - `history`: every record, newest first, with its `event` (`acquired`, `used`, `restored`, `traded`, `level-changed` and the like), when it happened (`date`) and was entered (`enteredAt`), and what it was about.
 - `titles`: your titles, each with its `scope`: the whole player, or one character.
 - `todo`: empty until the to-do list comes.

@@ -39,7 +39,7 @@ const SOURCE_PREFIX: Record<SourceRef["type"], string> = {
   entry: "",
   title: "Title: ",
   skill: "Skill: ",
-  manual: "Manual grant: ",
+  manual: "Manual bonus: ",
   "level-chart": "",
 };
 

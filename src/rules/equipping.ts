@@ -547,7 +547,7 @@ function cause(source: SourceRef, amount: number, reason: LossReason, scope: Ove
   const slots = scope.type === "rarity" ? "allowance" : `${scope.type === "arcane" ? "arcane " : ""}slot${plural}`;
   const from =
     source.type === "manual"
-      ? `the grant "${source.reason}"`
+      ? `the manual bonus "${source.reason}"`
       : source.type === "title"
         ? `the title ${source.name}`
         : source.name;

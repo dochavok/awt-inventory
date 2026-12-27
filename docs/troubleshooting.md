@@ -57,34 +57,34 @@ Every refusal and warning the app shows, and what to do about it.
 When equipping is refused, nothing changes, and the app says why. See [Equipping and totals](equipping-and-totals.md).
 
 - **Wrong slot** ("… fits Chest, not Back"): armor goes only in the slot it fits; a one-handed weapon in the Main hand or the Off hand; a two-handed weapon in both hands; an arcane item in an arcane slot. If the entry's slot or hands are wrong, edit the entry. A slot the game no longer uses takes nothing new.
-- **Slot full** ("Back is full: … is in it"): every slot of that kind is taken. Unequip what's there first, or add a grant if something gives the character another slot of that kind.
+- **Slot full** ("Back is full: … is in it"): every slot of that kind is taken. Unequip what's there first, or add a bonus if something gives the character another slot of that kind.
 - **Hands not free** ("… needs both hands free"): a two-handed weapon needs both hands empty. Unequip what's in them. For a one-handed weapon, "Both hands are full: …" says what's in each hand.
 - **Two shields** ("a character can't hold two shields"): until the DMs answer, a character holds one shield at most.
 - **Not arcane** ("… isn't arcane, so it can't go in an arcane slot"): only arcane items go in arcane slots. If the item is arcane, edit it and tick **Arcane**.
-- **Arcane full** ("Arcane slots are full: 4 of 4 used"): unequip another arcane item first. A character gains arcane slots from the level chart and from grants.
-- **Over limit** ("Back: 2 equipped, 1 allowed. Unequip 1 to clear the alert."): the character lost a grant, or two of your phones equipped the same slot without signal, so more is equipped there than it's now allowed. Nothing more goes in until you unequip enough. For a rarity it reads "Legendary: 2 equipped or active, 1 allowed. Unequip or make inactive 1 to clear the alert.": unequip one, or untick **Active** on one.
-- **Rarity limit** ("Legendary allows 1 equipped or active at once, and … is"): the character already has as many of that rarity equipped or active as it's allowed. Unequip one, or untick **Active** on one, first. An allowance grant, such as from a skill, raises the limit. See [Permissions and rarity](permissions-and-rarity.md).
+- **Arcane full** ("Arcane slots are full: 4 of 4 used"): unequip another arcane item first. A character gains arcane slots from the level chart and from bonuses.
+- **Over limit** ("Back: 2 equipped, 1 allowed. Unequip 1 to clear the alert."): the character lost a bonus, or two of your phones equipped the same slot without signal, so more is equipped there than it's now allowed. Nothing more goes in until you unequip enough. For a rarity it reads "Legendary: 2 equipped or active, 1 allowed. Unequip or make inactive 1 to clear the alert.": unequip one, or untick **Active** on one.
+- **Rarity limit** ("Legendary allows 1 equipped or active at once, and … is"): the character already has as many of that rarity equipped or active as it's allowed. Unequip one, or untick **Active** on one, first. An allowance bonus, such as from a skill, raises the limit. See [Permissions and rarity](permissions-and-rarity.md).
 - **Rarity level** ("… items need level …, and … is level …"): the character's level is below the rarity's minimum. It can be equipped once the character reaches that level.
 - **Cannot equip** ("… can't be equipped"): consumables, components, skills and items that aren't arcane are never equipped. Familiars, allies and items that aren't arcane are made active instead, in their own form.
 - **Already equipped** ("… is already equipped in …"): an entry is in one place at a time. Unequip it first to move it.
 
 ## Permission warnings
 
-A permission warning never stops you equipping: DMs sometimes allow it. The entry is equipped, and stays marked "Needs …" while the character lacks the permission. Add the skill that gives it, if the character has it, or a manual grant on the character's page if a DM allows it. See [Permissions and rarity](permissions-and-rarity.md).
+A permission warning never stops you equipping: DMs sometimes allow it. The entry is equipped, and stays marked "Needs …" while the character lacks the permission. Add the skill that gives it, if the character has it, or a manual bonus on the character's page if a DM allows it. See [Permissions and rarity](permissions-and-rarity.md).
 
 - **Needs Weapon Use:** any weapon needs Weapon Use.
 - **Needs Ranged Weapon Use:** a ranged weapon, such as a bow, needs it as well as Weapon Use.
 - **Needs Armor Use:** armor and shields need Armor Use.
 - **Needs Dual Wielding:** a weapon in the Off hand needs Dual Wielding, even with nothing in the Main hand. If you hold only one weapon, unequip it and equip it in the Main hand. A two-handed weapon doesn't need it.
-- **A mark appeared without equipping anything:** the character lost the permission: a skill or grant was removed, or a title moved to another character. Adding it back clears the mark.
+- **A mark appeared without equipping anything:** the character lost the permission: a skill or bonus was removed, or a title moved to another character. Adding it back clears the mark.
 
-## Grants
+## Bonuses
 
-- **"… isn't a kind of grant"** or **"… doesn't have a …":** choose the kind again; each kind has its own fields.
-- **A grant's amount** is a whole number of 1 or more (at most 10 slots in one grant). An extra die is written like `1d6`.
-- **"… entries can't have grants":** only weapons, armor, items and familiars or allies have grants. Skills bring theirs from the skill list.
-- **"… can have at most 50 grants":** one entry, title or manual grant holds at most 50, and a character at most 50 manual grants.
-- **A manual grant needs a reason,** such as "DM ruling, Faire 2026".
+- **"… isn't a kind of bonus"** or **"… doesn't have a …":** choose the kind again; each kind has its own fields.
+- **A bonus's amount** is a whole number of 1 or more (at most 10 slots in one bonus). An extra die is written like `1d6`.
+- **"… entries can't have bonuses":** only weapons, armor, items and familiars or allies have bonuses. Skills bring theirs from the skill list.
+- **"… can have at most 50 bonuses":** one entry, title or manual bonus holds at most 50, and a character at most 50 manual bonuses.
+- **A manual bonus needs a reason,** such as "DM ruling, Faire 2026".
 
 ## Without signal
 

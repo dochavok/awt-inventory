@@ -356,7 +356,7 @@ export async function renderPdf(sheet: SheetDocument, options: PrintOptions): Pr
       }
     }
     if (c.manualGrants.length > 0) {
-      w.heading("Manual grants");
+      w.heading("Manual bonuses");
       // Not commas between them: an effect's own text may have them (GR-6).
       for (const m of c.manualGrants) w.text(`${m.reason}: ${m.grants.join(" · ")}`, { indent: 12 });
     }

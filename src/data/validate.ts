@@ -285,7 +285,7 @@ export function itemEntry(
   }
   // IN-3: the earlier field is refused with where extra damage goes now, not as an unknown field.
   if (category === "weapons" && input.extraDamage !== undefined) {
-    throw new ValidationError("extraDamage", "A weapon's extra damage is a grant now: add it under Grants.");
+    throw new ValidationError("extraDamage", "A weapon's extra damage is a bonus now: add it under Bonuses.");
   }
   const allowed = new Set<string>([...COMMON, ...CATEGORY_FIELDS[category]]);
   for (const [field, value] of Object.entries(input)) {
@@ -355,12 +355,12 @@ export function grantsAllowed(category: Category): void {
   if (!GRANT_CATEGORIES.includes(category)) {
     throw new ValidationError(
       "grants",
-      `${categoryName(category)} entries can't have grants: only Weapons, Armor, Items and Familiars/Allies can.`,
+      `${categoryName(category)} entries can't have bonuses: only Weapons, Armor, Items and Familiars/Allies can.`,
     );
   }
 }
 
-/** NF-6: refuses `count` of something above its `max`, e.g. "One source can have at most 50 grants." */
+/** NF-6: refuses `count` of something above its `max`, e.g. "One source can have at most 50 bonuses." */
 export function atMost(count: number, max: number, field: string, owner: string, things: string): void {
   if (count > max) throw new ValidationError(field, `${owner} can have at most ${max} ${things}.`);
 }
@@ -384,23 +384,23 @@ function partOf<T>(part: string, check: () => T): T {
  */
 export function grant(input: unknown, ref: ReferenceData): NewGrant {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    throw new ValidationError("grants", "A grant must say what it gives.");
+    throw new ValidationError("grants", "A bonus must say what it gives.");
   }
   const g = input as Record<string, unknown>;
   const kind = g.kind as NewGrant["kind"];
   if (typeof kind !== "string" || !Object.hasOwn(GRANT_FIELDS, kind)) {
-    throw new ValidationError("grants", `${String(g.kind)} isn't a kind of grant.`, "kind");
+    throw new ValidationError("grants", `${String(g.kind)} isn't a kind of bonus.`, "kind");
   }
   const allowed = new Set(["kind", "condition", "id", ...GRANT_FIELDS[kind]]);
   for (const [field, value] of Object.entries(g)) {
     if (value !== undefined && !allowed.has(field)) {
-      // TODO: wording: "A effect grant doesn't have a amount." needs "a"/"an" and the kind's
+      // TODO: wording: "A effect bonus doesn't have a amount." needs "a"/"an" and the kind's
       // display name. The grant form can't reach it today.
-      throw new ValidationError("grants", `A ${kind} grant doesn't have a ${field}.`);
+      throw new ValidationError("grants", `A ${kind} bonus doesn't have a ${field}.`);
     }
   }
   const amount = (max: number = LIMITS.grantAmount) =>
-    partOf("amount", () => wholeNumber("grants", g.amount, 1, max, "grant's amount"));
+    partOf("amount", () => wholeNumber("grants", g.amount, 1, max, "bonus's amount"));
   let out: NewGrant;
   switch (kind) {
     case "cm":
@@ -457,7 +457,7 @@ export function grant(input: unknown, ref: ReferenceData): NewGrant {
 /** A list of grants for one source: each checked, at most `LIMITS.grantsPerSource` (NF-6). */
 export function grantList(input: unknown, ref: ReferenceData): NewGrant[] {
   if (input === undefined || input === null) return [];
-  if (!Array.isArray(input)) throw new ValidationError("grants", "Grants must be a list.");
-  atMost(input.length, LIMITS.grantsPerSource, "grants", "One source", "grants");
+  if (!Array.isArray(input)) throw new ValidationError("grants", "grants must be a list.");
+  atMost(input.length, LIMITS.grantsPerSource, "grants", "One source", "bonuses");
   return input.map((g) => grant(g, ref));
 }
