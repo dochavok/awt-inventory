@@ -1,7 +1,7 @@
 // Property tests for equipping (TF-10): normal equipping never goes over a
 // limit, and only a lost grant can, which always raises an alert (EQ-8).
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect } from "vitest";
 import { checkEquip, overLimitAlerts, slotState, type CharacterSheet, type ReferenceData } from "../../src/rules";
 import { possibleTargets, sheetArb, sourcesOf, withoutSource } from "../support/arbitraries";
@@ -52,8 +52,8 @@ function alertScopes(sheet: CharacterSheet, data: ReferenceData, withRarity: boo
 rule(
   { req: ["TF-10", "EQ-2", "EQ-3", "EQ-7"], m: "M4" },
   "equipping only what's allowed never exceeds a slot kind or the arcane slots",
-  () => {
-    fc.assert(
+  async () => {
+    await fc.assert(
       fc.property(sheetArb(ref, { unequipped: true }), attemptsArb, (sheet, attempts) => {
         const result = equipInTurn(sheet, attempts, ref);
         expect(overLimit(result, ref, false), "slot kinds over their limit").toEqual([]);
@@ -64,21 +64,25 @@ rule(
   },
 );
 
-rule({ req: ["TF-10", "EQ-10"], m: "M5" }, "equipping only what's allowed never exceeds a rarity allowance", () => {
-  fc.assert(
-    fc.property(sheetArb(ref, { unequipped: true }), attemptsArb, (sheet, attempts) => {
-      const result = equipInTurn(sheet, attempts, ref);
-      expect(overLimit(result, ref, true), "slot kinds and rarities over their limit").toEqual([]);
-    }),
-    RUNS,
-  );
-});
+rule(
+  { req: ["TF-10", "EQ-10"], m: "M5" },
+  "equipping only what's allowed never exceeds a rarity allowance",
+  async () => {
+    await fc.assert(
+      fc.property(sheetArb(ref, { unequipped: true }), attemptsArb, (sheet, attempts) => {
+        const result = equipInTurn(sheet, attempts, ref);
+        expect(overLimit(result, ref, true), "slot kinds and rarities over their limit").toEqual([]);
+      }),
+      RUNS,
+    );
+  },
+);
 
 rule(
   { req: ["TF-10", "EQ-8"], m: "M4" },
   "after a source is removed, every slot kind over its limit has an alert, and no other does",
-  () => {
-    fc.assert(
+  async () => {
+    await fc.assert(
       fc.property(sheetArb(ref, { unequipped: true }), attemptsArb, fc.nat(), (sheet, attempts, pick) => {
         const equipped = equipInTurn(sheet, attempts, ref);
         const sources = sourcesOf(equipped);

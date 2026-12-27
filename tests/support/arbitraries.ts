@@ -1,7 +1,7 @@
 // fast-check generators for property tests (TF-10): random characters built
 // from the test reference data. Amounts are positive, as every grant in GR-1 is.
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type {
   CharacterSheet,
   ClassName,

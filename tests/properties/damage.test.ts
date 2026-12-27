@@ -3,7 +3,7 @@
 // situational. The generator is this file's own: it adds extra damage to the
 // characters from tests/support/arbitraries.ts.
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect } from "vitest";
 import { computeTotals, type CharacterSheet, type Grant, type Totals } from "../../src/rules";
 import { sheetArb, sourcesOf, withoutSource } from "../support/arbitraries";
@@ -62,8 +62,8 @@ const sorted = (list: unknown[]) => list.map((x) => JSON.stringify(x)).sort();
 rule(
   { req: ["TF-10", "GR-13", "GR-4"], m: "M4" },
   "damage is always the base of 1 heart plus every extra damage it lists, none of them situational",
-  () => {
-    fc.assert(
+  async () => {
+    await fc.assert(
       fc.property(damageSheetArb, (sheet) => {
         const { damage } = computeTotals(sheet, ref);
         expect(damage.base, "the base damage").toBe(1);
@@ -82,48 +82,56 @@ rule(
   },
 );
 
-rule({ req: ["TF-10", "GR-13", "GR-4"], m: "M4" }, "adding a situational extra damage never changes the damage", () => {
-  fc.assert(
-    fc.property(damageSheetArb, damageArb("added", true), (sheet, grant) => {
-      const before = computeTotals(sheet, ref);
-      const withGrant: CharacterSheet = {
-        ...sheet,
-        manualGrants: [...sheet.manualGrants, { id: "m-added", reason: "Situational", grants: [grant] }],
-      };
-      const after = computeTotals(withGrant, ref);
-      expect(after.damage.value, "damage").toBe(before.damage.value);
-      expect(after.damage.grants, "the damage's lines").toEqual(before.damage.grants);
-      expect(after.damage.situational.length, "situational damage lines").toBe(before.damage.situational.length + 1);
-    }),
-    RUNS,
-  );
-});
+rule(
+  { req: ["TF-10", "GR-13", "GR-4"], m: "M4" },
+  "adding a situational extra damage never changes the damage",
+  async () => {
+    await fc.assert(
+      fc.property(damageSheetArb, damageArb("added", true), (sheet, grant) => {
+        const before = computeTotals(sheet, ref);
+        const withGrant: CharacterSheet = {
+          ...sheet,
+          manualGrants: [...sheet.manualGrants, { id: "m-added", reason: "Situational", grants: [grant] }],
+        };
+        const after = computeTotals(withGrant, ref);
+        expect(after.damage.value, "damage").toBe(before.damage.value);
+        expect(after.damage.grants, "the damage's lines").toEqual(before.damage.grants);
+        expect(after.damage.situational.length, "situational damage lines").toBe(before.damage.situational.length + 1);
+      }),
+      RUNS,
+    );
+  },
+);
 
-rule({ req: ["TF-10", "GR-13", "GR-5"], m: "M4" }, "removing or unequipping a source never raises the damage", () => {
-  fc.assert(
-    fc.property(
-      damageSheetArb.chain((sheet) =>
-        fc.tuple(fc.constant(sheet), fc.constantFrom(...sourcesOf(sheet), { type: "unequip" as const, id: "" })),
+rule(
+  { req: ["TF-10", "GR-13", "GR-5"], m: "M4" },
+  "removing or unequipping a source never raises the damage",
+  async () => {
+    await fc.assert(
+      fc.property(
+        damageSheetArb.chain((sheet) =>
+          fc.tuple(fc.constant(sheet), fc.constantFrom(...sourcesOf(sheet), { type: "unequip" as const, id: "" })),
+        ),
+        ([sheet, source]) => {
+          const after =
+            source.type === "unequip" ? { ...sheet, equipped: sheet.equipped.slice(1) } : withoutSource(sheet, source);
+          expect(
+            computeTotals(after, ref).damage.value,
+            `damage after removing ${source.type} ${source.id}`,
+          ).toBeLessThanOrEqual(computeTotals(sheet, ref).damage.value);
+        },
       ),
-      ([sheet, source]) => {
-        const after =
-          source.type === "unequip" ? { ...sheet, equipped: sheet.equipped.slice(1) } : withoutSource(sheet, source);
-        expect(
-          computeTotals(after, ref).damage.value,
-          `damage after removing ${source.type} ${source.id}`,
-        ).toBeLessThanOrEqual(computeTotals(sheet, ref).damage.value);
-      },
-    ),
-    RUNS,
-  );
-});
+      RUNS,
+    );
+  },
+);
 
 rule(
   { req: ["TF-10", "GR-13"], m: "M4" },
   "the order entries, titles and manual grants were added in doesn't change the damage or what it lists",
-  () => {
+  async () => {
     const listed = (t: Totals) => [t.damage.value, sorted(t.damage.grants), sorted(t.damage.situational)];
-    fc.assert(
+    await fc.assert(
       fc.property(
         damageSheetArb.chain((sheet) =>
           fc.tuple(

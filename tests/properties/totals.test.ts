@@ -1,7 +1,7 @@
 // Property tests for totals (TF-10): thousands of generated characters check
 // rules that must always hold. Generators: tests/support/arbitraries.ts.
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect } from "vitest";
 import { computeTotals, slotState, type CharacterSheet, type Grant, type Total, type Totals } from "../../src/rules";
 import { grantArb, sheetArb, sourcesOf, withoutSource } from "../support/arbitraries";
@@ -20,8 +20,8 @@ const totalsOf = (t: Totals): [string, Total][] => [
 rule(
   { req: ["TF-10", "GR-8", "GR-9", "GR-10", "GR-12"], m: "M4" },
   "every total equals the sum of its breakdown lines and of its grants",
-  () => {
-    fc.assert(
+  async () => {
+    await fc.assert(
       fc.property(sheetArb(ref), (sheet) => {
         for (const [name, total] of totalsOf(computeTotals(sheet, ref))) {
           expect(total.value, `${name} vs its lines`).toBe(total.lines.reduce((s, l) => s + l.value, 0));
@@ -37,8 +37,8 @@ rule(
   },
 );
 
-rule({ req: ["TF-10", "GR-4"], m: "M4" }, "adding a situational grant never changes a total", () => {
-  fc.assert(
+rule({ req: ["TF-10", "GR-4"], m: "M4" }, "adding a situational grant never changes a total", async () => {
+  await fc.assert(
     fc.property(sheetArb(ref), grantArb(ref, "added", true), (sheet, grant) => {
       const before = computeTotals(sheet, ref);
       const withGrant: CharacterSheet = {
@@ -58,8 +58,8 @@ rule({ req: ["TF-10", "GR-4"], m: "M4" }, "adding a situational grant never chan
 rule(
   { req: ["TF-10", "GR-5", "EQ-8"], m: "M4" },
   "removing or unequipping a source never raises a total or a slot allowance",
-  () => {
-    fc.assert(
+  async () => {
+    await fc.assert(
       fc.property(
         sheetArb(ref).chain((sheet) =>
           fc.tuple(fc.constant(sheet), fc.constantFrom(...sourcesOf(sheet), { type: "unequip" as const, id: "" })),
@@ -89,7 +89,7 @@ rule(
 rule(
   { req: ["TF-10", "GR-1", "GR-4", "GR-11"], m: "M4" },
   "the order entries, titles and grants were added in doesn't change which situational grants and dice are listed",
-  () => {
+  async () => {
     const listed = (t: Totals) =>
       [
         ...t.cm.situational,
@@ -100,7 +100,7 @@ rule(
       ]
         .map((x) => JSON.stringify(x))
         .sort();
-    fc.assert(
+    await fc.assert(
       fc.property(
         sheetArb(ref).chain((sheet) =>
           fc.tuple(fc.constant(sheet), fc.shuffledSubarray(sheet.entries, { minLength: sheet.entries.length })),
@@ -120,8 +120,8 @@ rule(
 rule(
   { req: ["TF-10"], m: "M4" },
   "the order entries, titles and grants were added in doesn't change any total or slot count",
-  () => {
-    fc.assert(
+  async () => {
+    await fc.assert(
       fc.property(
         sheetArb(ref).chain((sheet) =>
           fc.tuple(
