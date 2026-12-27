@@ -29,8 +29,12 @@ If you believe a test itself is wrong, stop and follow exactly this sequence:
    and which requirement it traces to. Do not continue until Craig confirms the
    test is wrong. Never decide this yourself.
 2. **Fix the requirements document** so it states how the app should behave.
+   If the behaviour stays the same and only the test or its settings were wrong
+   (a bug in the test, or a change a new version of a test tool needs), add an
+   entry to the test-change log, [tests/CHANGES.md](tests/CHANGES.md), instead.
+   Never make a requirements edit only to get past the check.
 3. **Fix the test** so it matches the corrected requirement. Commit steps 2 and 3
-   together; the commit message names the requirement changed.
+   together; the commit message names the requirement changed or the log entry.
 4. **Fix the code** until the test passes.
 
 If Craig says the test is right, fix the code instead.

@@ -18,7 +18,9 @@
       "Edit(.github/**)",
       "Write(.github/**)",
       "Edit(.claude/settings.json)",
-      "Write(.claude/settings.json)"
+      "Write(.claude/settings.json)",
+      "Edit(inventory-requirements.md)",
+      "Write(inventory-requirements.md)"
     ]
   }
 }
