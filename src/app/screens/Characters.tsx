@@ -72,6 +72,14 @@ export function Characters({ services }: { services: Services }) {
       ]);
       setLists({ main, retired, alerted: new Set(alerted.map((c) => c.id)) });
     });
+    // The marks come from what's on the phone: once the whole account has been read (just after
+    // signing in on a new phone, or when signal returns), they're worked out again.
+    return services.onAccountRead(() => {
+      store
+        .charactersWithAlerts()
+        .then((alerted) => setLists((l) => l && { ...l, alerted: new Set(alerted.map((c) => c.id)) }))
+        .catch((error: unknown) => console.warn("Couldn't mark the characters with alerts", error));
+    });
     // Load once when the screen opens.
   }, []);
 

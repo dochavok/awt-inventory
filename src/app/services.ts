@@ -45,6 +45,11 @@ export interface Services {
   onWriteRefused(listener: (change: RefusedChange) => void): () => void;
   /** NF-3: reads the whole account, so all of it stays on the phone for use without signal. */
   loadWholeAccount(): Promise<void>;
+  /**
+   * Calls `listener` whenever a read of the whole account has finished, so a screen showing
+   * what's on the phone (such as the characters list's alerts, EQ-8) can show it again.
+   */
+  onAccountRead(listener: () => void): () => void;
 }
 
 /**
@@ -74,6 +79,7 @@ const RELOAD_MS = 15 * 60_000;
 export function createServices(): Services {
   const settings: AppSettings = { showSkillText: SHOW_SKILL_TEXT, appVersion: APP_VERSION };
   const refusedListeners = new Set<(change: RefusedChange) => void>();
+  const accountReadListeners = new Set<() => void>();
   let lastLoad: { uid: string; at: number } | undefined;
   let loading: { uid: string; done: Promise<void> } | undefined;
   const { config, emulators } = firebaseConfig(import.meta.env, window.location.host);
@@ -142,6 +148,10 @@ export function createServices(): Services {
       refusedListeners.add(listener);
       return () => refusedListeners.delete(listener);
     },
+    onAccountRead(listener) {
+      accountReadListeners.add(listener);
+      return () => accountReadListeners.delete(listener);
+    },
     loadWholeAccount() {
       const uid = firebaseAuth.currentUser?.uid;
       // With signal: reports waiting from before go again (SP-1), even when the account was read
@@ -159,6 +169,7 @@ export function createServices(): Services {
       const done = loadWholeAccount(firestore, uid)
         .then(() => {
           lastLoad = { uid, at: Date.now() };
+          for (const listener of accountReadListeners) listener();
           resend();
         })
         .finally(() => {
