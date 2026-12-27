@@ -72,11 +72,11 @@ function SaveLink({ made }: { made: Made | null }) {
 export function Export({
   services,
   id,
-  importing = false,
+  importing,
 }: {
   services: Services;
   id?: string | undefined;
-  importing?: boolean;
+  importing: boolean;
 }) {
   const { store } = services;
   // The main characters, then the retired ones.
