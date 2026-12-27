@@ -457,11 +457,12 @@ browserRule(
 
 const importForm = (page: Page) => page.getByRole("form", { name: "Import" });
 
-/** Opens the print and export screen from the account page, and chooses a file to import there. */
+/** Opens the import form from the characters list, and chooses a file to import there. */
 async function chooseImport(page: Page, file: { name: string; text: string }): Promise<void> {
-  await page.getByRole("link", { name: "Account" }).click();
-  await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on the account page");
+  await page.getByRole("link", { name: "Characters", exact: true }).click();
+  await tap(page.getByRole("link", { name: "Import from a file" }), "the import link on the characters list");
   await expect(importForm(page), "the import form").toBeVisible();
+  await expect(importForm(page).getByRole("heading", { name: "Import" }), "the import form's heading").toBeFocused();
   await importForm(page)
     .getByLabel("File to import")
     .setInputFiles({ name: file.name, mimeType: "application/json", buffer: Buffer.from(file.text) });
@@ -530,7 +531,7 @@ browserRule(
   async ({ page }) => {
     await signUp(page);
     await page.getByRole("link", { name: "Account" }).click();
-    await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on the account page");
+    await tap(page.getByRole("link", { name: "Import from a file" }), "the import link on the account page");
     const saved = await save(page, importForm(page).getByRole("link", { name: /template/i }), "the template");
     const text = new TextDecoder().decode(saved.bytes);
     const name = (JSON.parse(text) as { characters: { character: { name: string } }[] }).characters[0]!.character.name;
