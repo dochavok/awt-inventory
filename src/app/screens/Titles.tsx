@@ -133,6 +133,7 @@ export function Titles({ services }: { services: Services }) {
               <GrantsEditor
                 services={services}
                 target={{ titleId: t.id }}
+                of={t.name}
                 grants={t.grants ?? []}
                 onChanged={refresh}
               />

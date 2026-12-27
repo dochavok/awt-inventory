@@ -105,12 +105,15 @@ export function GrantForm({
   services,
   label = "Add a bonus",
   button = "Add bonus",
+  buttonName,
   withReason = false,
   onAdd,
 }: {
   services: Services;
   label?: string;
   button?: string;
+  /** The button's name for the screen reader, where it differs from its text (NF-9). */
+  buttonName?: string;
   /** A manual grant's form also asks for its reason (GR-2), passed to `onAdd`. */
   withReason?: boolean;
   onAdd: (grant: NewGrant, reason: string) => Promise<string | void>;
@@ -152,7 +155,7 @@ export function GrantForm({
       )}
       <GrantFields ref={ref} fields={f} onChange={setF} />
       <Feedback error={add.error} notice={add.notice} />
-      <button type="submit" disabled={add.busy}>
+      <button type="submit" aria-label={buttonName} disabled={add.busy}>
         {button}
       </button>
     </form>
@@ -406,16 +409,19 @@ export function GrantList({
   grants,
   ref,
   busy,
+  of,
   onRemove,
 }: {
   grants: Grant[];
+  /** What the bonuses belong to, named to the screen reader where several lists are on one screen (NF-9). */
+  of?: string | undefined;
   ref: ReferenceData;
   busy: boolean;
   onRemove: (grant: Grant) => void;
 }) {
   if (grants.length === 0) return <p className="hint">No bonuses.</p>;
   return (
-    <ul className="grant-list" aria-label="Bonuses">
+    <ul className="grant-list" aria-label={of ? `Bonuses of ${of}` : "Bonuses"}>
       {grants.map((g) => {
         const text = grantText(g, ref);
         return (
@@ -424,7 +430,7 @@ export function GrantList({
             <button
               type="button"
               className="secondary"
-              aria-label={`Remove ${text}`}
+              aria-label={of ? `Remove ${text} from ${of}` : `Remove ${text}`}
               disabled={busy}
               onClick={() => onRemove(g)}
             >
@@ -474,11 +480,14 @@ export function GrantsEditor({
   services,
   target,
   grants,
+  of,
   onChanged,
 }: {
   services: Services;
   target: GrantTarget;
   grants: Grant[];
+  /** What the bonuses belong to, named to the screen reader where several editors are on one screen (NF-9). */
+  of?: string;
   onChanged: () => Promise<void>;
 }) {
   const { store, ref } = services;
@@ -490,6 +499,7 @@ export function GrantsEditor({
         grants={grants}
         ref={ref}
         busy={remove.busy}
+        of={of}
         onRemove={(g) =>
           void remove.run(async () => {
             const removeIt = () => store.removeGrantFrom(target, g.id);
@@ -504,6 +514,7 @@ export function GrantsEditor({
       <Feedback error={remove.error} notice={remove.notice} more={<NewAlerts characters={alerted} />} />
       <GrantForm
         services={services}
+        {...(of ? { label: `Add a bonus to ${of}`, buttonName: `Add bonus to ${of}` } : {})}
         onAdd={async (grant) => {
           await store.addGrant(target, grant);
           await onChanged();

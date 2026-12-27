@@ -80,6 +80,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                   <p>{s.replacement.message}.</p>
                   <button
                     type="button"
+                    aria-label={`Accept the replacement for ${s.name}`}
                     disabled={remove.busy}
                     onClick={() =>
                       void remove.run(async () => {
