@@ -381,7 +381,7 @@ function ImportFile({ services, focused }: { services: Services; focused: boolea
                     </li>
                   ))}
                   {c.changes.map((change, i) => (
-                    <li key={`c${i}`}>Quantity {change}</li>
+                    <li key={`c${i}`}>{change}</li>
                   ))}
                   {c.manualGrants.map((reason, i) => (
                     <li key={`g${i}`}>Adds the manual bonus {reason}</li>
