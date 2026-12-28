@@ -1,7 +1,7 @@
 // AC-1: signing in with an email and password, or with Google; a reset email
 // for a forgotten password. The start screen when no one is signed in.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type { Accounts } from "../../data/accounts";
 import { ValidationError } from "../../errors";
 import { PageTitle } from "../focus";
@@ -10,21 +10,20 @@ import { Feedback, useAction } from "../useAction";
 import { HomeScreenHelp } from "./HomeScreenHelp";
 import { EmailField } from "./common";
 
-/** What the sign-in screen says next time it opens, such as that the account was deleted (AC-5); said once. */
-let saidOnOpening: string | null = null;
-
-/** Has the sign-in screen say `message` the next time it opens; null takes it back. */
-export function sayOnSignIn(message: string | null): void {
-  saidOnOpening = message;
-}
-
-export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy: boolean) => void }) {
+/** `accountDeleted`: opened once the account was deleted (#/sign-in/account-deleted), which it says (AC-5). */
+export function SignIn({
+  accounts,
+  onBusy,
+  accountDeleted = false,
+}: {
+  accounts: Accounts;
+  onBusy: (busy: boolean) => void;
+  accountDeleted?: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   // This screen stays up while signing in (onBusy), so a refusal is shown here.
   const { busy, error, notice, run } = useAction(onBusy);
-  const [opening] = useState(() => saidOnOpening);
-  useEffect(() => sayOnSignIn(null), []);
 
   const signIn = (e: FormEvent) => {
     e.preventDefault();
@@ -49,9 +48,9 @@ export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
     <>
       <PageTitle parts={["Sign in"]} />
       <h1>Sign in</h1>
-      {opening && (
+      {accountDeleted && (
         <p className="notice" role="status">
-          {opening}
+          Your account and everything in it have been deleted.
         </p>
       )}
       <form className="card" onSubmit={signIn}>

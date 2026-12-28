@@ -9,7 +9,6 @@ import { PageTitle } from "../focus";
 import { go, href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction, useLookUp } from "../useAction";
-import { sayOnSignIn } from "./SignIn";
 import { DisplayNameField } from "./SignUpFields";
 
 export function Account({ services }: { services: Services }) {
@@ -49,15 +48,9 @@ export function Account({ services }: { services: Services }) {
   const deleteAccount = (e: FormEvent) => {
     e.preventDefault();
     void remove.run(async () => {
-      // AC-5: said on the sign-in screen, which shows as soon as the account has gone.
-      sayOnSignIn("Your account and everything in it have been deleted.");
-      try {
-        await accounts.deleteAccount(typed);
-      } catch (e) {
-        sayOnSignIn(null);
-        throw e;
-      }
-      go("sign-in");
+      await accounts.deleteAccount(typed);
+      // AC-5: the sign-in screen says the account has gone.
+      go("sign-in/account-deleted");
     });
   };
 

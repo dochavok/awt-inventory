@@ -162,7 +162,13 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   else if (holding === "sign-up" || (!signedIn && route?.screen === "sign-up")) {
     screen = <SignUp accounts={services.accounts} onBusy={hold("sign-up")} />;
   } else if (holding === "sign-in" || !signedIn) {
-    screen = <SignIn accounts={services.accounts} onBusy={hold("sign-in")} />;
+    screen = (
+      <SignIn
+        accounts={services.accounts}
+        onBusy={hold("sign-in")}
+        accountDeleted={route?.screen === "sign-in" && "accountDeleted" in route}
+      />
+    );
   } else if (route?.screen === "account") screen = <Account services={services} />;
   else if (route?.screen === "titles") screen = <Titles services={services} />;
   else if (route?.screen === "new-character") screen = <NewCharacter services={services} />;

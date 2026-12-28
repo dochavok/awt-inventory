@@ -11,6 +11,8 @@ const SIMPLE = ["sign-in", "sign-up", "privacy", "account", "characters", "title
 
 export type Route =
   | { screen: (typeof SIMPLE)[number] | "new-character" }
+  /** The sign-in screen once the account was deleted, which it says (AC-5). */
+  | { screen: "sign-in"; accountDeleted: true }
   | { screen: "character" | "skills" | "history" | "equipment"; id: string }
   | { screen: "category"; id: string; category: ItemCategory }
   | { screen: "entry"; id: string; entryId: string }
@@ -63,6 +65,7 @@ export function parseRoute(hash: string): Route | null {
   if (first === "characters" && second) return characterRoute(second, third, fourth);
   if (third !== undefined) return null;
   if (first === "help") return second ? { screen: "help", page: second } : { screen: "help" };
+  if (first === "sign-in" && second === "account-deleted") return { screen: "sign-in", accountDeleted: true };
   if (first === "export") return second ? { screen: "export", id: second } : { screen: "export" };
   if (first === "import" && second === undefined) return { screen: "export", importing: true };
   if (first === "search" && second === undefined) return { screen: "search" };

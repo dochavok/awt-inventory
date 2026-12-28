@@ -86,8 +86,8 @@ export function Export({
   if (!screen.data) return <Loading error={screen.error} />;
   // An address naming a character that isn't there (deleted on another phone, or a wrong
   // link) says so, rather than quietly offering every character instead.
-  if (id !== undefined && !screen.data.some((c) => c.id === id)) return <CharacterNotFound />;
   const character = screen.data.find((c) => c.id === id);
+  if (id !== undefined && !character) return <CharacterNotFound />;
   return (
     <>
       {/* EX-1: opened from a character's page, a way back to it, as its other screens have. */}
