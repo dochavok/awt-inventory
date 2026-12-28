@@ -10,7 +10,7 @@ Open **Skills** from the character's page. Under **Add a skill**, search the lis
 
 Some skills are printed in several trees, sometimes with different prerequisites in each. Such a skill is listed once, and it's offered first if any of its trees allows it.
 
-Tap a skill to add it: its form opens right under it. With each skill you record **how it was gained** (Starting, Level-up, Quest, Trained under the old system, or Other), the **level** it was gained at, and any notes.
+Tap a skill to add it: its form opens right under it. With each skill you record **how it was gained** (Starting, Level-up, Quest, Trained under the old system, or Other), the **level** it was gained at, and any notes. The level starts at the character's own; choosing Starting sets it to 1, and you can still change it.
 
 ## Warnings, not blocks
 
@@ -66,4 +66,4 @@ You can rework a character's skills yourself at any time, by removing them and a
 
 ## Not in the list?
 
-Skills that aren't in the list can't be added. Use **Not listed? Tell the maintainer** in the skill picker to report a missing or wrong skill: it opens the report form with that kind already chosen. See [Troubleshooting](troubleshooting.md).
+Skills that aren't in the list can't be added. Use **Not listed? Tell the maintainer** in the skill picker to report a missing or wrong skill: it opens the report form with that kind already chosen, the character named, and what you searched for as the subject. You can change any of them. See [Troubleshooting](troubleshooting.md).

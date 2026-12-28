@@ -383,7 +383,9 @@ browserRule(
     await expect(add, `the form for ${rogue.name}, on screen`).toBeInViewport({ ratio: 0.9 });
     await expect(add.getByLabel("How gained"), `the cursor in ${rogue.name}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Starting" });
-    await add.getByLabel("Level gained").fill("1");
+    await expect(add.getByLabel("Level gained"), `${rogue.name}'s Level gained once Starting is chosen`).toHaveValue(
+      "1",
+    );
     await add.getByRole("button", { name: "Add skill" }).click();
     const taken = page.getByRole("list", { name: "Skills taken" }).getByRole("listitem");
     await expect(taken, "Wren's skills").toHaveCount(1);
@@ -453,13 +455,14 @@ browserRule(
     await signUp(page);
     const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
     await openFromCharacter(page, wren, /^Skills/, "Skills");
+    await page.getByLabel("Search skills").fill("Shadow Step");
     await page.getByRole("link", { name: "Not listed? Tell the maintainer" }).click();
     await expect(page.getByRole("heading", { level: 1 }), "the report form").toHaveText("Send a report");
     const kind = page.getByLabel("Kind");
     await expect(kind.locator("option:checked"), "the kind chosen").toHaveText("Missing or wrong skill");
-    await page.getByLabel("Subject").fill("Shadow Step is missing");
+    await expect(page.getByLabel("Subject"), "the subject, from the search").toHaveValue("Shadow Step");
     await page.getByLabel("Message").fill("Made-up report: the list has no Shadow Step.");
-    await page.getByLabel("Character").selectOption({ label: "Wren" });
+    await expect(page.getByLabel("Character").locator("option:checked"), "the character chosen").toHaveText("Wren");
     await page.getByRole("button", { name: "Send report" }).click();
     await expect(page.getByRole("status").filter({ hasText: /report/i }), "the report sent").toContainText(
       /Report \d{8} sent/,
