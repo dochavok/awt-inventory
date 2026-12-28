@@ -383,7 +383,7 @@ browserRule(
     await expect(add, `the form for ${rogue.name}, on screen`).toBeInViewport({ ratio: 0.9 });
     await expect(add.getByLabel("How gained"), `the cursor in ${rogue.name}'s form`).toBeFocused();
     await add.getByLabel("How gained").selectOption({ label: "Starting" });
-    await add.getByLabel("Level gained").fill("1");
+    await expect(add.getByLabel("Level gained"), `${rogue.name}'s Level gained once Starting is chosen`).toHaveValue("1");
     await add.getByRole("button", { name: "Add skill" }).click();
     const taken = page.getByRole("list", { name: "Skills taken" }).getByRole("listitem");
     await expect(taken, "Wren's skills").toHaveCount(1);
