@@ -11,7 +11,8 @@ import type { Services } from "../services";
 import { Feedback, useAction, useLookUp } from "../useAction";
 import { DisplayNameField } from "./SignUpFields";
 
-export function Account({ services }: { services: Services }) {
+/** `onDeleted`: told once the account is deleted, so the sign-in screen can say so (AC-5). */
+export function Account({ services, onDeleted }: { services: Services; onDeleted: () => void }) {
   const { auth, accounts, store } = services;
   const [profile, setProfile] = useState<Profile | null>(null);
   const [name, setName] = useState("");
@@ -50,7 +51,8 @@ export function Account({ services }: { services: Services }) {
     void remove.run(async () => {
       await accounts.deleteAccount(typed);
       // AC-5: the sign-in screen says the account has gone.
-      go("sign-in/account-deleted");
+      onDeleted();
+      go("sign-in");
     });
   };
 

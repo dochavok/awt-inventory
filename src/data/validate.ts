@@ -263,7 +263,14 @@ function referenceId(
 ) {
   const found = list.find((x) => x.id === value);
   if (!found || (found.retired && value !== kept))
-    throw new ValidationError(field, `${String(value)} isn't a ${label} that can be chosen.`);
+    throw new ValidationError(
+      field,
+      // IM-1: says what can be, for a file filled in by hand.
+      `${String(value)} isn't a ${label} that can be chosen: use one of ${list
+        .filter((x) => !x.retired)
+        .map((x) => x.id)
+        .join(", ")}.`,
+    );
   return found.id;
 }
 
@@ -389,7 +396,11 @@ export function grant(input: unknown, ref: ReferenceData): NewGrant {
   const g = input as Record<string, unknown>;
   const kind = g.kind as NewGrant["kind"];
   if (typeof kind !== "string" || !Object.hasOwn(GRANT_FIELDS, kind)) {
-    throw new ValidationError("grants", `${String(g.kind)} isn't a kind of bonus.`, "kind");
+    throw new ValidationError(
+      "grants",
+      `${String(g.kind)} isn't a kind of bonus: use one of ${Object.keys(GRANT_FIELDS).join(", ")}.`,
+      "kind",
+    );
   }
   const allowed = new Set(["kind", "condition", "id", ...GRANT_FIELDS[kind]]);
   for (const [field, value] of Object.entries(g)) {

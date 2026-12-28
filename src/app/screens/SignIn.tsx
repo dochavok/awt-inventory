@@ -10,7 +10,7 @@ import { Feedback, useAction } from "../useAction";
 import { HomeScreenHelp } from "./HomeScreenHelp";
 import { EmailField } from "./common";
 
-/** `accountDeleted`: opened once the account was deleted (#/sign-in/account-deleted), which it says (AC-5). */
+/** `accountDeleted`: the account was just deleted, which it says (AC-5). */
 export function SignIn({
   accounts,
   onBusy,

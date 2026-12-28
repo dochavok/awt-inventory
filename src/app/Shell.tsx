@@ -224,6 +224,9 @@ export function RefusedNotices({ subscribe }: { subscribe: (listener: (c: Refuse
  * sign out, and tried again whenever the app is back in view.
  * `onChange` lets the screen start afresh once the profile is made, or first refused (`refused`).
  */
+/** What I've verified it says once it finds the email verified (AC-1). */
+const CONFIRMED = "Email confirmed. You can save to your account now.";
+
 export function VerifyEmail({
   auth,
   accounts,
@@ -313,7 +316,8 @@ export function VerifyEmail({
 
   // AC-1: once I've verified it finds the email verified, the notice gives way to a message saying
   // so, until the player moves to another screen.
-  const confirmed = user?.provider === "password" && user.emailVerified ? verify.notice : null;
+  const confirmed =
+    user?.provider === "password" && user.emailVerified && verify.notice === CONFIRMED ? CONFIRMED : null;
   const { clear } = verify;
   useEffect(() => {
     if (!confirmed) return;
@@ -373,7 +377,7 @@ export function VerifyEmail({
             void verify.run(async () => {
               const latest = await recheck();
               if (!latest?.emailVerified) return "Not verified yet. Check for the email, then try again.";
-              return "Email confirmed. You can save to your account now.";
+              return CONFIRMED;
             })
           }
         >
