@@ -54,7 +54,7 @@ Trading, unequipping or deleting a source takes its bonuses away at once.
 
 The character's page shows its totals, worked out again after every change:
 
-- the **class bonus**, under its own name: Combat Bonus (Warrior), Arcane Bonus (Mage) or Stealth Bonus (Rogue). From level 10 a Rogue's Stealth Bonus is dice plus a number, such as 1d4 + 3, and it's always shown that way;
+- the **class bonus**, under its own name: Combat Bonus (Warrior), Arcane Bonus (Mage) or Stealth Bonus (Rogue). From level 10 a Rogue's Stealth Bonus is dice plus a number, such as 1d4 + 3, and it's always shown that way on its own line. Only its number counts in CM, so CM's lines show "Stealth Bonus 3 (its 1d4 is in the combat dice)";
 - **CM**: the class bonus's number plus every CM bonus that counts, with a line for each kind of source: class bonus, Armor, Weapons, Skills, Ally, Items, Titles, Other (manual bonuses);
 - **Mitigation**, the hearts taken off each hit, and **Max hearts**, from the level chart plus bonuses;
 - the **combat dice**: the level chart's, then each extra die with where it comes from. A Rogue's Stealth Bonus dice are rolled with them;
