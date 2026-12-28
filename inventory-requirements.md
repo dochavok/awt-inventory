@@ -199,7 +199,7 @@ A skill in several trees is checked against each of them, and the app gives the 
 
 **SK-4 · Must · M2: Removing.** A skill can be hard-deleted, like any entry (IN-15). Skills can't be marked used or traded.
 
-**SK-5 · Must · M2: Not listed.** The skill picker's *Not listed? Tell the maintainer* link opens the report form (SP-1) with *missing or wrong skill* already chosen. In M2, before SP-1 exists, it says "coming soon". Skills that aren't in the list can't be added.
+**SK-5 · Must · M2: Not listed.** The skill picker's *Not listed? Tell the maintainer* link opens the report form (SP-1) with *missing or wrong skill* already chosen. The report names the character whose skills it came from, and its subject is what was typed in the picker's search, if anything; the user can change both. In M2, before SP-1 exists, it says "coming soon". Skills that aren't in the list can't be added.
 
 **SK-6 · Should · M4: Record check.** For each level up to the character's level, the level chart says whether that class gains a skill or spell. The app lists levels where the chart gives one but no skill has that *Level gained*, e.g. "Level 17: no skill recorded". This is information only, never a block.
 
