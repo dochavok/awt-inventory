@@ -364,7 +364,8 @@ browserRule(
 
     await page.goto(`/#/characters/${wren}`);
     await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on Wren's page");
-    await expect(page.getByRole("heading", { level: 1 }), "the print and export screen").toHaveText("Print and export");
+    await expect(page.getByRole("heading", { level: 1 }), "the print and export screen").toHaveText("Print or export");
+    await expect(page.getByRole("link", { name: "← Wren" }), "the way back to Wren").toBeVisible();
     await expect(
       sheetForm(page).getByLabel("Characters").locator("option:checked"),
       "the character chosen from Wren's page",
@@ -396,7 +397,7 @@ browserRule(
 
     await page.getByRole("link", { name: "Account" }).click();
     await tap(page.getByRole("link", { name: "Print or export" }), "the print or export link on the account page");
-    await expect(page.getByRole("heading", { level: 1 }), "the print and export screen").toHaveText("Print and export");
+    await expect(page.getByRole("heading", { level: 1 }), "the print and export screen").toHaveText("Print or export");
     const pdf = await savePdf(page, { character: "All characters (not retired)", paper: "Letter" });
     expect(pdf.name, "the PDF's file name").toBe(`AWT-characters-${await todayInName(page)}.pdf`);
     const pages = await pdfPageTexts(pdf.bytes);
@@ -587,8 +588,8 @@ browserRule(
     const screens: [string, string, string, (() => Promise<void>) | null][] = [
       ["a character's search", `/#/characters/${wren}/search`, "Search", () => searchBox(page).fill("draught")],
       ["the search across characters", "/#/search", "Search", () => searchBox(page).fill("draught")],
-      ["the print and export screen", `/#/export/${wren}`, "Print and export", () => savePdf(page).then(() => {})],
-      ["the print and export screen for everyone", "/#/export", "Print and export", null],
+      ["the print and export screen", `/#/export/${wren}`, "Print or export", () => savePdf(page).then(() => {})],
+      ["the print and export screen for everyone", "/#/export", "Print or export", null],
       ["a filtered category", `/#/characters/${wren}/weapons`, "Weapons", null],
     ];
     for (const [what, address, heading, fill] of screens) {

@@ -807,7 +807,7 @@ browserRule(
       ["Brin's armor", `/#/characters/${brin}/armor`, "Armor · Brin · AWT Inventory"],
       ["Brin's skills", `/#/characters/${brin}/skills`, "Skills · Brin · AWT Inventory"],
       ["Spare Cloak's page", `/${entryAddress}`, "Spare Cloak · Brin · AWT Inventory"],
-      ["Brin's printable sheet and export", `/#/export/${brin}`, "Print and export · Brin · AWT Inventory"],
+      ["Brin's printable sheet and export", `/#/export/${brin}`, "Print or export · Brin · AWT Inventory"],
     ];
     for (const [what, address, title] of screens) {
       await page.goto(address);
