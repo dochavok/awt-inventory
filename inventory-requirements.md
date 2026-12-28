@@ -274,7 +274,7 @@ A grant in the skill list (SK-7) can belong to a **group**, such as the Holy Die
 
 ### 8.2 Totals
 
-**GR-7 · Must · M4: Class bonus.** The character's class bonus comes from the level chart for its class and level, under the class's own name: Combat Bonus (Warrior), Arcane Bonus (Mage), Stealth Bonus (Rogue). It's shown on its own line. From level 10, a Rogue's Stealth Bonus is dice plus a number, and it's always shown that way, never as one number: e.g. *Stealth Bonus 1d4 + 3*.
+**GR-7 · Must · M4: Class bonus.** The character's class bonus comes from the level chart for its class and level, under the class's own name: Combat Bonus (Warrior), Arcane Bonus (Mage), Stealth Bonus (Rogue). It's shown on its own line. From level 10, a Rogue's Stealth Bonus is dice plus a number, and it's always shown that way on its own line, never as one number: e.g. *Stealth Bonus 1d4 + 3*. In CM's lines (GR-8, GR-12), where only its number counts, it shows that number and where its dice went: e.g. *Stealth Bonus 3 (its 1d4 is in the combat dice)*.
 
 **GR-8 · Must · M4: CM.** Total CM is the class bonus plus every CM grant that counts and isn't situational. It's shown with one line per source, in this order: class bonus, Armor, Weapons, Skills, Ally, Items, Titles, Other (manual). Lines that are zero are hidden. The class bonus's number counts in the total; its dice, if it has any, are rolled with the combat dice (GR-11). Until Q12 is answered, every class's bonus counts in CM.
 *Example:* Combat Bonus 63, Armor 71, Weapons 15, Skills 11, Ally 10 → **Total CM 170**.
