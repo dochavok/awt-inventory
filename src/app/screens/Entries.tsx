@@ -122,21 +122,7 @@ export function Category({ services, id, category }: { services: Services; id: s
       <h1>{categoryName(category)}</h1>
       <UndoBar at={categoryAddress(character.id, category)} onUndone={reload} />
       <Feedback error={action.error} notice={action.notice} />
-      <Filters category={category} choices={choices} filter={active} onChange={setFilter} />
-      {items.length === 0 ? (
-        <p className="hint">Nothing here yet.</p>
-      ) : shown.length === 0 ? (
-        <p className="hint">Nothing matches these filters.</p>
-      ) : (
-        <EntryList
-          category={category}
-          items={shown}
-          busy={action.busy}
-          onUsed={used}
-          onEquip={equip}
-          onUnequip={unequip}
-        />
-      )}
+      {/* At the top, so a long list needn't be scrolled past to add to it. */}
       {panels.open === "add" ? (
         <InPlace onCancel={panels.cancel}>
           <EntryForm
@@ -159,6 +145,21 @@ export function Category({ services, id, category }: { services: Services; id: s
             Add an entry
           </button>
         </p>
+      )}
+      <Filters category={category} choices={choices} filter={active} onChange={setFilter} />
+      {items.length === 0 ? (
+        <p className="hint">Nothing here yet.</p>
+      ) : shown.length === 0 ? (
+        <p className="hint">Nothing matches these filters.</p>
+      ) : (
+        <EntryList
+          category={category}
+          items={shown}
+          busy={action.busy}
+          onUsed={used}
+          onEquip={equip}
+          onUnequip={unequip}
+        />
       )}
     </>
   );

@@ -80,6 +80,7 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                   <p>{s.replacement.message}.</p>
                   <button
                     type="button"
+                    aria-label={`Accept the replacement for ${s.name}`}
                     disabled={remove.busy}
                     onClick={() =>
                       void remove.run(async () => {
@@ -128,7 +129,13 @@ export function Skills({ services, id }: { services: Services; id: string }) {
                   </div>
                 </InPlace>
               ) : (
-                <button type="button" className="secondary" disabled={remove.busy} {...removing.opener(s.entryId)}>
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-label={`Remove ${s.name}`}
+                  disabled={remove.busy}
+                  {...removing.opener(s.entryId)}
+                >
                   Remove
                 </button>
               )}

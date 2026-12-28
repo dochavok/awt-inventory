@@ -4,7 +4,7 @@ reviewed: 2026-12-09
 
 ## Search
 
-On a character's page, tap **Search** to look through that character's entries in every category, skills included, by name, description and notes. Results update as you type. Each shows its category, and where the words were found if not in the name. Tap a result to open it.
+On a character's page, tap **Search** to look through that character's entries in every category, skills included, by name, description and notes. Results update as you type, with how many there are above them. Each shows its category, and where the words were found if not in the name. Tap a result to open it.
 
 Tick **Search all my characters** to look through all of them, retired ones included; each result then names its character. **Search all characters** on your characters list starts there.
 

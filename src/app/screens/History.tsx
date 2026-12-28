@@ -72,13 +72,20 @@ export function History({ services, id }: { services: Services; id: string }) {
               <p>
                 <strong className="name">{r.summary}</strong>
               </p>
-              {r.note && <p className="notes">{r.note}</p>}
+              {r.note && (
+                <p className="notes">
+                  {/* IN-14: a trade's or gift's note is who it went to. */}
+                  {(r.event === "traded" || r.event === "given-away") && "To: "}
+                  {r.note}
+                </p>
+              )}
               {r.source && <p className="hint">From: {r.source}</p>}
               {r.link &&
                 // Only web addresses are links (IN-11); anything else stays text.
                 (isWebLink(r.link) ? (
                   <p>
-                    <a href={r.link} target="_blank" rel="noopener noreferrer">
+                    {/* NF-9: each record's link and Restore name their record. */}
+                    <a href={r.link} target="_blank" rel="noopener noreferrer" aria-label={`Link for ${r.summary}`}>
                       Link
                     </a>
                   </p>
@@ -89,6 +96,7 @@ export function History({ services, id }: { services: Services; id: string }) {
                 <button
                   type="button"
                   className="secondary"
+                  aria-label={`Restore ${r.summary}`}
                   disabled={action.busy}
                   onClick={() =>
                     void action.run(async () => {

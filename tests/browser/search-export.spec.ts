@@ -61,6 +61,9 @@ async function retire(page: Page, characterId: string, name: string): Promise<vo
 /** The search results listed. */
 const results = (page: Page) => page.getByRole("list", { name: "Results" }).getByRole("listitem");
 
+/** The number of search results, as the screen reader is told it (SE-1). */
+const resultCount = (page: Page) => page.getByRole("status").filter({ hasText: /result/i });
+
 /** The search box on a search screen. */
 const searchBox = (page: Page) => page.getByRole("searchbox", { name: "Search" });
 
@@ -163,6 +166,7 @@ browserRule(
       /Dusk Tonic.*Consumables/s,
       /Duskfang.*Weapons/s,
     ]);
+    await expect(resultCount(page), `the count of Wren's results for "dusk"`).toHaveText("2 results");
     await searchBox(page).fill("fang");
     // Twin Fangs starts a word with "fang"; Duskfang has it inside a word (SE-1).
     await expect(results(page), `Wren's results for "fang", in order`).toHaveText([
@@ -173,7 +177,7 @@ browserRule(
     await expect(results(page), `Wren's results for "fangs"`).toHaveText([/Twin Fangs/]);
     await searchBox(page).fill("nothing like it");
     await expect(results(page), `Wren's results for "nothing like it"`).toHaveCount(0);
-    await expect(page.getByRole("main"), "the search screen with no results").toContainText(/no results/i);
+    await expect(resultCount(page), "the count with no results").toHaveText("No results.");
 
     await searchBox(page).fill("duskf");
     await results(page)

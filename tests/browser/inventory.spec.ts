@@ -333,7 +333,7 @@ browserRule(
     await openFromCharacter(page, wren, /^History/, "History");
     await expect(historyRecords(page), "Wren's history").toHaveText([
       /Gave away 3 × Moonpetal/,
-      /Traded 2 × Moonpetal.*Cass/s,
+      /Traded 2 × Moonpetal.*To: Cass/s,
       /Acquired 5 × Moonpetal/,
     ]);
   },
