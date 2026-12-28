@@ -308,7 +308,7 @@ rule(
 
 rule(
   { req: ["EX-1", "GR-7", "GR-11"], q: ["Q12"], m: "M4" },
-  "a Rogue's Stealth Bonus with dice is shown on the sheet as dice plus its number, and its dice with the combat dice",
+  "a Rogue's Stealth Bonus with dice counts its number in CM on the sheet, saying its dice are with the combat dice",
   async () => {
     const w = world();
     const row = w.ref.levelChart.Rogue.levels.find((l) => l.level === 8)!;
@@ -325,7 +325,7 @@ rule(
     expect(
       total("CM")?.lines.map((l) => [l.label, l.value]),
       "Brin's CM lines on the sheet",
-    ).toEqual([["Stealth Bonus", "1d4 + 16"]]);
+    ).toEqual([["Stealth Bonus", "16 (its 1d4 is in the combat dice)"]]);
     expect(total("Combat dice")?.value, "Brin's combat dice on the sheet").toBe("1d20 + 1d4 + 1d4 (Stealth Bonus)");
   },
 );

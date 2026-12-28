@@ -10,7 +10,16 @@ import { Feedback, useAction } from "../useAction";
 import { HomeScreenHelp } from "./HomeScreenHelp";
 import { EmailField } from "./common";
 
-export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy: boolean) => void }) {
+/** `accountDeleted`: the account was just deleted, which it says (AC-5). */
+export function SignIn({
+  accounts,
+  onBusy,
+  accountDeleted = false,
+}: {
+  accounts: Accounts;
+  onBusy: (busy: boolean) => void;
+  accountDeleted?: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   // This screen stays up while signing in (onBusy), so a refusal is shown here.
@@ -39,6 +48,11 @@ export function SignIn({ accounts, onBusy }: { accounts: Accounts; onBusy: (busy
     <>
       <PageTitle parts={["Sign in"]} />
       <h1>Sign in</h1>
+      {accountDeleted && (
+        <p className="notice" role="status">
+          Your account and everything in it have been deleted.
+        </p>
+      )}
       <form className="card" onSubmit={signIn}>
         <EmailField value={email} onChange={setEmail} />
         <label>

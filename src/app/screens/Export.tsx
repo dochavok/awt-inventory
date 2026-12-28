@@ -1,4 +1,4 @@
-// Print and export (section 10.2): the printable sheet as a PDF, for one
+// Print or export (section 10.2): the printable sheet as a PDF, for one
 // character or every one that isn't retired (EX-1), saved to the phone's files
 // (EX-2) and dated on every page (EX-3); and one JSON file with everything in
 // the account (EX-4). Both are made on the phone, so they work without signal
@@ -20,7 +20,7 @@ import { focusOn, PageTitle } from "../focus";
 import { href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
-import { CharacterNotFound, Hinted, Loading, useScreenData } from "./common";
+import { BackTo, CharacterNotFound, Hinted, Loading, useScreenData } from "./common";
 
 /** A file made on the phone, ready to save. */
 interface Made {
@@ -86,11 +86,14 @@ export function Export({
   if (!screen.data) return <Loading error={screen.error} />;
   // An address naming a character that isn't there (deleted on another phone, or a wrong
   // link) says so, rather than quietly offering every character instead.
-  if (id !== undefined && !screen.data.some((c) => c.id === id)) return <CharacterNotFound />;
+  const character = screen.data.find((c) => c.id === id);
+  if (id !== undefined && !character) return <CharacterNotFound />;
   return (
     <>
-      <PageTitle parts={["Print and export", screen.data.find((c) => c.id === id)?.name]} />
-      <h1>Print and export</h1>
+      {/* EX-1: opened from a character's page, a way back to it, as its other screens have. */}
+      {character && <BackTo character={character} />}
+      <PageTitle parts={["Print or export", character?.name]} />
+      <h1>Print or export</h1>
       <PrintableSheet services={services} characters={screen.data} chosen={id} />
       <JsonExport services={services} />
       <ImportFile services={services} focused={importing} />
@@ -193,9 +196,9 @@ function JsonExport({ services }: { services: Services }) {
     <form className="card" aria-labelledby="json-title" onSubmit={submit}>
       <h2 id="json-title">JSON export</h2>
       <p>
-        One file with everything in your account: characters, entries, titles and history. Keep a copy, or load it into
-        a spreadsheet. The guide&apos;s <a href={href("help/search-and-export")}>Search and export</a> page describes
-        the format.
+        One file with everything in your account, a backup: characters, entries, titles and history. Keep a copy, or
+        load it into a spreadsheet. The guide&apos;s <a href={href("help/search-and-export")}>Search and export</a> page
+        describes the format.
       </p>
       <Feedback error={make.error} notice={null} />
       <button type="submit" disabled={make.busy}>
@@ -381,7 +384,7 @@ function ImportFile({ services, focused }: { services: Services; focused: boolea
                     </li>
                   ))}
                   {c.changes.map((change, i) => (
-                    <li key={`c${i}`}>Quantity {change}</li>
+                    <li key={`c${i}`}>{change}</li>
                   ))}
                   {c.manualGrants.map((reason, i) => (
                     <li key={`g${i}`}>Adds the manual bonus {reason}</li>

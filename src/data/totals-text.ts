@@ -3,7 +3,7 @@
 // EQ-5, EQ-7), for the printable sheet (EX-1) and the screens.
 // No PDF code here, so the screens can use it without pulling in the sheet's.
 
-import { classBonusShown, dieSourceName, sourceName } from "../rules/totals";
+import { dieSourceName, sourceName } from "../rules/totals";
 import {
   PERMISSION_NAMES,
   type ArcaneState,
@@ -67,6 +67,14 @@ const damageSource = (d: Pick<DamageLine, "source" | "condition">) =>
   [sourceLabel(d.source), ...(d.condition ? [d.condition] : [])].join(", ");
 
 /**
+ * The class bonus in CM's lines (GR-7, GR-8): only its number counts there, so with dice it says
+ * where they went, e.g. "3 (its 1d4 is in the combat dice)". Its own line keeps dice plus number.
+ */
+function classBonusInCm(classBonus: Totals["classBonus"]): number | string {
+  return classBonus.dice ? `${classBonus.value} (its ${classBonus.dice} is in the combat dice)` : classBonus.value;
+}
+
+/**
  * One grant in a total (GR-12): its source, its category and its amount, and its
  * condition if it's situational, e.g. "Wanderer's Mail · Armor · +3 · vs Undead".
  */
@@ -74,7 +82,7 @@ export function grantLineText(line: GrantLine, classBonus: Totals["classBonus"])
   const isClassBonus = line.group === "class-bonus";
   const source = isClassBonus ? classBonus.name : sourceName(line.source);
   const group = GROUP_NAMES[line.group];
-  const amount = isClassBonus && classBonus.dice ? classBonusShown(classBonus) : `+${line.amount}`;
+  const amount = isClassBonus ? `+${classBonusInCm(classBonus)}` : `+${line.amount}`;
   const parts = source === group ? [source, amount] : [source, group, amount];
   if (line.condition) parts.push(line.condition);
   return parts.join(" · ");
@@ -191,7 +199,7 @@ export function totalRows(totals: Totals): {
     value: total.value,
     lines: total.lines.map((l) =>
       l.group === "class-bonus"
-        ? { label: classBonus.name, value: classBonusShown(classBonus) }
+        ? { label: classBonus.name, value: classBonusInCm(classBonus) }
         : { label: GROUP_NAMES[l.group], value: l.value },
     ),
     situational: total.situational.map((g) => grantLineText(g, classBonus)),

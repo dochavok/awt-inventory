@@ -7,7 +7,7 @@ Import adds characters, entries, manual bonuses and titles to your account from 
 ## Importing a file
 
 1. On your characters list or your account page, tap **Import from a file**. (It's the **Import** section of the **Print or export** screen.)
-2. Tap **Choose a file** and choose the file. It can be up to 5 MB.
+2. Under **File to import**, tap **Choose a file** and choose the file. It can be up to 5 MB.
 3. The app checks the whole file first. If anything in it is wrong, it lists every problem, naming the character and entry each belongs to (for example "Wren, Short Sword: hands must be 1 or 2"), and imports nothing. Fix the file and choose it again.
 4. Otherwise it shows what the import will do for each character: what it adds, which quantities change (for example "Healing Potion 3 → 4"), and the titles and manual bonuses it adds. Tap **Import** to store it.
 

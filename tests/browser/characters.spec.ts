@@ -322,6 +322,10 @@ browserRule(
       await expect(verified, "the first phone's button to pick up the verified email").toBeVisible();
       await verified.click();
       await expect(verified, "the verification notice once verified").toBeHidden({ timeout: 10_000 });
+      await expect(
+        page.getByRole("status").filter({ hasText: "Email confirmed" }),
+        "the message once verified",
+      ).toHaveText("Email confirmed. You can save to your account now.");
       await page.getByRole("link", { name: "Account" }).click();
       await expect(page.getByLabel("Display name", { exact: true }), "the display name on the first phone").toHaveValue(
         "Wren Elsewhere",

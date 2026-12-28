@@ -153,7 +153,9 @@ rule(
 rule({ req: ["IM-1"], ...M5 }, "an armor without its slot kind is a problem naming it", async () => {
   const { store } = await emptyAccount();
   const preview = await store.previewImport(json(wrenFile([{ category: "armor", name: "Dusk Cloak" }])));
-  expect(preview.problems, "problems in Wren's file").toEqual(["Wren, Dusk Cloak: slot kind is required"]);
+  expect(preview.problems, "problems in Wren's file").toEqual([
+    "Wren, Dusk Cloak: slot kind is required: use one of head, chest, shoulder, neck, back, glove-arm, ring-right, ring-left, pants, belt, boot, relic, tail, main-hand, off-hand",
+  ]);
 });
 
 rule(

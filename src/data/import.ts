@@ -644,7 +644,9 @@ function itemFields(
   }
   if (category === "armor") {
     if (input.slotKind === undefined || input.slotKind === null || input.slotKind === "") {
-      return "slot kind is required";
+      // IM-1: a missing choice lists the values allowed.
+      const allowed = ref.slotKinds.filter((k) => !k.retired).map((k) => k.id);
+      return `slot kind is required: use one of ${allowed.join(", ")}`;
     }
     input.slotKind = referenceChoice(input.slotKind, ref.slotKinds);
   }

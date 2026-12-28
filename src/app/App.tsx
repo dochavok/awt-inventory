@@ -137,6 +137,12 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
 
   const inApp = ready && signedIn && holding === null;
 
+  // AC-5: once the account is deleted, the sign-in screen says so, until someone signs in.
+  const [accountDeleted, setAccountDeleted] = useState(false);
+  useEffect(() => {
+    if (inApp) setAccountDeleted(false);
+  }, [inApp]);
+
   // NF-9: moving to another screen (a new address, a refusal or a finished profile starting it
   // afresh, or signing in or out) puts focus on its heading, so the screen reader reads it out; not
   // as the app opens, when the phone reads the page title. Help and privacy show the same page
@@ -162,8 +168,9 @@ export function App({ services, newVersion }: { services: Services; newVersion?:
   else if (holding === "sign-up" || (!signedIn && route?.screen === "sign-up")) {
     screen = <SignUp accounts={services.accounts} onBusy={hold("sign-up")} />;
   } else if (holding === "sign-in" || !signedIn) {
-    screen = <SignIn accounts={services.accounts} onBusy={hold("sign-in")} />;
-  } else if (route?.screen === "account") screen = <Account services={services} />;
+    screen = <SignIn accounts={services.accounts} onBusy={hold("sign-in")} accountDeleted={accountDeleted} />;
+  } else if (route?.screen === "account")
+    screen = <Account services={services} onDeleted={() => setAccountDeleted(true)} />;
   else if (route?.screen === "titles") screen = <Titles services={services} />;
   else if (route?.screen === "new-character") screen = <NewCharacter services={services} />;
   else if (route?.screen === "character") screen = <CharacterPage services={services} id={route.id} />;

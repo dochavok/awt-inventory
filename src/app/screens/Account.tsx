@@ -6,12 +6,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Profile } from "../../data/types";
 import { NotFoundError } from "../../errors";
 import { PageTitle } from "../focus";
-import { href } from "../router";
+import { go, href } from "../router";
 import type { Services } from "../services";
 import { Feedback, useAction, useLookUp } from "../useAction";
 import { DisplayNameField } from "./SignUpFields";
 
-export function Account({ services }: { services: Services }) {
+/** `onDeleted`: told once the account is deleted, so the sign-in screen can say so (AC-5). */
+export function Account({ services, onDeleted }: { services: Services; onDeleted: () => void }) {
   const { auth, accounts, store } = services;
   const [profile, setProfile] = useState<Profile | null>(null);
   const [name, setName] = useState("");
@@ -49,6 +50,9 @@ export function Account({ services }: { services: Services }) {
     e.preventDefault();
     void remove.run(async () => {
       await accounts.deleteAccount(typed);
+      // AC-5: the sign-in screen says the account has gone.
+      onDeleted();
+      go("sign-in");
     });
   };
 
