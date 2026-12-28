@@ -88,7 +88,7 @@ Every user is a player and has the same abilities. There's no DM or admin role i
 - the app is provided as is, may change or shut down, and data could be lost, so users are encouraged to keep their own export (section 10);
 - deleting an account is permanent (AC-5).
 
-**AC-5 · Must · M2: Deleting an account.** A user can delete their own account. After confirmation (typing their display name), every character, entry, title, history record and to-do task in it is removed permanently. Nothing is kept or retired.
+**AC-5 · Must · M2: Deleting an account.** A user can delete their own account. After confirmation (typing their display name), every character, entry, title, history record and to-do task in it is removed permanently. Nothing is kept or retired. Afterwards the app shows the sign-in screen, saying the account and everything in it have been deleted.
 
 ### 3.2 Privacy
 
