@@ -31,7 +31,8 @@ export const href = (path: string): string => `#/${path}`;
 /** SK-5: the report form for a missing skill, naming the character and with what was searched for as its subject. */
 export function missingSkillReport(characterId: string, search: string): string {
   const query = new URLSearchParams({ character: characterId });
-  if (search.trim()) query.set("subject", search.trim());
+  const subject = search.trim();
+  if (subject) query.set("subject", subject);
   return href(`report/missing-skill?${query.toString()}`);
 }
 
@@ -68,6 +69,7 @@ export function parseRoute(hash: string): Route | null {
   if (first === "report") {
     const characterId = query?.get("character");
     const subject = query?.get("subject");
+    // Spread only when present: an optional route field is never set to undefined.
     const details = { ...(characterId && { characterId }), ...(subject && { subject }) };
     if (second === undefined) return { screen: "report", ...details };
     return (REPORT_KINDS as readonly string[]).includes(second)
