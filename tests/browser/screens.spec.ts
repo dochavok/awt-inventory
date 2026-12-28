@@ -1198,7 +1198,7 @@ browserRule(
       ["the account page", "/#/account", /your account/i],
       ["the privacy note", "/#/privacy", /privacy/i],
       ["the report form", "/#/report", /send a report/i],
-      ["the print and export screen", `/#/export/${brin}`, /print and export/i],
+      ["the print and export screen", `/#/export/${brin}`, /print or export/i],
       ["a help page, signed in", "/#/help/characters-and-titles", /characters and titles/i],
     ]);
     expect(found, "what's smaller than 44 by 44 pixels to tap").toEqual([]);
@@ -1285,7 +1285,7 @@ browserRule(
     await signUp(page);
     const wren = await addCharacter(page, { name: "Wren", className: "Rogue", level: 3 });
     await page.goto(`/#/export/${wren}`);
-    await expect(page.getByRole("heading", { level: 1, name: /print and export/i }), "the export screen").toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /print or export/i }), "the export screen").toBeVisible();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%";
     });
