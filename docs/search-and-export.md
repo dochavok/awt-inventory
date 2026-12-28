@@ -18,7 +18,7 @@ A category's list can be filtered by rarity and by item family, and by what's eq
 
 ## The printable sheet
 
-Tap **Print or export** on a character's page or on your account page. Choose one character, or all characters that aren't retired, and Letter or A4 paper, then tap **Create PDF** and **Save**.
+Tap **Print or export** on a character's page or on your account page; opened from a character, it links back to it at the top. Choose one character, or all characters that aren't retired, and Letter or A4 paper, then tap **Create PDF** and **Save**.
 
 For each character, the sheet shows:
 
@@ -37,7 +37,7 @@ Save the PDF to your phone's files (on iPhone, the Files app) to open it later w
 
 ## The JSON export
 
-On the same screen, tap **Create JSON file** and **Save** to download one file with everything in your account: characters, entries, bonuses, titles and history. Keep a copy: the app may change or shut down. A JSON export can be imported again, into this account or another: see [Importing](importing.md).
+On the same screen, tap **Create JSON file** and **Save** to download one file with everything in your account, a backup: characters, entries, bonuses, titles and history. Keep a copy: the app may change or shut down. A JSON export can be imported again, into this account or another: see [Importing](importing.md).
 
 The file's `formatVersion` says which version of the format it uses. Field names are stable and readable, so tools such as Excel's Power Query can load it. If a field is ever renamed, `formatVersion` changes too.
 
