@@ -311,6 +311,16 @@ export function VerifyEmail({
   const refusedCard = useRef<HTMLDivElement>(null);
   useTakeLostFocus(refusedCard, refused);
 
+  // AC-1: once I've verified it finds the email verified, the notice gives way to a message saying
+  // so, until the player moves to another screen.
+  const confirmed = user?.provider === "password" && user.emailVerified ? verify.notice : null;
+  const { clear } = verify;
+  useEffect(() => {
+    if (!confirmed) return;
+    window.addEventListener("hashchange", clear);
+    return () => window.removeEventListener("hashchange", clear);
+  }, [confirmed, clear]);
+
   if (refused) {
     return (
       <div ref={refusedCard} className="card error-card" role="alert">
@@ -332,6 +342,7 @@ export function VerifyEmail({
       />
     );
   }
+  if (confirmed) return <Feedback error={null} notice={confirmed} />;
   if (!user || user.provider !== "password" || user.emailVerified) return null;
   return (
     <section className="card note" aria-labelledby="verify-title">
@@ -362,6 +373,7 @@ export function VerifyEmail({
             void verify.run(async () => {
               const latest = await recheck();
               if (!latest?.emailVerified) return "Not verified yet. Check for the email, then try again.";
+              return "Email confirmed. You can save to your account now.";
             })
           }
         >

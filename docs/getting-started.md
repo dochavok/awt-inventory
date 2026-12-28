@@ -12,7 +12,7 @@ Anyone can create an account. Now and then the maintainer may close sign-up for 
 2. Choose a **display name**. It's the only thing about you other players ever see, and only if you list something for trade. No real name is needed.
 3. Sign up with an email address and a password of at least 12 characters, or with your Google account.
 4. Read and accept the [terms of use](terms-of-use.md). The [privacy note](privacy.md) says what's stored and who can see it.
-5. With an email address, open the link the app emails you, then choose **I've verified it**. Your account is made then: until your email is verified, nothing can be saved. If you finish on another phone, or after resetting your password, the app asks for your display name and the terms again.
+5. With an email address, open the link the app emails you, then choose **I've verified it**. The app says "Email confirmed", and your account is made then: until your email is verified, nothing can be saved. If you finish on another phone, or after resetting your password, the app asks for your display name and the terms again.
 
 ## Signing in
 
