@@ -11,20 +11,37 @@ import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { Hinted, TextField } from "./common";
 
-export function ReportForm({ services, kind: chosen }: { services: Services; kind?: ReportKind | undefined }) {
+export function ReportForm({
+  services,
+  kind: chosen,
+  characterId: about,
+  subject: searched,
+}: {
+  services: Services;
+  kind?: ReportKind | undefined;
+  /** SK-5: the character the report came from, chosen to start with. */
+  characterId?: string | undefined;
+  /** SK-5: what was searched for, as the subject to start with. */
+  subject?: string | undefined;
+}) {
   const { store } = services;
   const [kind, setKind] = useState<ReportKind>(chosen ?? "bug");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState((searched ?? "").slice(0, LIMITS.reportSubject));
   const [message, setMessage] = useState("");
-  const [characterId, setCharacterId] = useState("");
+  const [characterId, setCharacterId] = useState(about ?? "");
   const [characters, setCharacters] = useState<Character[]>([]);
   const send = useAction();
 
   useEffect(() => {
     // The characters to choose from; without them, a report can still be sent.
     void Promise.all([store.listCharacters("main"), store.listCharacters("retired")]).then(
-      ([main, retired]) => setCharacters([...main, ...retired]),
-      () => undefined,
+      ([main, retired]) => {
+        const all = [...main, ...retired];
+        setCharacters(all);
+        // A character that isn't the user's (any more) isn't named: the list shows None.
+        setCharacterId((id) => (all.some((c) => c.id === id) ? id : ""));
+      },
+      () => setCharacterId(""),
     );
     // Read once when the form opens.
   }, []);

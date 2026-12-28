@@ -18,7 +18,7 @@ import {
 } from "../../rules/types";
 import { reportError } from "../error-service";
 import { bringIntoView, focusOn, InPlace, onEscape, PageTitle, usePanels } from "../focus";
-import { href } from "../router";
+import { missingSkillReport } from "../router";
 import type { Services } from "../services";
 import { latestOnly, pickerKey } from "../skill-picker";
 import { UndoBar, undoFor } from "../undo";
@@ -330,7 +330,11 @@ function Picker({
           ref={firstField}
           name="howGained"
           value={d.howGained}
-          onChange={(e) => edit({ howGained: e.target.value as HowGained })}
+          onChange={(e) => {
+            const howGained = e.target.value as HowGained;
+            // SK-1: a starting skill is gained at level 1; the level can still be changed after.
+            edit(howGained === "starting" ? { howGained, level: "1" } : { howGained });
+          }}
         >
           {Object.entries(HOW_GAINED_NAMES).map(([value, name]) => (
             <option key={value} value={value}>
@@ -424,7 +428,8 @@ function Picker({
           above it; or once the list has failed to load, when a report is most needed. */}
       {lookedUp && (
         <p className="link-alone">
-          <a href={href("report/missing-skill")}>Not listed? Tell the maintainer</a>
+          {/* SK-5: the report names this character, and what was searched for is its subject. */}
+          <a href={missingSkillReport(character.id, query)}>Not listed? Tell the maintainer</a>
         </p>
       )}
     </section>

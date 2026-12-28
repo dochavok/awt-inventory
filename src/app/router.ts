@@ -22,10 +22,18 @@ export type Route =
    * (#/import) when it's opened for its import form (IM-1).
    */
   | { screen: "export"; id?: string; importing?: true }
-  | { screen: "report"; kind?: ReportKind };
+  /** A report (SP-1); from the skill picker, naming the character and with the search as its subject (SK-5). */
+  | { screen: "report"; kind?: ReportKind; characterId?: string; subject?: string };
 
 /** The address of a screen: href("characters/abc") is "#/characters/abc". */
 export const href = (path: string): string => `#/${path}`;
+
+/** SK-5: the report form for a missing skill, naming the character and with what was searched for as its subject. */
+export function missingSkillReport(characterId: string, search: string): string {
+  const query = new URLSearchParams({ character: characterId });
+  if (search.trim()) query.set("subject", search.trim());
+  return href(`report/missing-skill?${query.toString()}`);
+}
 
 /**
  * A part of an address, decoded. One with a broken "%" escape, or that would
@@ -42,9 +50,15 @@ function decodePart(part: string): string {
 
 /** The screen an address names, or null for the start screen. */
 export function parseRoute(hash: string): Route | null {
-  const parts = hash.replace(/^#\/?/, "").split("/").map(decodePart);
+  const address = hash.replace(/^#\/?/, "");
+  // Only a report's address takes a query (SK-5).
+  const mark = address.indexOf("?");
+  const path = mark < 0 ? address : address.slice(0, mark);
+  const query = mark < 0 ? null : new URLSearchParams(address.slice(mark + 1));
+  const parts = path.split("/").map(decodePart);
   const [first, second, third, fourth, ...rest] = parts;
   if (rest.length > 0) return null;
+  if (query && first !== "report") return null;
   if (first === "characters" && second) return characterRoute(second, third, fourth);
   if (third !== undefined) return null;
   if (first === "help") return second ? { screen: "help", page: second } : { screen: "help" };
@@ -52,9 +66,12 @@ export function parseRoute(hash: string): Route | null {
   if (first === "import" && second === undefined) return { screen: "export", importing: true };
   if (first === "search" && second === undefined) return { screen: "search" };
   if (first === "report") {
-    if (second === undefined) return { screen: "report" };
+    const characterId = query?.get("character");
+    const subject = query?.get("subject");
+    const details = { ...(characterId && { characterId }), ...(subject && { subject }) };
+    if (second === undefined) return { screen: "report", ...details };
     return (REPORT_KINDS as readonly string[]).includes(second)
-      ? { screen: "report", kind: second as ReportKind }
+      ? { screen: "report", kind: second as ReportKind, ...details }
       : null;
   }
   if (second === undefined && (SIMPLE as readonly string[]).includes(first ?? "")) {
