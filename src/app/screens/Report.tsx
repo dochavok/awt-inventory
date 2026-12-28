@@ -11,6 +11,12 @@ import type { Services } from "../services";
 import { Feedback, useAction } from "../useAction";
 import { Hinted, TextField } from "./common";
 
+/** The start of \`text\`, at most \`max\` UTF-16 units, never ending in half of an emoji (NF-6 refuses one). */
+function cutTo(text: string, max: number): string {
+  const cut = text.slice(0, max);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 export function ReportForm({
   services,
   kind: chosen,
@@ -26,7 +32,7 @@ export function ReportForm({
 }) {
   const { store } = services;
   const [kind, setKind] = useState<ReportKind>(chosen ?? "bug");
-  const [subject, setSubject] = useState((searched ?? "").slice(0, LIMITS.reportSubject));
+  const [subject, setSubject] = useState(() => cutTo(searched ?? "", LIMITS.reportSubject));
   const [message, setMessage] = useState("");
   const [characterId, setCharacterId] = useState(about ?? "");
   const [characters, setCharacters] = useState<Character[]>([]);
